@@ -7,8 +7,8 @@
  * match. Désormais on affiche la « version du match » quand elle existe,
  * l'état courant sinon — en le disant.
  */
-import { describe, it, expect } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { describe, it, expect, vi } from "vitest";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { LanguageProvider } from "../../../../../contexts/LanguageContext";
 import {
@@ -19,6 +19,11 @@ import {
   raisedDeadToView,
 } from "./RosterSection";
 import type { SheetPlayer, SheetRaisedDead } from "./MatchSheetPanels";
+import { exportTeamToPDF } from "../../../../../me/teams/utils/exportPDF";
+
+vi.mock("../../../../../me/teams/utils/exportPDF", () => ({
+  exportTeamToPDF: vi.fn().mockResolvedValue(undefined),
+}));
 
 /** Trois-quart Zombie relevé d'entre les morts (Maîtres de la Non-vie). */
 const RAISED: SheetRaisedDead = {
@@ -89,6 +94,40 @@ describe("RosterSection", () => {
     expect(screen.queryByText("Boris")).toBeNull();
   });
 
+  it("exporte la composition et la trésorerie figées du match", async () => {
+    const journeyman = { ...SNAPSHOT.players[0], name: "Journalier 1", number: 12, spp: 0 };
+    renderWithLang(
+      <RosterSection
+        label="Reikland"
+        raw={JSON.stringify({
+          ...SNAPSHOT,
+          roster: "human",
+          treasury: 0,
+          players: [...SNAPSHOT.players, journeyman],
+        })}
+        livePlayers={[livePlayer()]}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId("snapshot-roster-toggle-Reikland"));
+    fireEvent.click(screen.getByRole("button", { name: "Exporter le roster du match (PDF)" }));
+
+    await waitFor(() => {
+      expect(exportTeamToPDF).toHaveBeenCalledWith(
+        expect.objectContaining({
+          players: [...SNAPSHOT.players, journeyman],
+          treasury: 0,
+          matchRoster: { capturedAt: SNAPSHOT.capturedAt },
+        }),
+        expect.any(Function),
+        undefined,
+        "fr",
+        expect.any(Object),
+        expect.any(Function),
+      );
+    });
+  });
+
   it("retombe sur le roster courant tant que rien n'est figé", () => {
     renderWithLang(
       <RosterSection label="Reikland" raw={null} livePlayers={[livePlayer()]} />,
@@ -99,6 +138,7 @@ describe("RosterSection", () => {
     fireEvent.click(toggle);
     expect(screen.getByText("Boris")).toBeTruthy();
     expect(screen.getByText("Trois-quarts")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Exporter le roster du match (PDF)" })).toBeNull();
   });
 
   it("n'affiche rien sans snapshot ni roster courant", () => {

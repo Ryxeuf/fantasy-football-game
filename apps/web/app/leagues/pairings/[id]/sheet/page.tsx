@@ -1376,6 +1376,8 @@ export default function MatchSheetPage() {
         <div className="mt-3 space-y-1.5">
           <RosterSection
             label={home?.name ?? "Domicile"}
+            coachName={home?.coachName}
+            rosterName={home?.raceName}
             raw={data.sheet.rosterSnapshotHome}
             livePlayers={home?.players}
             journeymen={home?.journeymen}
@@ -1385,6 +1387,8 @@ export default function MatchSheetPage() {
           />
           <RosterSection
             label={away?.name ?? "Extérieur"}
+            coachName={away?.coachName}
+            rosterName={away?.raceName}
             raw={data.sheet.rosterSnapshotAway}
             livePlayers={away?.players}
             journeymen={away?.journeymen}
