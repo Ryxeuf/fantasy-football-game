@@ -1,3 +1,10 @@
+## [1.266.2](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.266.1...v1.266.2) (2026-11-28)
+
+
+### 🐛 Bug Fixes
+
+* **web:** exporter le roster figé du match en PDF ([#1091](https://github.com/Ryxeuf/fantasy-football-game/issues/1091)) ([93227b0](https://github.com/Ryxeuf/fantasy-football-game/commit/93227b02037289b79c3698615ffb5af99a214bf3))
+
 ## [1.266.1](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.266.0...v1.266.1) (2026-11-19)
 
 
