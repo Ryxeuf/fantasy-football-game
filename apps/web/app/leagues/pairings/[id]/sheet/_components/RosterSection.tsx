@@ -4,10 +4,17 @@ import { useEffect, useMemo, useState } from "react";
 import {
   TEAM_ROSTERS_BY_RULESET,
   DEFAULT_RULESET,
+  getPositionBySlug,
+  SURCHARGE_PER_ADVANCEMENT,
   type Ruleset,
 } from "@bb/game-engine";
 import { apiRequest } from "../../../../../lib/api-client";
 import SkillTooltip from "../../../../../me/teams/components/SkillTooltip";
+import { makePlayerValueResolver } from "../../../../../me/teams/[id]/roster-player-value";
+import {
+  buildPositionMetaByPosition,
+  type PositionMeta,
+} from "../../../../../me/teams/[id]/roster-skill-access";
 import type {
   SheetJourneyman,
   SheetPlayer,
@@ -32,6 +39,7 @@ export interface SnapshotPlayerView {
   av: number;
   skills: string;
   spp: number;
+  advancements?: string;
 }
 
 /** Parse tolérant (JSON string PG/sqlite ou objet natif). */
@@ -40,6 +48,13 @@ export function parseRosterSnapshot(raw: unknown): {
   roster?: string;
   ruleset?: string;
   players: SnapshotPlayerView[];
+  treasury?: number;
+  teamValue?: number;
+  rerolls?: number;
+  cheerleaders?: number;
+  assistants?: number;
+  apothecary?: boolean;
+  dedicatedFans?: number;
 } | null {
   let obj: unknown = raw;
   if (typeof raw === "string") {
@@ -52,12 +67,21 @@ export function parseRosterSnapshot(raw: unknown): {
   if (!obj || typeof obj !== "object") return null;
   const players = (obj as { players?: unknown }).players;
   if (!Array.isArray(players)) return null;
-  const o = obj as { capturedAt?: number; roster?: unknown; ruleset?: unknown };
+  const o = obj as Record<string, unknown>;
+  const number = (value: unknown) =>
+    typeof value === "number" && Number.isFinite(value) ? value : undefined;
   return {
-    capturedAt: o.capturedAt,
+    capturedAt: number(o.capturedAt),
     roster: typeof o.roster === "string" ? o.roster : undefined,
     ruleset: typeof o.ruleset === "string" ? o.ruleset : undefined,
     players: players as SnapshotPlayerView[],
+    treasury: number(o.treasury),
+    teamValue: number(o.teamValue),
+    rerolls: number(o.rerolls),
+    cheerleaders: number(o.cheerleaders),
+    assistants: number(o.assistants),
+    apothecary: typeof o.apothecary === "boolean" ? o.apothecary : undefined,
+    dedicatedFans: number(o.dedicatedFans),
   };
 }
 
@@ -177,22 +201,24 @@ export function raisedDeadToView(r: SheetRaisedDead): SnapshotPlayerView {
  * `Position.displayName`). Carte vide tant qu'elle n'est pas chargée, ou si
  * l'API échoue : l'appelant retombe alors sur le catalogue compilé.
  */
-function usePositionNames(
+function usePositionMeta(
   roster: string | undefined,
   ruleset: string | undefined,
-): Map<string, string> {
-  const [names, setNames] = useState<Map<string, string>>(new Map());
+): Map<string, PositionMeta> {
+  const [detail, setDetail] = useState<{
+    roster: string;
+    ruleset: string | undefined;
+    meta: Map<string, PositionMeta>;
+  }>();
   useEffect(() => {
-    if (!roster) {
-      setNames(new Map());
-      return;
-    }
+    if (!roster) return;
     let cancelled = false;
     apiRequest<{
       roster?: {
         positions?: Array<{
           slug?: string | null;
           displayName?: string | null;
+          cost?: number | null;
         }>;
       };
     }>(
@@ -202,24 +228,28 @@ function usePositionNames(
     )
       .then((r) => {
         if (cancelled) return;
-        const m = new Map<string, string>();
-        for (const pos of r.roster?.positions ?? []) {
-          if (pos?.slug && pos.displayName) m.set(pos.slug, pos.displayName);
-        }
-        setNames(m);
+        setDetail({
+          roster,
+          ruleset,
+          meta: buildPositionMetaByPosition(r.roster?.positions),
+        });
       })
       .catch(() => {
-        if (!cancelled) setNames(new Map());
+        if (!cancelled) setDetail(undefined);
       });
     return () => {
       cancelled = true;
     };
   }, [roster, ruleset]);
-  return names;
+  return detail && detail.roster === roster && detail.ruleset === ruleset
+    ? detail.meta
+    : new Map();
 }
 
 export function RosterSection({
   label,
+  coachName,
+  rosterName,
   raw,
   livePlayers,
   journeymen,
@@ -228,6 +258,8 @@ export function RosterSection({
   ruleset,
 }: {
   label: string;
+  coachName?: string;
+  rosterName?: string;
   raw: unknown;
   livePlayers?: readonly SheetPlayer[];
   /** Journaliers dérivés — inclus dans la vue « état actuel ». */
@@ -242,6 +274,8 @@ export function RosterSection({
   ruleset?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState(false);
   const snapshot = useMemo(() => parseRosterSnapshot(raw), [raw]);
   const live = useMemo(
     () => (snapshot ? null : livePlayersToView(livePlayers, journeymen ?? [])),
@@ -249,19 +283,64 @@ export function RosterSection({
   );
   const effectiveRoster = snapshot?.roster ?? roster;
   const effectiveRuleset = snapshot?.ruleset ?? ruleset;
-  const dbNames = usePositionNames(effectiveRoster, effectiveRuleset);
+  const positionMeta = usePositionMeta(effectiveRoster, effectiveRuleset);
   const fallbackName = useMemo(
     () => positionNameResolver(effectiveRoster, effectiveRuleset),
     [effectiveRoster, effectiveRuleset],
   );
   const positionName = (position: string): string =>
-    dbNames.get(position) ?? fallbackName(position);
+    positionMeta.get(position)?.displayName ?? fallbackName(position);
   const basePlayers = snapshot?.players ?? live;
   const players =
     basePlayers && raisedDead
       ? [...basePlayers, raisedDeadToView(raisedDead)]
       : basePlayers;
   if (!players || players.length === 0) return null;
+
+  async function exportRoster() {
+    if (!snapshot || !players || exporting) return;
+    setExporting(true);
+    setExportError(false);
+    try {
+      const { exportTeamToPDF } = await import(
+        "../../../../../me/teams/utils/exportPDF"
+      );
+      const edition = effectiveRuleset === "season_2" ? "season_2" : DEFAULT_RULESET;
+      const costPo = (position: string) =>
+        positionMeta.get(position)?.costPo ??
+        journeymen?.find((player) => player.positionName === position)?.cost ??
+        (raisedDead?.positionName === position ? raisedDead.cost : undefined) ??
+        (getPositionBySlug(position, edition)?.cost ?? 0) * 1000;
+      await exportTeamToPDF(
+        {
+          name: label,
+          roster: effectiveRoster ?? "",
+          players,
+          treasury: snapshot.treasury ?? null,
+          teamValue: snapshot.teamValue,
+          rerolls: snapshot.rerolls,
+          cheerleaders: snapshot.cheerleaders,
+          assistants: snapshot.assistants,
+          apothecary: snapshot.apothecary,
+          dedicatedFans: snapshot.dedicatedFans,
+          matchRoster: { capturedAt: snapshot.capturedAt },
+        },
+        costPo,
+        coachName,
+        "fr",
+        { positionName, rosterName },
+        makePlayerValueResolver({
+          served: undefined,
+          hireCostOf: costPo,
+          surchargeByType: SURCHARGE_PER_ADVANCEMENT,
+        }),
+      );
+    } catch {
+      setExportError(true);
+    } finally {
+      setExporting(false);
+    }
+  }
 
   const heading = snapshot
     ? `Roster de ${label} — version du match${
@@ -284,6 +363,19 @@ export function RosterSection({
       </button>
       {open ? (
         <div className="overflow-x-auto px-2 pb-2">
+          {snapshot && (
+            <div className="pb-2">
+              <button
+                type="button"
+                onClick={() => void exportRoster()}
+                disabled={exporting}
+                className="rounded border border-slate-200 px-2 py-1 text-xs font-medium hover:bg-slate-50 focus-visible:outline disabled:opacity-50"
+              >
+                {exporting ? "Génération…" : "Exporter le roster du match (PDF)"}
+              </button>
+              {exportError && <p role="alert">Impossible d’exporter le roster du match.</p>}
+            </div>
+          )}
           <table className="w-full text-xs">
             <thead className="text-left uppercase tracking-wide text-slate-400">
               <tr>

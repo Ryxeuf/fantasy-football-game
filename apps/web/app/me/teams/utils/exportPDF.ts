@@ -12,7 +12,9 @@ interface TeamData {
   players: any[];
   initialBudget?: number;
   teamValue?: number;
-  treasury?: number;
+  /** En po. Null si la trésorerie historique n’a pas été enregistrée. */
+  treasury?: number | null;
+  matchRoster?: { capturedAt?: number };
   rerolls?: number;
   cheerleaders?: number;
   assistants?: number;
@@ -166,8 +168,15 @@ export async function exportTeamToPDF(
 
   doc.setFontSize(10);
   doc.setFont('helvetica', 'normal');
-  const dateStr = new Date().toLocaleDateString(language === 'fr' ? 'fr-FR' : 'en-US');
-  doc.text(`${t.team} ${rosterLabel} - ${dateStr}`, margin, 22);
+  const date = team.matchRoster
+    ? team.matchRoster.capturedAt
+    : Date.now();
+  const dateStr = date == null ? '' : new Date(date).toLocaleDateString(language === 'fr' ? 'fr-FR' : 'en-US');
+  const matchLabel = language === 'fr' ? 'Version du match' : 'Match roster';
+  const subtitle = [`${t.team} ${rosterLabel}`, team.matchRoster ? matchLabel : '', dateStr]
+    .filter(Boolean)
+    .join(' - ');
+  doc.text(subtitle, margin, 22);
 
   // Calculer les valeurs
   const totalCost = team.players.reduce((sum, p) => sum + getPlayerCost(p.position, team.roster), 0);
@@ -187,10 +196,12 @@ export async function exportTeamToPDF(
   const apothecaryCost = team.apothecary ? (sc?.apothecaryCost ?? 50000) : 0;
 
   const rosterTotal = totalCost + rerollsCost + cheerleadersCost + assistantsCost + fansCost + apothecaryCost;
-  const treasury = (team.initialBudget || 0) * 1000 - rosterTotal;
+  const treasury = team.treasury === undefined
+    ? (team.initialBudget || 0) * 1000 - rosterTotal
+    : team.treasury;
 
   // Préparer les données du tableau des joueurs
-  const playersData = team.players
+  const playersData = [...team.players]
     .sort((a, b) => a.number - b.number)
     .map(player => {
       // Formater les compétences sur plusieurs lignes si nécessaire
@@ -294,7 +305,7 @@ export async function exportTeamToPDF(
     ],
     [
       t.treasury,
-      `${Math.round(treasury / 1000)}000`,
+      treasury === null ? '—' : String(treasury),
       t.fans,
       `${fansCount} / 6`,
       `${Math.round(fansCost / 1000)}000`,
@@ -324,7 +335,7 @@ export async function exportTeamToPDF(
   });
 
   // Sauvegarder le PDF
-  const fileName = `${team.name.replace(/[^a-z0-9]/gi, '_')}_roster.pdf`;
+  const fileName = `${team.name.replace(/[^a-z0-9]/gi, '_')}_roster${team.matchRoster ? '_match' : ''}.pdf`;
   doc.save(fileName);
 }
 
