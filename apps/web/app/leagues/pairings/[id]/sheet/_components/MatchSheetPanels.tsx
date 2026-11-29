@@ -1767,8 +1767,8 @@ export interface PostMatchValues {
   winningsAwayManual: number | null;
   dedicatedFansDeltaHome: number;
   dedicatedFansDeltaAway: number;
-  rankingBonusHome: number | null;
-  rankingBonusAway: number | null;
+  rankingBonusHome?: number | null;
+  rankingBonusAway?: number | null;
   sppBonus: SppBonusEntry[];
   motmPlayerIds: string[];
   costlyErrorsHome: CostlyError[];
@@ -2504,6 +2504,7 @@ export function PostMatchPanel({
   home,
   away,
   disabled,
+  isCommissioner = false,
   onSave,
   computedSpp = {},
   autoWinnings,
@@ -2515,6 +2516,7 @@ export function PostMatchPanel({
   home: SheetTeam | null;
   away: SheetTeam | null;
   disabled?: boolean;
+  isCommissioner?: boolean;
   onSave: (v: PostMatchValues) => Promise<void>;
   /** SPP autoritaire par teamPlayerId (calcul officiel serveur). */
   computedSpp?: Record<string, number>;
@@ -2602,8 +2604,10 @@ export function PostMatchPanel({
         winningsAwayManual: winA === "" ? null : Number(winA),
         dedicatedFansDeltaHome: fansH,
         dedicatedFansDeltaAway: fansA,
-        rankingBonusHome: rbH === "" ? null : Number(rbH),
-        rankingBonusAway: rbA === "" ? null : Number(rbA),
+        ...(isCommissioner && {
+          rankingBonusHome: rbH === "" ? null : Number(rbH),
+          rankingBonusAway: rbA === "" ? null : Number(rbA),
+        }),
         sppBonus: [...sppH, ...sppA].filter((b) => b.playerId && b.spp),
         motmPlayerIds: motm,
         costlyErrorsHome: ceH,
@@ -2755,22 +2759,24 @@ export function PostMatchPanel({
                 ) : null}
               </label>
 
-              <label className="block text-xs">
-                Bonus au classement (points)
-                <input
-                  type="number"
-                  value={c.rb}
-                  onChange={(e) => c.setRb(e.target.value)}
-                  disabled={disabled}
-                  placeholder="0"
-                  data-testid={`ranking-bonus-${c.side}`}
-                  className="mt-1 block w-full rounded border px-2 py-2 text-sm"
-                />
-                <span className="mt-0.5 block text-[11px] text-slate-400">
-                  Compté dans la colonne bonus (« Bo ») du classement, à part
-                  des points génériques.
-                </span>
-              </label>
+              {isCommissioner && (
+                <label className="block text-xs">
+                  Bonus au classement (points)
+                  <input
+                    type="number"
+                    value={c.rb}
+                    onChange={(e) => c.setRb(e.target.value)}
+                    disabled={disabled}
+                    placeholder="0"
+                    data-testid={`ranking-bonus-${c.side}`}
+                    className="mt-1 block w-full rounded border px-2 py-2 text-sm"
+                  />
+                  <span className="mt-0.5 block text-[11px] text-slate-400">
+                    Compté dans la colonne bonus (« Bo ») du classement, à part
+                    des points génériques.
+                  </span>
+                </label>
+              )}
             </SequenceStep>
 
             <SequenceStep

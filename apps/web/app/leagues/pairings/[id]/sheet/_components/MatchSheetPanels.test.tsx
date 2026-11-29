@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { act, render, screen, fireEvent, within } from "@testing-library/react";
 import {
   PreMatchPanel,
   PostMatchPanel,
@@ -2000,9 +2000,30 @@ describe("PostMatchPanel — séquence d'après-match (E41)", () => {
     expect(label(5)).toContain("Erreurs coûteuses");
   });
 
+  it("masque les bonus aux coachs et les omet à la sauvegarde", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(
+      <PostMatchPanel
+        initial={{ ...EMPTY_POST, rankingBonusHome: 2, rankingBonusAway: 1 }}
+        home={TEAM}
+        away={null}
+        onSave={onSave}
+      />,
+    );
+    expect(screen.queryByTestId("ranking-bonus-home")).toBeNull();
+    expect(screen.queryByTestId("ranking-bonus-away")).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("save-post-match"));
+    });
+    const [payload] = onSave.mock.calls[0];
+    expect(payload).not.toHaveProperty("rankingBonusHome");
+    expect(payload).not.toHaveProperty("rankingBonusAway");
+  });
+
   it("place chaque saisie dans SON étape", () => {
     render(
       <PostMatchPanel
+        isCommissioner
         initial={EMPTY_POST}
         home={TEAM}
         away={null}

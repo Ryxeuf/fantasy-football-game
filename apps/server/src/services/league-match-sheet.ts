@@ -2062,6 +2062,16 @@ export async function updatePostMatch(input: {
 
   const p = input.payload;
 
+  if (
+    !commissioner &&
+    (p.rankingBonusHome !== undefined || p.rankingBonusAway !== undefined)
+  ) {
+    throw new MatchSheetError(
+      "forbidden",
+      "Seul le commissaire peut modifier le bonus au classement",
+    );
+  }
+
   // Évolutions stagées : chaque coach ne saisit QUE son côté (le
   // commissaire peut corriger les deux) et chaque playerId doit
   // appartenir à l'équipe du côté visé.
