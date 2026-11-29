@@ -1922,6 +1922,7 @@ export default function MatchSheetPage() {
               ruleset={home?.ruleset ?? away?.ruleset}
             />
             <PostMatchPanel
+              isCommissioner={isCommissioner}
               initial={{
                 winningsHomeManual: data.sheet.winningsHomeManual ?? null,
                 winningsAwayManual: data.sheet.winningsAwayManual ?? null,

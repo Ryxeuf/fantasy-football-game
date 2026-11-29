@@ -3882,6 +3882,26 @@ describe("Lot G — league-match-sheet", () => {
   });
 
   describe("updatePostMatch", () => {
+    it.each([{ rankingBonusHome: 0 }, { rankingBonusAway: null }])(
+      "rejects a coach writing ranking bonuses (%j)",
+      async (payload) => {
+        mockPrisma.leagueMatchSheet.findUnique.mockResolvedValue({ id: "ms1", status: "draft" });
+        await expect(
+          updatePostMatch({ pairingId: "pair-1", userId: HOME, payload }),
+        ).rejects.toMatchObject({ code: "forbidden" });
+        expect(mockPrisma.leagueMatchSheet.update).not.toHaveBeenCalled();
+      },
+    );
+
+    it("lets the commissioner set or clear ranking bonuses", async () => {
+      mockPrisma.leagueMatchSheet.findUnique.mockResolvedValue({ id: "ms1", status: "draft" });
+      const payload = { rankingBonusHome: 2, rankingBonusAway: null };
+      await updatePostMatch({ pairingId: "pair-1", userId: COMMISH, payload });
+      expect(mockPrisma.leagueMatchSheet.update).toHaveBeenCalledWith({
+        where: { id: "ms1" }, data: payload,
+      });
+    });
+
     it("rejects a non-participant", async () => {
       mockPrisma.leagueMatchSheet.findUnique.mockResolvedValue({
         id: "ms1",
