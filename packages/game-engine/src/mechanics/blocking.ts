@@ -57,7 +57,7 @@ interface InteractiveChainPush {
   block: BlockDiceResult;
   pusher?: Player;
   ancestors?: ReadonlySet<string>;
-  recordBallOut(player: Player, outside: Position): void;
+  recordCrowdPush(player: Player, outside: Position): void;
 }
 
 function choosePushSkill(
@@ -139,11 +139,18 @@ export function applyChainPush(
     );
     const newState = { ...state, gameLog: [...state.gameLog, surfLog] };
     if (pushed.hasBall) {
-      interactive?.recordBallOut(pushed, newPos);
       newState.players = newState.players.map(p =>
         p.id === pushedPlayerId ? { ...p, hasBall: false } : p
       );
       newState.ball = { ...pushed.pos };
+    }
+    if (interactive) {
+      // Libérer la case tout de suite et attendre la poursuite pour jeter les dés.
+      interactive.recordCrowdPush(pushed, newPos);
+      return {
+        ...newState,
+        players: newState.players.map(p => p.id === pushedPlayerId ? { ...p, pos: { x: -1, y: -1 } } : p),
+      };
     }
     return handleInjuryByCrowd(newState, pushed, rng);
   }
@@ -1104,7 +1111,9 @@ function chooseStandardPush(
   const playable = directions.filter(onPitch);
   const free = playable.filter(dir => !isPositionOccupied(state, square(dir)));
   const crowd = directions.find(dir => !onPitch(dir));
-  if (!free.length && playable.length < 2 && crowd) return { state, direction: crowd };
+  if (!free.length && crowd && (!isSeason2Rules(state.ruleset) || playable.length < 2)) {
+    return { state, direction: crowd };
+  }
   const availableDirections = free.length ? free : playable;
   if (availableDirections.length === 1) return { state, direction: availableDirections[0] };
   const log = createLogEntry(
@@ -1137,14 +1146,17 @@ function resolveInteractivePush(
     (block.result === 'STUMBLE' && !checkDodgeNegatesStumble(target, attacker, state));
   const skill = choosePushSkill(state, target, choices, attacker);
   const standFirm = skill?.kind === 'stand-firm';
+  let crowdPlayer: Player | undefined;
   let ballOut: Position | undefined;
-  let ballCarrierSurfTurnover = false;
+  let crowdTurnover = false;
   const interactive: InteractiveChainPush = {
     attacker, block, choices,
     ancestors: new Set([attacker.id]),
-    recordBallOut(player, outside) {
-      ballOut = outside;
-      ballCarrierSurfTurnover = player.team === state.currentPlayer;
+    recordCrowdPush(player, outside) {
+      crowdPlayer = player;
+      if (player.hasBall) ballOut = outside;
+      crowdTurnover = player.team === state.currentPlayer &&
+        (player.hasBall || !isSeason2Rules(state.ruleset));
     },
   };
   const log = (...args: Parameters<typeof createLogEntry>) => {
@@ -1189,15 +1201,14 @@ function resolveInteractivePush(
   }
 
   state = checkTouchdowns(state);
-  if (state.gamePhase !== 'playing') return state;
-
+  const playContinues = state.gamePhase === 'playing';
   const frenzy = hasFrenzy(attacker);
-  const fend = moved && !state.hypnotizedPlayers?.includes(target.id) &&
+  const fend = playContinues && moved && !state.hypnotizedPlayers?.includes(target.id) &&
     isFendActiveForFollowUp(state, attacker, target) && choices.chooseFend(state, target);
   if (fend) {
     log('action', `${target.name} utilise Fend : ${attacker.name} ne peut pas suivre`, target.id, target.team,
       { skill: 'fend' });
-  } else if (moved) {
+  } else if (playContinues && moved) {
     const follow = frenzy || choices.chooseFollowUp(state, {
       attackerId: attacker.id,
       targetId: target.id,
@@ -1217,7 +1228,8 @@ function resolveInteractivePush(
       log('action', `${attacker.name} ne suit pas ${target.name}`, attacker.id, attacker.team);
     }
   }
-  const secondBlock = frenzy && !fend && !knockdown && pushed && !ballCarrierSurfTurnover &&
+  if (crowdPlayer) state = handleInjuryByCrowd(state, crowdPlayer, rng);
+  const secondBlock = playContinues && frenzy && !fend && !knockdown && pushed && !crowdTurnover &&
     !state.frenzySecondBlockTriggered?.includes(attacker.id);
   // Une blessure dans la chaîne peut précéder un plaquage ou un second blocage.
   if (state.pendingApothecary && (victim || secondBlock)) {
@@ -1230,7 +1242,7 @@ function resolveInteractivePush(
   }
   if (victim?.hasBall || strippedBall) state = bounceBall(state, rng);
   if (ballOut) state = throwInBall(state, ballOut, rng);
-  if (ballCarrierSurfTurnover) state = { ...state, isTurnover: true };
+  if (crowdTurnover) state = { ...state, isTurnover: true };
   if (secondBlock) {
     state = settleLooseBall(state, rng);
     if (state.gamePhase === 'playing') {

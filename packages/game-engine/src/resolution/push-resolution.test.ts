@@ -242,33 +242,39 @@ describe('Frénésie, Stabilité et Glissade Contrôlée', () => {
     const state = origin();
     state.players[0].pos.x = 24;
     state.players[1].pos.x = 25;
-    const paused = waiting(start(state, rng(0.75, 0, 0)));
-    expect(paused.state.players[1]).toMatchObject({ pos: { x: -1, y: -1 }, state: 'knocked_out' });
+    const paused = waiting(start(state, rng(0.75)));
+    expect(paused.state.players[1].pos).toEqual({ x: -1, y: -1 });
+    expect(paused.replay.journal.filter(entry => entry.kind === 'die')).toHaveLength(1);
+    const result = completed(legacy(paused, follow(true), rng(0, 0)));
+    expect(result.state.players[1].state).toBe('knocked_out');
     expect(
-      paused.replay.journal.filter(entry => entry.kind === 'die').map(entry => entry.spec.purpose)
+      result.journal.filter(entry => entry.kind === 'die').map(entry => entry.spec.purpose)
     ).toEqual(['block', 'crowd-injury', 'crowd-injury']);
-    const result = completed(legacy(paused, follow(true)));
     expect(result.state.players[0].pos).toEqual({ x: 25, y: 7 });
   });
 
-  it('le public remet en jeu le ballon du porteur sorti même sans poursuite', () => {
-    const state = origin();
-    state.players[0].pos.x = 24;
-    state.players[1].pos.x = 25;
-    state.players[1].hasBall = true;
-    state.ball = { ...state.players[1].pos };
-    const paused = waiting(start(state, rng(0.35, 0, 0)));
-    const result = completed(legacy(paused, follow(false), rng(0.5, 0, 0)));
-    expect(result.state.ball).toEqual({ x: 23, y: 7 });
-    const purposes = result.journal.flatMap(entry =>
-      entry.kind === 'die' ? [entry.spec.purpose] : []
-    );
-    expect(purposes.slice(-3)).toEqual([
-      'throw-in-direction',
-      'throw-in-distance',
-      'throw-in-distance',
-    ]);
-  });
+  it.each(['season_2', 'season_3'] as const)(
+    'le public remet en jeu le ballon sans poursuite (%s)',
+    ruleset => {
+      const state = { ...origin(), ruleset };
+      state.players[0].pos.x = 24;
+      state.players[1].pos.x = 25;
+      state.players[1].hasBall = true;
+      state.ball = { ...state.players[1].pos };
+      const paused = waiting(start(state, rng(0.35)));
+      const result = completed(legacy(paused, follow(false), rng(0, 0, 0.5, 0, 0.2, 0)));
+      expect(result.state.ball).toEqual(ruleset === 'season_2' ? { x: 22, y: 6 } : { x: 23, y: 7 });
+      const purposes = result.journal.flatMap(entry =>
+        entry.kind === 'die' ? [entry.spec.purpose] : []
+      );
+      expect(purposes.slice(3, 6)).toEqual([
+        'throw-in-direction',
+        'throw-in-distance',
+        'throw-in-distance',
+      ]);
+      expect(purposes.includes('ball-direction')).toBe(ruleset === 'season_2');
+    }
+  );
 
   it('la sortie en chaîne du porteur de l’équipe active entraîne un turnover après la remise en jeu', () => {
     const state = fixtureChain(false);
@@ -282,10 +288,44 @@ describe('Frénésie, Stabilité et Glissade Contrôlée', () => {
     carrier.hasBall = true;
     state.ball = { ...carrier.pos };
     const initial = waiting(start(state, rng(0.35)));
-    const result = completed(legacy(initial, push({ x: 1, y: 0 }), rng(0, 0, 0.5, 0, 0)));
+    const result = completed(legacy(initial, push({ x: 1, y: 0 }), rng(0, 0, 0.5, 0, 0.2)));
     expect(result.state).toMatchObject({ isTurnover: true, ball: { x: 23, y: 7 } });
     expect(result.state.pendingFrenzyBlock).toBeUndefined();
   });
+
+  it.each(['season_2', 'season_3'] as const)(
+    'applique le turnover de sortie pour un coéquipier sans ballon (%s)',
+    ruleset => {
+      const state = { ...fixtureChain(false), ruleset };
+      state.players.forEach(player => {
+        player.pos.x += 13;
+      });
+      const chained = state.players.find(player => player.id === 'wall-7');
+      if (!chained) throw new Error('Missing chain fixture');
+      chained.team = 'A';
+      const initial = waiting(start(state, rng(0.35)));
+      const pushed = waiting(legacy(initial, push({ x: 1, y: 0 })));
+      const result = completed(legacy(pushed, follow(false), rng(0, 0)));
+      expect(result.state.isTurnover).toBe(ruleset === 'season_3');
+    }
+  );
+
+  it.each(['season_2', 'season_3'] as const)(
+    'traite la touche quand deux destinations sont occupées (%s)',
+    ruleset => {
+      const state = { ...fixtureChain(false), ruleset };
+      state.players = state.players.filter(player => player.pos.y >= 7);
+      state.players.forEach(player => {
+        player.pos.y -= 7;
+      });
+      const paused = waiting(start(state, rng(0.35)));
+      expect(paused.decision.rule).toBe(ruleset === 'season_3' ? 'follow-up' : 'push-direction');
+      if (ruleset === 'season_3') {
+        const result = completed(legacy(paused, follow(false), rng(0, 0)));
+        expect(result.state.players[1].state).toBe('knocked_out');
+      }
+    }
+  );
 
   it('résout l’apothicaire d’une poussée en chaîne avant le second bloc de Frénésie', () => {
     const state = fixtureChain(false);

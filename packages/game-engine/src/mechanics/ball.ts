@@ -5,6 +5,7 @@
 
 import { GameState, Player, Position, TeamId, RNG } from '../core/types';
 import { cloneGameState } from '../core/clone-state';
+import { isSeason2Rules } from '../core/ruleset';
 import { samePos, calculatePickupModifiers } from './movement';
 import { performPickupRoll, rollDie } from '../utils/dice';
 import { createLogEntry, addLogEntry } from '../utils/logging';
@@ -214,11 +215,18 @@ function bounceBallStep(state: GameState, rng: RNG, outside?: Position): BounceS
     };
     const inwardX = rawBallPos.x < 0 ? 1 : rawBallPos.x >= state.width ? -1 : 0;
     const inwardY = rawBallPos.y < 0 ? 1 : rawBallPos.y >= state.height ? -1 : 0;
-    const d3 = Math.min(3, rollDie(rng, 3, 'throw-in-direction'));
+    const cornerX = outside ? exit.x === 0 || exit.x === state.width - 1 : false;
+    const cornerY = outside ? exit.y === 0 || exit.y === state.height - 1 : false;
+    const d3 = outside && !(cornerX && cornerY)
+      ? Math.ceil(rollDie(rng, 6, 'throw-in-direction') / 2)
+      : Math.min(3, rollDie(rng, 3, 'throw-in-direction'));
     const distance = rollDie(rng, 6, 'throw-in-distance') + rollDie(rng, 6, 'throw-in-distance');
+    const steps = outside && !isSeason2Rules(state.ruleset) ? distance - 1 : distance;
     // Trois directions vers l'intérieur : tout droit, et les deux diagonales.
     let dir: Position;
-    if (inwardX !== 0 && inwardY !== 0) {
+    if (cornerX && cornerY) {
+      dir = { x: d3 === 3 ? 0 : exit.x === 0 ? 1 : -1, y: d3 === 1 ? 0 : exit.y === 0 ? 1 : -1 };
+    } else if (inwardX !== 0 && inwardY !== 0) {
       dir = { x: inwardX, y: inwardY };
     } else if (inwardX !== 0) {
       dir = { x: inwardX, y: d3 === 1 ? -1 : d3 === 2 ? 0 : 1 };
@@ -226,8 +234,8 @@ function bounceBallStep(state: GameState, rng: RNG, outside?: Position): BounceS
       dir = { x: d3 === 1 ? -1 : d3 === 2 ? 0 : 1, y: inwardY };
     }
     newBallPos = {
-      x: Math.max(0, Math.min(state.width - 1, exit.x + dir.x * distance)),
-      y: Math.max(0, Math.min(state.height - 1, exit.y + dir.y * distance)),
+      x: Math.max(0, Math.min(state.width - 1, exit.x + dir.x * steps)),
+      y: Math.max(0, Math.min(state.height - 1, exit.y + dir.y * steps)),
     };
     const throwInLog = createLogEntry(
       'action',
@@ -354,6 +362,9 @@ function bounceBallStep(state: GameState, rng: RNG, outside?: Position): BounceS
 
       return { kind: 'bounce_again', state: newState };
     }
+  } else if (outside && isSeason2Rules(state.ruleset)) {
+    newState.ball = newBallPos;
+    return { kind: 'bounce_again', state: newState };
   } else {
     // Case vide ou joueur sans Zone de Tackle : la balle s'arrête là
     newState.ball = newBallPos;
