@@ -15,7 +15,7 @@ import {
   type ResolutionStart,
 } from './contracts';
 
-// A change to the order or identity of dice and decisions requires a new version.
+// Bump this version when the reconstructed state, dice or decisions can change.
 const DODGE_RESOLUTION_VERSION = 'dodge-v1';
 const ACCEPT = 'accept-reroll';
 const DECLINE = 'decline-reroll';

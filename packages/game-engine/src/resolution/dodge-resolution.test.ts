@@ -112,7 +112,7 @@ it('achève une esquive réussie dès la commande et laisse les callbacks UI hor
   expect(result).toMatchObject({ state: snapshot(legacy) });
 });
 
-it('rejoue les dés du Marquage avant la réponse de relance', () => {
+it('rejoue les dés de Poursuite avant la réponse de relance', () => {
   const origin = fixture();
   origin.players[1].skills = ['shadowing'];
   const rng = samples(0.2, 0.99, 0.99, 0.75);
