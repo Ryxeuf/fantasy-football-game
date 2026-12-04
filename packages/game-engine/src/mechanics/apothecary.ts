@@ -20,6 +20,7 @@ import {
 import { tryRegeneration } from './regeneration';
 import { createLogEntry } from '../utils/logging';
 import { hasSkill } from '../skills/skill-effects';
+import { rollDie } from '../utils/dice';
 
 /** Severity ranking for casualty outcomes (lower = less severe) */
 const CASUALTY_SEVERITY: Record<CasualtyOutcome, number> = {
@@ -60,7 +61,7 @@ function rollCasualtyOutcome(
   player?: Player,
 ): { roll: number; outcome: CasualtyOutcome; stuntyMod: number } {
   const stuntyMod = player && hasSkill(player, 'stunty') ? 1 : 0;
-  const rawRoll = Math.floor(rng() * 16) + 1;
+  const rawRoll = rollDie(rng, 16, 'apothecary-casualty', player?.id);
   const roll = Math.min(16, rawRoll + stuntyMod);
 
   if (roll <= 6) return { roll, outcome: 'badly_hurt', stuntyMod };

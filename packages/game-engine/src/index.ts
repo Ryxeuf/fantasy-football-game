@@ -26,6 +26,7 @@ export {
 } from './resolution/dodge-resolution';
 export {
   startBlockResolution,
+  startBlockPushResolution,
   resumeBlockResolution,
   resumeLegacyBlockChoice,
   type BlockResolutionResult,

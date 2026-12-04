@@ -18,6 +18,7 @@
 import { clearExpiredChomps, isMoveBlockedByChomp } from '../mechanics/chomp';
 import { rejectMove } from './reject-move';
 import { GameState, Move, RNG } from '../core/types';
+import type { BlockPushChoices } from '../mechanics/blocking';
 import { truncateGameLog } from '../utils/logging';
 import { checkTouchdowns, settleLooseBall } from '../mechanics/ball';
 import { hasPlayerActed } from '../core/game-state';
@@ -139,15 +140,15 @@ export { getLegalMoves };
  * @param rng - Générateur de nombres aléatoires
  * @returns Nouvel état du jeu
  */
-export function applyMove(state: GameState, move: Move, rng: RNG): GameState {
-  const next = applyMoveInner(state, move, rng);
+export function applyMove(state: GameState, move: Move, rng: RNG, blockPushChoices?: BlockPushChoices): GameState {
+  const next = applyMoveInner(state, move, rng, blockPushChoices);
   if (next === state) return next;
   // Lot 3 « cerveau du coach » : un ballon libre sous un joueur au sol
   // rebondit (cf. `settleLooseBall`).
   return clearExpiredChomps(settleLooseBall(next, rng));
 }
 
-function applyMoveInner(state: GameState, move: Move, rng: RNG): GameState {
+function applyMoveInner(state: GameState, move: Move, rng: RNG, blockPushChoices?: BlockPushChoices): GameState {
   // Si un pendingKickoffEvent est en attente, seules les actions kickoff sont acceptées
   if (state.pendingKickoffEvent) {
     const kickoffMoves = ['KICKOFF_SOLID_DEFENCE', 'KICKOFF_HIGH_KICK', 'KICKOFF_QUICK_SNAP', 'KICKOFF_BLITZ_RESOLVE'];
@@ -299,11 +300,17 @@ function applyMoveInner(state: GameState, move: Move, rng: RNG): GameState {
     case 'DODGE':
       return handleDodge(activeState, move, rng);
     case 'BLOCK':
-      return resolveMultipleBlock(resolveFrenzyBlock(handleBlock(activeState, move, rng), rng), rng);
+      return resolveMultipleBlock(
+        resolveFrenzyBlock(handleBlock(activeState, move, rng, { blockPushChoices }), rng, blockPushChoices),
+        rng,
+      );
     case 'MULTI_BLOCK':
       return resolveMultipleBlock(resolveFrenzyBlock(handleMultiBlock(activeState, move, rng), rng), rng);
     case 'BLOCK_CHOOSE':
-      return resolveMultipleBlock(resolveFrenzyBlock(handleBlockChoose(activeState, move, rng), rng), rng);
+      return resolveMultipleBlock(
+        resolveFrenzyBlock(handleBlockChoose(activeState, move, rng, blockPushChoices), rng, blockPushChoices),
+        rng,
+      );
     case 'PUSH_CHOOSE':
       return resolveMultipleBlock(resolveFrenzyBlock(handlePushChoose(activeState, move, rng), rng), rng);
     case 'FOLLOW_UP_CHOOSE':
