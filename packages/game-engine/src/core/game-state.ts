@@ -51,6 +51,7 @@ export interface TeamPlayerData {
    * désigné de l'équipe. Propagé sur `Player.isCaptain`.
    */
   isCaptain?: boolean;
+  isJourneyman?: boolean;
 }
 
 /**
@@ -111,6 +112,7 @@ export function setupPreMatchWithTeams(
     hasBall: false,
     state: 'active',
     ...(tp.isCaptain ? { isCaptain: true } : {}),
+    ...(tp.isJourneyman ? { isJourneyman: true } : {}),
   }));
 
   // Créer les joueurs de l'équipe B
@@ -136,6 +138,7 @@ export function setupPreMatchWithTeams(
     hasBall: false,
     state: 'active',
     ...(tp.isCaptain ? { isCaptain: true } : {}),
+    ...(tp.isJourneyman ? { isJourneyman: true } : {}),
   }));
 
   const allPlayers = [...teamAPlayers, ...teamBPlayers];

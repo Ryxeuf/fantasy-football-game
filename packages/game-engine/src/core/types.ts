@@ -69,6 +69,7 @@ export interface Player {
   breakTackleUsed?: boolean; // Break Tackle utilisé pendant cette activation (BB3 — reset chaque tour d'équipe)
   hasBall?: boolean; // indique si le joueur a la balle
   state?: PlayerState; // état du joueur pour les zones de dugout
+  isJourneyman?: boolean;
   /**
    * Règle spéciale d'équipe "Capitaine" (Saison 3) : ce joueur est le
    * capitaine désigné de son équipe. S'il est sur le terrain, chaque

@@ -243,8 +243,10 @@ export function checkWrestleOnBothDown(player: Player, state: GameState): boolea
  * Retourne le bonus Mighty Blow (+1) via le skill-registry.
  * Remplace getMightyBlowBonus() de skill-effects.
  */
-export function getMightyBlowBonusFromRegistry(player: Player, state: GameState): number {
-  const mods = collectModifiers(player, 'on-armor', { state });
+export function getMightyBlowBonusFromRegistry(
+  player: Player, state: GameState, stuntyInjuryTable = false,
+): number {
+  const mods = collectModifiers(player, 'on-armor', { state, stuntyInjuryTable });
   return mods.armorModifier ?? 0;
 }
 

@@ -34,11 +34,13 @@ import { isFendActiveForFollowUp } from './fend';
 import { hasFrenzy } from './frenzy';
 import { isGuardCancelledByDefensive } from './defensive';
 import type { BlockReactionChoices } from './block-reactions';
+import type { BlockInjuryChoices } from './block-injury';
 
 type PushSkillChoice = { kind: 'stand-firm' } | { kind: 'sidestep'; square: Position };
 
 export interface BlockPushChoices {
   reactions?: BlockReactionChoices;
+  injuries?: BlockInjuryChoices;
   chooseSkill(
     state: GameState,
     player: Player,
@@ -217,26 +219,33 @@ function armorAndInjuryWithMightyBlow(
   state: GameState,
   victim: Player,
   attacker: Player,
-  rng: RNG
+  rng: RNG,
+  injuries?: BlockInjuryChoices,
 ): GameState {
-  const mbBonusRaw = getMightyBlowBonusFromRegistry(attacker, state);
+  const currentAttacker = injuries ? state.players.find(player => player.id === attacker.id) : undefined;
+  const cannotUseAttackSkills = currentAttacker && isSeason2Rules(state.ruleset) &&
+    (currentAttacker.stunned || !inBounds(state, currentAttacker.pos));
+  const mbBonusRaw = cannotUseAttackSkills ? 0
+    : getMightyBlowBonusFromRegistry(attacker, state, injuries !== undefined);
   const diceRoll = rollDie(rng, 6, 'armour', victim.id) + rollDie(rng, 6, 'armour', victim.id);
 
   // Claws: armor breaks on 8+ regardless of AV (unless defender has Iron Hard Skin)
   // Iron Hard Skin: bloque les modificateurs positifs de l'attaquant sur le jet
   // d'armure (Mighty Blow notamment). La blessure n'est pas concernée.
-  // S27.7 — Stunty (-1 AV) passe par le registry via `collectModifiers`
-  //          au trigger `on-armor`, plus de hardcode `hasSkill`.
-  // Le malus s'applique toujours, cumulatif avec Claws et Mighty Blow.
-  const { clawsActive, ironHardSkinActive } = getArmorSkillContext(state, attacker, victim);
+  // Le moteur historique représente Microbe par un malus d'armure.
+  // La procédure versionnée applique sa table dédiée au jet de blessure.
+  const armorSkills = getArmorSkillContext(state, attacker, victim);
+  const clawsActive = armorSkills.clawsActive && !cannotUseAttackSkills;
+  const { ironHardSkinActive } = armorSkills;
   const mbBonusOnArmor = ironHardSkinActive ? 0 : mbBonusRaw;
-  const armorMods = collectModifiers(victim, 'on-armor', { state, opponent: attacker });
-  const stuntyAdjust = armorMods.armorModifier ?? 0;
+  const armorAdjustment = injuries ? 0
+    : (collectModifiers(victim, 'on-armor', { state, opponent: attacker }).armorModifier ?? 0);
   const baseTarget = clawsActive ? Math.min(victim.av, 8) : victim.av;
-  const armorTarget = baseTarget + stuntyAdjust;
+  const naturalArmorTarget = baseTarget + armorAdjustment;
+  const modifiedArmorTarget = injuries ? victim.av : naturalArmorTarget;
 
-  const armorBrokenNaturally = diceRoll >= armorTarget;
-  const armorBrokenWithMB = (diceRoll + mbBonusOnArmor) >= armorTarget;
+  const armorBrokenNaturally = diceRoll >= naturalArmorTarget;
+  const armorBrokenWithMB = (diceRoll + mbBonusOnArmor) >= modifiedArmorTarget;
 
   let armorBroken: boolean;
   let mbUsedOnArmor: boolean;
@@ -253,6 +262,7 @@ function armorAndInjuryWithMightyBlow(
   }
 
   // Log du jet d'armure
+  const armorTarget = mbUsedOnArmor ? modifiedArmorTarget : naturalArmorTarget;
   const effectiveRoll = mbUsedOnArmor ? diceRoll + mbBonusOnArmor : diceRoll;
   const armorLog = createLogEntry(
     'dice',
@@ -284,15 +294,17 @@ function armorAndInjuryWithMightyBlow(
     // l'armure. Iron Hard Skin NE bloque PAS Mighty Blow sur la blessure.
     const injuryBonus = mbUsedOnArmor ? 0 : mbBonusRaw;
     // Thick Skull: -1 to injury roll (KO on 9+ instead of 8+)
-    const injuryDefenderMod = getInjurySkillModifiers(state, victim);
-    state = performInjuryRoll(state, victim, rng, injuryBonus + injuryDefenderMod, attacker.id);
+    const injuryDefenderMod = injuries ? 0 : getInjurySkillModifiers(state, victim);
+    state = performInjuryRoll(state, victim, rng, injuryBonus + injuryDefenderMod, attacker.id, undefined, injuries);
   }
 
   // BUG fix : consommer les star player rules « once-per-match » qui ont
   // contribué au jet d'armure côté attaquant (Crushing Blow notamment).
   // Sans cet appel, Crushing Blow firait son +1 armure à chaque block,
   // pas une seule fois par match.
-  state = consumeOncePerMatchSkills(state, attacker, 'on-armor', { state, opponent: victim });
+  if (!cannotUseAttackSkills) {
+    state = consumeOncePerMatchSkills(state, attacker, 'on-armor', { state, opponent: victim });
+  }
 
   return state;
 }
@@ -838,9 +850,9 @@ export function resolveBlockResult(
 
   switch (blockResult.result) {
     case 'PLAYER_DOWN':
-      return handlePlayerDown(newState, attacker, target, rng);
+      return handlePlayerDown(newState, attacker, target, rng, choices?.injuries);
     case 'BOTH_DOWN':
-      return handleBothDown(newState, attacker, target, rng);
+      return handleBothDown(newState, attacker, target, rng, choices?.injuries);
     case 'PUSH_BACK':
       return handlePushBack(newState, attacker, target, rng);
     case 'STUMBLE':
@@ -855,7 +867,9 @@ export function resolveBlockResult(
 /**
  * Gère le résultat PLAYER_DOWN
  */
-function handlePlayerDown(state: GameState, attacker: Player, target: Player, rng: RNG): GameState {
+function handlePlayerDown(
+  state: GameState, attacker: Player, target: Player, rng: RNG, injuries?: BlockInjuryChoices,
+): GameState {
   // L'attaquant est mis au sol
   state.players = state.players.map(p => (p.id === attacker.id ? { ...p, stunned: true } : p));
   state.isTurnover = true;
@@ -869,37 +883,44 @@ function handlePlayerDown(state: GameState, attacker: Player, target: Player, rn
   );
   state.gameLog = [...state.gameLog, attackerDownLog];
 
-  // Jet d'armure pour l'attaquant
-  const attackerArmorResult = performArmorRollWithNotification(attacker, rng);
-  state.lastDiceResult = attackerArmorResult;
-
-  // Log du jet d'armure
-  const attackerArmorLog = createLogEntry(
-    'dice',
-    `Jet d'armure: ${attackerArmorResult.diceRoll}/${attackerArmorResult.targetNumber} ${attackerArmorResult.success ? '✓' : '✗'}`,
-    attacker.id,
-    attacker.team,
-    {
-      diceRoll: attackerArmorResult.diceRoll,
-      targetNumber: attackerArmorResult.targetNumber,
-      success: attackerArmorResult.success,
-    }
-  );
-  state.gameLog = [...state.gameLog, attackerArmorLog];
-
-  // Si l'armure est percée (success = false), faire un jet de blessure
-  if (!attackerArmorResult.success) {
-    state = performInjuryRoll(state, attacker, rng);
-  }
+  state = armorAndInjuryOnAttacker(state, attacker, target, rng, false, injuries);
 
   // Si l'attaquant avait le ballon, le perdre
   if (attacker.hasBall) {
     state.players = state.players.map(p => (p.id === attacker.id ? { ...p, hasBall: false } : p));
     state.ball = { ...attacker.pos };
+    if (injuries) return bounceBall(state, rng);
     // Note: bounceBall sera appelé par la fonction appelante
   }
 
   return state;
+}
+
+function armorAndInjuryOnAttacker(
+  state: GameState, attacker: Player, target: Player, rng: RNG, bothDown: boolean,
+  injuries?: BlockInjuryChoices,
+): GameState {
+  if (injuries && !isSeason2Rules(state.ruleset)) {
+    // En Saison 3, le défenseur plaque comme s'il avait effectué le blocage.
+    return armorAndInjuryWithMightyBlow(state, attacker, target, rng, injuries);
+  }
+  const armor = performArmorRollWithNotification(attacker, rng);
+  state.lastDiceResult = armor;
+  const log = createLogEntry(
+    'dice',
+    `Jet d'armure${bothDown ? ' attaquant' : ''}: ${armor.diceRoll}/${armor.targetNumber} ${armor.success ? '✓' : '✗'}`,
+    attacker.id,
+    attacker.team,
+    {
+      diceRoll: armor.diceRoll,
+      targetNumber: armor.targetNumber,
+      success: armor.success,
+      ...(!bothDown && { modifiers: armor.modifiers }),
+    }
+  );
+  state.gameLog = [...state.gameLog, log];
+  if (armor.success) return state;
+  return performInjuryRoll(state, attacker, rng, 0, injuries ? target.id : undefined, undefined, injuries);
 }
 
 /**
@@ -908,7 +929,9 @@ function handlePlayerDown(state: GameState, attacker: Player, target: Player, rn
  * Block : un joueur avec Block peut choisir de ne pas tomber sur BOTH_DOWN
  * Wrestle prévaut sur Block (BB2020)
  */
-function handleBothDown(state: GameState, attacker: Player, target: Player, rng: RNG): GameState {
+function handleBothDown(
+  state: GameState, attacker: Player, target: Player, rng: RNG, injuries?: BlockInjuryChoices,
+): GameState {
   // Juggernaut : pendant un Blitz, l'attaquant peut convertir BOTH_DOWN en
   // PUSH_BACK. `shouldConvertBothDownToPushBack` auto-resout le choix "may" :
   // on garde BOTH_DOWN quand l'attaquant a Block (Block donne un meilleur
@@ -1024,25 +1047,12 @@ function handleBothDown(state: GameState, attacker: Player, target: Player, rng:
 
   // Jets d'armure pour ceux qui tombent
   if (attackerFalls) {
-    // Pas de Mighty Blow du défenseur sur l'attaquant (MB ne s'applique qu'au joueur bloqué)
-    const attackerArmorResult = performArmorRollWithNotification(attacker, rng);
-    state.lastDiceResult = attackerArmorResult;
-    const attackerArmorLog = createLogEntry(
-      'dice',
-      `Jet d'armure attaquant: ${attackerArmorResult.diceRoll}/${attackerArmorResult.targetNumber} ${attackerArmorResult.success ? '✓' : '✗'}`,
-      attacker.id,
-      attacker.team,
-      { diceRoll: attackerArmorResult.diceRoll, targetNumber: attackerArmorResult.targetNumber, success: attackerArmorResult.success }
-    );
-    state.gameLog = [...state.gameLog, attackerArmorLog];
-    if (!attackerArmorResult.success) {
-      state = performInjuryRoll(state, attacker, rng);
-    }
+    state = armorAndInjuryOnAttacker(state, attacker, target, rng, true, injuries);
   }
 
   if (targetFalls) {
     // Mighty Blow de l'attaquant s'applique au jet d'armure/blessure de la cible
-    state = armorAndInjuryWithMightyBlow(state, target, attacker, rng);
+    state = armorAndInjuryWithMightyBlow(state, target, attacker, rng, injuries);
   }
 
   // Si l'attaquant avait le ballon et tombe, le perdre
@@ -1063,6 +1073,9 @@ function handleBothDown(state: GameState, attacker: Player, target: Player, rng:
     state.ball = { ...target.pos };
   }
 
+  if (injuries && ((attacker.hasBall && attackerFalls) || (target.hasBall && targetFalls))) {
+    return bounceBall(state, rng);
+  }
   return state;
 }
 
@@ -1230,7 +1243,7 @@ function resolveInteractivePush(
       log('action', `${attacker.name} ne suit pas ${target.name}`, attacker.id, attacker.team);
     }
   }
-  if (crowdPlayer) state = handleInjuryByCrowd(state, crowdPlayer, rng);
+  if (crowdPlayer) state = handleInjuryByCrowd(state, crowdPlayer, rng, choices.injuries);
   const secondBlock = playContinues && frenzy && !fend && !knockdown && pushed && !crowdTurnover &&
     !state.frenzySecondBlockTriggered?.includes(attacker.id);
   // Une blessure dans la chaîne peut précéder un plaquage ou un second blocage.
@@ -1240,7 +1253,7 @@ function resolveInteractivePush(
   }
   // La poursuite fixe les positions avant le jet d'armure et un éventuel rebond.
   if (victim) {
-    state = armorAndInjuryWithMightyBlow(state, victim, attacker, rng);
+    state = armorAndInjuryWithMightyBlow(state, victim, attacker, rng, choices.injuries);
   }
   if (victim?.hasBall || strippedBall) state = bounceBall(state, rng);
   if (ballOut) state = throwInBall(state, ballOut, rng);
