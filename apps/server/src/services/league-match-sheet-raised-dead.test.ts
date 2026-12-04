@@ -359,7 +359,7 @@ describe("updateRaisedDead", () => {
     });
     expect(mockPrisma.leagueMatchSheet.update).toHaveBeenCalledWith({
       where: { id: "ms1" },
-      data: { raisedDeadHome: RAISE_ZOMBIE },
+      data: expect.objectContaining({ raisedDeadHome: RAISE_ZOMBIE }),
     });
   });
 
@@ -371,7 +371,7 @@ describe("updateRaisedDead", () => {
       side: "home",
       victimId: "a1",
     });
-    expect(mockPrisma.leagueMatchSheet.update.mock.calls[0][0].data).toEqual({
+    expect(mockPrisma.leagueMatchSheet.update.mock.calls[0][0].data).toMatchObject({
       raisedDeadHome: { victimId: "a1", position: null },
     });
   });
@@ -384,7 +384,7 @@ describe("updateRaisedDead", () => {
       side: "home",
       victimId: null,
     });
-    expect(mockPrisma.leagueMatchSheet.update.mock.calls[0][0].data).toEqual({
+    expect(mockPrisma.leagueMatchSheet.update.mock.calls[0][0].data).toMatchObject({
       raisedDeadHome: null,
     });
   });
@@ -893,7 +893,7 @@ describe("updateRaisedDead — Trait Contagieux", () => {
     });
     expect(mockPrisma.leagueMatchSheet.update).toHaveBeenCalledWith({
       where: { id: "ms1" },
-      data: { raisedDeadHome: INFECT_A1 },
+      data: expect.objectContaining({ raisedDeadHome: INFECT_A1 }),
     });
   });
 

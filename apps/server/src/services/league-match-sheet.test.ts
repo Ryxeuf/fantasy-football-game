@@ -497,6 +497,55 @@ describe("Lot G — league-match-sheet", () => {
     });
   });
 
+  describe("collaborative sheet patches", () => {
+    it("refuses a stale change to the same shared field", async () => {
+      mockPrisma.leagueMatchSheet.findUnique.mockResolvedValue({
+        id: "ms1",
+        status: "draft",
+        weatherTable: "classic",
+        weather: "rain",
+      });
+      await expect(updatePreMatch({
+        pairingId: "pair-1",
+        userId: HOME,
+        payload: { weather: "snow", base: { weatherTable: "classic", weather: "sun" } },
+      })).rejects.toMatchObject({
+        code: "sheet_conflict",
+        details: { fields: { weather: "rain" } },
+      });
+      expect(mockPrisma.leagueMatchSheet.update).not.toHaveBeenCalled();
+    });
+
+    it("merges the player's own MVP without removing the opposing MVP", async () => {
+      mockPrisma.leaguePairing.findUnique.mockResolvedValue({
+        id: "pair-1",
+        round: { season: { league: { id: "L1", creatorId: COMMISH } } },
+        homeParticipant: { teamId: "team-home", team: { ownerId: HOME } },
+        awayParticipant: { teamId: "team-away", team: { ownerId: AWAY } },
+      });
+      mockPrisma.leagueMatchSheet.findUnique.mockResolvedValue({
+        id: "ms1",
+        status: "submitted_home",
+        submittedByHomeAt: new Date("2026-01-01"),
+        motmPlayerIds: ["home-mvp"],
+      });
+      mockPrisma.team.findMany.mockResolvedValue([
+        { id: "team-home", roster: "human", players: [{ id: "home-mvp" }] },
+        { id: "team-away", roster: "orc", players: [{ id: "away-mvp" }] },
+      ]);
+      await updatePostMatch({
+        pairingId: "pair-1",
+        userId: AWAY,
+        payload: { motmAway: "away-mvp", base: { motmAway: null } },
+      });
+      expect(mockPrisma.leagueMatchSheet.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({
+          motmPlayerIds: ["home-mvp", "away-mvp"],
+        }) }),
+      );
+    });
+  });
+
   // Retour testeur : une feuille ouverte avant la validation (ou après
   // l'invalidation) d'une rencontre précédente garde un état périmé. Un
   // coach ou le commissaire la met à jour tant que personne n'a soumis.
@@ -3927,7 +3976,7 @@ describe("Lot G — league-match-sheet", () => {
       const payload = { rankingBonusHome: 2, rankingBonusAway: null };
       await updatePostMatch({ pairingId: "pair-1", userId: COMMISH, payload });
       expect(mockPrisma.leagueMatchSheet.update).toHaveBeenCalledWith({
-        where: { id: "ms1" }, data: payload,
+        where: { id: "ms1" }, data: expect.objectContaining(payload),
       });
     });
 

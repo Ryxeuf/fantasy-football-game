@@ -116,6 +116,7 @@ describe("avant-match — coups de pouce par côté", () => {
     serve(sheetResponse("home"));
     render(<MatchSheetPage />);
     fireEvent.click(await screen.findByTestId("tab-before"));
+    fireEvent.change(screen.getByTestId("inducements-home-add"), { target: { value: "wizard" } });
     fireEvent.click(screen.getByTestId("save-pre-match"));
     await waitFor(() => expect(preMatchBody()).toBeTruthy());
     expect(preMatchBody()).toHaveProperty("inducementsHome");
@@ -126,6 +127,8 @@ describe("avant-match — coups de pouce par côté", () => {
     serve(sheetResponse("commissioner"));
     render(<MatchSheetPage />);
     fireEvent.click(await screen.findByTestId("tab-before"));
+    fireEvent.change(screen.getByTestId("inducements-home-add"), { target: { value: "wizard" } });
+    fireEvent.change(screen.getByTestId("inducements-away-add"), { target: { value: "bribe" } });
     fireEvent.click(screen.getByTestId("save-pre-match"));
     await waitFor(() => expect(preMatchBody()).toBeTruthy());
     expect(preMatchBody()).toHaveProperty("inducementsHome");

@@ -252,6 +252,7 @@ describe("feuille de coupe en saisie SIMPLIFIÉE", () => {
     );
     expect(lastBody("/leagues/pairings/cp-1/sheet/pre-match")).toEqual({
       forfeitSide: "home",
+      base: { forfeitSide: null },
     });
   });
 
@@ -404,11 +405,10 @@ describe("feuille de coupe en saisie COMPLÈTE", () => {
       target: { value: "kickoff" },
     });
 
-    // Le commissaire bascule la coupe ; la feuille se recharge (ici après
-    // la suppression d'un brouillon : n'importe quel `run` recharge).
+    // Le commissaire bascule la coupe pendant que le coach garde la page ouverte.
     serve(sheetResponse("simplified"));
     fireEvent.click(screen.getByTestId("tab-before"));
-    fireEvent.click(screen.getByTestId("save-pre-match"));
+    fireEvent.focus(window);
     await waitFor(() =>
       expect(screen.queryByTestId("toss-winner-select")).toBeNull(),
     );

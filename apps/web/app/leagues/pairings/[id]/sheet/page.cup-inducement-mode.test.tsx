@@ -177,6 +177,7 @@ describe("coupe en build, saisie complète — avant-match", () => {
     expect(screen.queryByTestId("inducements-home")).toBeNull();
     expect(screen.queryByTestId("inducements-away")).toBeNull();
 
+    fireEvent.click(screen.getByTestId("forfeit-home"));
     fireEvent.click(screen.getByTestId("save-pre-match"));
     await waitFor(() => expect(preMatchBody()).toBeTruthy());
     expect(preMatchBody()).not.toHaveProperty("inducementsHome");

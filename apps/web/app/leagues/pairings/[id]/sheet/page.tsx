@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { apiRequest, ApiClientError } from "../../../../lib/api-client";
@@ -34,8 +34,6 @@ import {
   TeamIdentityBadges,
   RegisteredInducementsStrip,
   TeamValueStrip,
-  type PreMatchValues,
-  type PostMatchValues,
   type SheetTeam,
   type SheetJourneyman,
   type Inducement,
@@ -82,6 +80,7 @@ import {
 } from "./double-validation";
 import { RosterSection } from "./_components/RosterSection";
 import { useSheetAutoRefresh } from "./use-sheet-auto-refresh";
+import type { SheetDraftPatch } from "./use-sheet-draft";
 import {
   ownsBothSides,
   parseSideParam,
@@ -458,6 +457,10 @@ export default function MatchSheetPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [preDirty, setPreDirty] = useState(false);
+  const [postDirty, setPostDirty] = useState(false);
+  const requestSequence = useRef(0);
+  const writing = useRef(false);
 
   // Formulaire d'ajout d'event.
   const [kind, setKind] = useState<EventKind>("touchdown");
@@ -491,35 +494,20 @@ export default function MatchSheetPage() {
     "before" | "during" | "after" | "advancements"
   >("before");
 
-  // `silent` : relecture de fond (retour sur l'onglet, minuteur) — ni écran
-  // de chargement (il démonterait la saisie en cours), ni message d'erreur.
   const load = useCallback(
-    async (opts: { silent?: boolean } = {}) => {
-      const path = `/leagues/pairings/${pairingId}/sheet${
-        selectedSide ? `?side=${selectedSide}` : ""
-      }`;
-      if (opts.silent) {
-        try {
-          const res = await apiRequest<SheetResponse>(path);
-          setData(res);
-        } catch {
-          // Best-effort : la prochaine relecture réessaiera.
-        }
-        return;
-      }
-      setLoading(true);
-      setError(null);
+    async ({ silent = false }: { silent?: boolean } = {}) => {
+      const sequence = ++requestSequence.current;
+      const path = `/leagues/pairings/${pairingId}/sheet${selectedSide ? `?side=${selectedSide}` : ""}`;
+      if (!silent) setError(null);
       try {
         const res = await apiRequest<SheetResponse>(path);
-        setData(res);
+        if (sequence === requestSequence.current) setData(res);
       } catch (e: unknown) {
-        if (e instanceof ApiClientError && e.status === 404) {
-          setData(null);
-        } else {
-          setError(e instanceof Error ? e.message : "Erreur");
-        }
+        if (sequence !== requestSequence.current || silent) return;
+        if (e instanceof ApiClientError && e.status === 404) setData(null);
+        else setError(e instanceof Error ? e.message : "Erreur");
       } finally {
-        setLoading(false);
+        if (sequence === requestSequence.current) setLoading(false);
       }
     },
     [pairingId, selectedSide],
@@ -529,21 +517,35 @@ export default function MatchSheetPage() {
     void load();
   }, [load]);
 
-  const run = useCallback(
+  const performWrite = useCallback(
     async (fn: () => Promise<unknown>) => {
+      if (writing.current) return new Error("Un enregistrement est déjà en cours.");
+      writing.current = true;
+      requestSequence.current += 1;
       setBusy(true);
       setError(null);
       try {
         await fn();
-        await load();
-      } catch (e: unknown) {
-        setError(e instanceof Error ? e.message : "Erreur");
+        await load({ silent: true });
+        return undefined;
+      } catch (cause: unknown) {
+        const error = cause instanceof Error ? cause : new Error("Erreur");
+        if (error instanceof ApiClientError && error.status === 409) {
+          await load({ silent: true });
+        }
+        setError(error.message);
+        return error;
       } finally {
+        writing.current = false;
         setBusy(false);
       }
     },
     [load],
   );
+
+  const run = useCallback(async (fn: () => Promise<unknown>) => {
+    await performWrite(fn);
+  }, [performWrite]);
 
   // Refus d'ouverture (rencontre antérieure non close) : montré à part, avec
   // les rencontres à valider d'abord et, pour le commissaire, « forcer ».
@@ -705,78 +707,27 @@ export default function MatchSheetPage() {
       }),
     );
 
-  const savePreMatch = (v: PreMatchValues) =>
-    run(() =>
+  const savePreMatch = (patch: SheetDraftPatch) =>
+    performWrite(() =>
       apiRequest(`/leagues/pairings/${pairingId}/sheet/pre-match`, {
         method: "PATCH",
-        // Saisie simplifiée : le panneau ne montre que le forfait, il
-        // n'envoie que lui — le serveur fusionne, rien d'autre ne bouge.
-        body: JSON.stringify(
-          profile.preMatch === "forfeit-only"
-            ? { forfeitSide: v.forfeitSide }
-            : {
-                weatherTable: v.weatherTable || null,
-                weather: v.weather || null,
-                forfeitSide: v.forfeitSide,
-                tossWinner: v.tossWinner,
-                tossChoice: v.tossChoice,
-                popularityHome: v.popularityHome,
-                popularityAway: v.popularityAway,
-                // Coupe en `build` / `none` : l'avant-match ne vend rien, on
-                // n'envoie donc aucune sélection (le serveur la refuserait).
-                // Sinon, seulement les côtés que le viewer saisit : renvoyer
-                // la liste adverse l'écraserait avec une copie périmée.
-                ...(preMatchInducementsLocked(data)
-                  ? {}
-                  : {
-                      ...(inducementSides.includes("home")
-                        ? { inducementsHome: v.inducementsHome }
-                        : {}),
-                      ...(inducementSides.includes("away")
-                        ? { inducementsAway: v.inducementsAway }
-                        : {}),
-                    }),
-                prayersHome: v.prayersHome,
-                prayersAway: v.prayersAway,
-              },
-        ),
+        body: JSON.stringify(patch),
       }),
     );
 
   // Ordre d'achat : « J'ai fini mes achats » du favori (ou son retrait).
   // Relecture SILENCIEUSE : une saisie d'avant-match en cours reste à l'écran.
-  const saveInducementsDone = async (side: "home" | "away", done: boolean) => {
-    setError(null);
-    try {
-      await apiRequest(`/leagues/pairings/${pairingId}/sheet/inducements-done`, {
-        method: "POST",
-        body: JSON.stringify({ side, done }),
-      });
-      await load({ silent: true });
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Erreur");
-    }
-  };
+  const saveInducementsDone = (side: "home" | "away", done: boolean) =>
+    run(() => apiRequest(`/leagues/pairings/${pairingId}/sheet/inducements-done`, {
+      method: "POST",
+      body: JSON.stringify({ side, done }),
+    }));
 
-  const savePostMatch = (v: PostMatchValues) =>
-    run(() =>
+  const savePostMatch = (patch: SheetDraftPatch) =>
+    performWrite(() =>
       apiRequest(`/leagues/pairings/${pairingId}/sheet/post-match`, {
         method: "PATCH",
-        body: JSON.stringify({
-          winningsHomeManual: v.winningsHomeManual,
-          winningsAwayManual: v.winningsAwayManual,
-          dedicatedFansDeltaHome: v.dedicatedFansDeltaHome,
-          dedicatedFansDeltaAway: v.dedicatedFansDeltaAway,
-          rankingBonusHome: v.rankingBonusHome,
-          rankingBonusAway: v.rankingBonusAway,
-          sppBonus: v.sppBonus,
-          motmPlayerIds: v.motmPlayerIds,
-          costlyErrorsHome: v.costlyErrorsHome,
-          costlyErrorsAway: v.costlyErrorsAway,
-          purchasesHome: v.purchasesHome,
-          purchasesAway: v.purchasesAway,
-          firedPlayerIds: v.firedPlayerIds,
-        }),
+        body: JSON.stringify(patch),
       }),
     );
 
@@ -1017,12 +968,10 @@ export default function MatchSheetPage() {
       : mySide
         ? [mySide]
         : [];
-  // Avant-match ouvert : relecture au retour sur l'onglet et toutes les ~15 s
-  // (les achats du favori changent le budget de l'outsider).
   useSheetAutoRefresh(
-    tab === "before" && data !== null && editable && (isCoach || isCommissioner),
+    data !== null && editable && (isCoach || isCommissioner),
     () => {
-      if (!busy) void load({ silent: true });
+      if (!writing.current) void load({ silent: true });
     },
   );
 
@@ -1459,8 +1408,9 @@ export default function MatchSheetPage() {
       </nav>
 
       {/* AVANT-MATCH */}
-      {tab === "before" &&
+      {(tab === "before" || preDirty) &&
         (isCoach || isCommissioner ? (
+          <div hidden={tab !== "before"}>
           <PreMatchPanel
             initial={{
               weatherTable: data.sheet.weatherTable ?? "",
@@ -1481,6 +1431,7 @@ export default function MatchSheetPage() {
             awayFans={away?.dedicatedFans ?? null}
             disabled={!editable}
             onSave={savePreMatch}
+            onDirtyChange={setPreDirty}
             reference={data.reference}
             forfeitOnly={profile.preMatch === "forfeit-only"}
             cupBudget={isCup}
@@ -1489,6 +1440,7 @@ export default function MatchSheetPage() {
             inducementOrder={data.inducementOrder ?? null}
             onInducementsDone={saveInducementsDone}
           />
+          </div>
         ) : (
           <p className="rounded-lg border bg-white p-4 text-sm text-slate-500">
             L&apos;avant-match est réservé aux coachs et au commissaire.
@@ -1889,9 +1841,9 @@ export default function MatchSheetPage() {
 
       {/* FIN DU MATCH — hors coupe (aucun effet d'après-match). */}
       {!isCup &&
-        tab === "after" &&
+        (tab === "after" || postDirty) &&
         (isCoach || isCommissioner ? (
-          <div className="space-y-3">
+          <div hidden={tab !== "after"} className="space-y-3">
             {/* Haine (X) : le D6 est lancé SERVEUR à la validation. Sans ce
             panneau, le trait apparaîtrait sur la fiche du joueur sans
             explication — et un jet raté ne laisserait aucune trace. Il vit
@@ -1948,6 +1900,8 @@ export default function MatchSheetPage() {
               away={away}
               disabled={!editable}
               onSave={savePostMatch}
+              editableSides={inducementSides}
+              onDirtyChange={setPostDirty}
               computedSpp={computedSpp}
               autoWinnings={{
                 home: data.sheet.winningsHome ?? 0,
@@ -2148,7 +2102,7 @@ export default function MatchSheetPage() {
               type="button"
               className="rounded bg-green-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
               onClick={submit}
-              disabled={busy}
+              disabled={busy || preDirty || postDirty}
               data-testid="submit-sheet"
             >
               {bothSidesOwned && mySide
@@ -2175,7 +2129,7 @@ export default function MatchSheetPage() {
               type="button"
               className="rounded bg-amber-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
               onClick={validate}
-              disabled={busy || pendingSides.length > 0}
+              disabled={busy || preDirty || postDirty || pendingSides.length > 0}
               title={pendingLabel || undefined}
               data-testid="validate-sheet"
             >

@@ -20,6 +20,7 @@
 
 import { prisma } from "../prisma";
 import { inPrismaTransaction } from "../lib/prisma-transaction-context";
+import { isDeepStrictEqual } from "node:util";
 import { hasRole, normalizeRoles } from "../utils/roles";
 import {
   CASUALTY_RULE_VERSION,
@@ -651,6 +652,8 @@ export class MatchSheetError extends Error {
       | "already_validated"
       | "not_validated"
       | "invalid_status"
+      | "sheet_conflict"
+      | "sheet_reload_required"
       | "invalid_event"
       | "event_not_found"
       | "invalidation_window_closed"
@@ -1267,75 +1270,77 @@ export async function refreshMatchSheetSnapshots(input: {
       "Une feuille de coupe rejoue le roster d'inscription : il n'y a rien à mettre à jour",
     );
   }
-  const sheet = await loadSheetOrThrow(ctx);
-  if (sheet.status !== "draft") {
-    throw new MatchSheetError(
-      "invalid_status",
-      sheet.status === "validated"
-        ? "Feuille validée : elle garde la version du match joué"
-        : "La feuille a déjà été soumise : retirez les soumissions avant de la mettre à jour",
-    );
-  }
-  const columns = sheet as SheetJourneymenColumns & SheetPlayerReferences;
-  const fresh = await captureMatchSnapshots(ctx, {
-    rosterSnapshotHome: null,
-    rosterSnapshotAway: null,
-    journeymenHome: columns.journeymenHome,
-    journeymenAway: columns.journeymenAway,
-  });
-  if (!fresh.rosterSnapshotHome || !fresh.rosterSnapshotAway) {
-    throw new MatchSheetError(
-      "refresh_failed",
-      "Mise à jour de la feuille impossible pour le moment : réessayez",
-    );
-  }
-
-  // Joueurs de chaque gel : roster (ids figés) + journaliers dérivés du gel.
-  const teams = await loadSheetTeams(ctx);
-  const positions = await loadJourneymanPositions(teams);
-  const playersOf = (cols: SheetJourneymenColumns): Map<string, string> => {
-    const out = new Map<string, string>();
-    for (const s of ["home", "away"] as const) {
-      const raw = s === "home" ? cols.rosterSnapshotHome : cols.rosterSnapshotAway;
-      for (const [id, label] of snapshotPlayers(raw)) out.set(id, label);
-      const team = teams[s];
-      if (!team) continue;
-      for (const j of deriveSideJourneymen(team, s, cols, positions[s])) {
-        out.set(j.id, `n°${j.number} ${j.name}`);
-      }
+  return withSheetWrite(ctx, async () => {
+    const sheet = await loadSheetOrThrow(ctx);
+    if (sheet.status !== "draft") {
+      throw new MatchSheetError(
+        "invalid_status",
+        sheet.status === "validated"
+          ? "Feuille validée : elle garde la version du match joué"
+          : "La feuille a déjà été soumise : retirez les soumissions avant de la mettre à jour",
+      );
     }
-    return out;
-  };
-  const events = ((await prisma.leagueMatchEvent.findMany({
-    where: { matchSheetId: sheet.id },
-    select: { actorPlayerId: true, targetPlayerId: true },
-  })) ?? []) as Array<{
-    actorPlayerId: string | null;
-    targetPlayerId: string | null;
-  }>;
-  const orphans = orphanSheetPlayers({
-    referencedIds: referencedSheetPlayerIds(columns, events),
-    before: playersOf(columns),
-    after: playersOf({ ...columns, ...fresh }),
-  });
-  if (orphans.length > 0) {
-    throw new MatchSheetError(
-      "refresh_orphan_players",
-      `Mise à jour impossible : la saisie cite des joueurs qui ne joueraient plus ce match (${orphans
-        .map((o) => o.label)
-        .join(", ")}). Retirez-les de la saisie, puis recommencez.`,
-      { players: orphans },
-    );
-  }
+    const columns = sheet as SheetJourneymenColumns & SheetPlayerReferences;
+    const fresh = await captureMatchSnapshots(ctx, {
+      rosterSnapshotHome: null,
+      rosterSnapshotAway: null,
+      journeymenHome: columns.journeymenHome,
+      journeymenAway: columns.journeymenAway,
+    });
+    if (!fresh.rosterSnapshotHome || !fresh.rosterSnapshotAway) {
+      throw new MatchSheetError(
+        "refresh_failed",
+        "Mise à jour de la feuille impossible pour le moment : réessayez",
+      );
+    }
 
-  const updated = await prisma.leagueMatchSheet.update({
-    where: { id: sheet.id },
-    data: fresh,
+    // Joueurs de chaque gel : roster (ids figés) + journaliers dérivés du gel.
+    const teams = await loadSheetTeams(ctx);
+    const positions = await loadJourneymanPositions(teams);
+    const playersOf = (cols: SheetJourneymenColumns): Map<string, string> => {
+      const out = new Map<string, string>();
+      for (const s of ["home", "away"] as const) {
+        const raw = s === "home" ? cols.rosterSnapshotHome : cols.rosterSnapshotAway;
+        for (const [id, label] of snapshotPlayers(raw)) out.set(id, label);
+        const team = teams[s];
+        if (!team) continue;
+        for (const j of deriveSideJourneymen(team, s, cols, positions[s])) {
+          out.set(j.id, `n°${j.number} ${j.name}`);
+        }
+      }
+      return out;
+    };
+    const events = ((await prisma.leagueMatchEvent.findMany({
+      where: { matchSheetId: sheet.id },
+      select: { actorPlayerId: true, targetPlayerId: true },
+    })) ?? []) as Array<{
+      actorPlayerId: string | null;
+      targetPlayerId: string | null;
+    }>;
+    const orphans = orphanSheetPlayers({
+      referencedIds: referencedSheetPlayerIds(columns, events),
+      before: playersOf(columns),
+      after: playersOf({ ...columns, ...fresh }),
+    });
+    if (orphans.length > 0) {
+      throw new MatchSheetError(
+        "refresh_orphan_players",
+        `Mise à jour impossible : la saisie cite des joueurs qui ne joueraient plus ce match (${orphans
+          .map((o) => o.label)
+          .join(", ")}). Retirez-les de la saisie, puis recommencez.`,
+        { players: orphans },
+      );
+    }
+
+    const updated = await prisma.leagueMatchSheet.update({
+      where: { id: sheet.id },
+      data: { ...fresh, ...contentChange(sheet, [null]) },
+    });
+    serverLog.info(
+      `[league-match-sheet] gel mis à jour pairing=${ctx.pairingId} par=${input.userId}`,
+    );
+    return updated;
   });
-  serverLog.info(
-    `[league-match-sheet] gel mis à jour pairing=${ctx.pairingId} par=${input.userId}`,
-  );
-  return updated;
 }
 
 async function loadSheetOrThrow(ctx: PairingContext) {
@@ -1362,6 +1367,97 @@ async function withSheetWrite<T>(ctx: PairingContext, write: () => Promise<T>): 
     }
     return write();
   });
+}
+
+type SheetPatchBase = Record<string, unknown>;
+
+const preMatchGroups = [
+  ["weatherTable", "weather"],
+  ["tossWinner", "tossChoice"],
+];
+
+function patchSide(field: string): CoachSide | null {
+  if (field.startsWith("winningsHome") || field.endsWith("Home")) return "home";
+  if (field.startsWith("winningsAway") || field.endsWith("Away")) return "away";
+  return null;
+}
+
+function parseJsonArray<T>(value: unknown): T[] {
+  if (typeof value === "string") {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return [];
+    }
+  }
+  return Array.isArray(value) ? value : [];
+}
+
+function normalizePatchValue(field: string, value: unknown): unknown {
+  if (field.startsWith("dedicatedFansDelta")) return value ?? 0;
+  if (/^(inducements|prayers|sppBonus|firedPlayerIds|costlyErrors|purchases|advancements)/.test(field)) {
+    return parseJsonArray(value);
+  }
+  return value ?? null;
+}
+
+function checkedSheetPatch<T extends { base?: SheetPatchBase }>(
+  payload: T,
+  current: Record<string, unknown>,
+  allowedSides: readonly CoachSide[],
+  groups: readonly (readonly string[])[] = [],
+): T {
+  const { base } = payload;
+  if (!base) return payload;
+  const changes = { ...payload };
+  delete changes.base;
+  const conflicts: Record<string, unknown> = {};
+  const fields = Object.keys(changes).filter((key) => changes[key as keyof T] !== undefined);
+  for (const field of fields) {
+    const side = patchSide(field);
+    if (side && !allowedSides.includes(side)) {
+      throw new MatchSheetError("forbidden", "Vous ne pouvez modifier que les données de votre équipe");
+    }
+    const keys = groups.find((group) => group.includes(field)) ?? [field];
+    if (keys.some((key) => !Object.hasOwn(base, key))) {
+      throw new MatchSheetError("sheet_reload_required", "Rechargez la feuille avant de reprendre la saisie");
+    }
+    if (isDeepStrictEqual(normalizePatchValue(field, changes[field as keyof T]), normalizePatchValue(field, current[field]))) {
+      delete changes[field as keyof T];
+    } else {
+      for (const key of keys) {
+        const previous = normalizePatchValue(key, base[key]);
+        const saved = normalizePatchValue(key, current[key]);
+        const proposed = normalizePatchValue(key, payload[key as keyof T]);
+        if (!isDeepStrictEqual(previous, saved) &&
+          (!fields.includes(key) || !isDeepStrictEqual(proposed, saved))) {
+          conflicts[key] = saved;
+        }
+      }
+    }
+  }
+  if (Object.keys(conflicts).length) {
+    throw new MatchSheetError("sheet_conflict", "La feuille a été modifiée pendant votre saisie", { fields: conflicts });
+  }
+  return changes;
+}
+
+function contentChange(
+  sheet: SheetSubmissionState & { status: string },
+  sides: readonly (CoachSide | null)[],
+) {
+  if (sides.length === 0) return {};
+  const shared = sides.includes(null);
+  const clearHome = shared || sides.includes("home");
+  const clearAway = shared || sides.includes("away");
+  return {
+    contentRevision: { increment: 1 },
+    ...(clearHome && { submittedByHomeAt: null }),
+    ...(clearAway && { submittedByAwayAt: null }),
+    ...(sheet.status !== "invalidated" && {
+      status: submissionStatus(clearHome ? null : sheet.submittedByHomeAt, clearAway ? null : sheet.submittedByAwayAt),
+    }),
+  };
 }
 
 function ensureEditable(status: string): void {
@@ -1457,6 +1553,7 @@ export async function removeEvent(input: {
 }
 
 export interface PreMatchPayload {
+  base?: SheetPatchBase;
   weatherTable?: string | null;
   weather?: string | null;
   popularityHome?: number | null;
@@ -1495,313 +1592,322 @@ export async function updatePreMatch(input: {
   if (!coachSide(ctx, input.userId) && !commissioner) {
     throw new MatchSheetError("forbidden", "Action reservee aux participants");
   }
-  const sheet = await loadSheetOrThrow(ctx);
-  ensureEditable(sheet.status);
+  return withSheetWrite(ctx, async () => {
+    const sheet = await loadSheetOrThrow(ctx);
+    ensureEditable(sheet.status);
 
-  // Un coach n'écrit que les coups de pouce de SES équipes : la liste
-  // adverse qu'un client renvoie (souvent périmée) est ignorée et la valeur
-  // stockée conservée. Le commissaire écrit les deux côtés.
-  const p = restrictInducementPayload(
-    input.payload,
-    writableInducementSides({
-      commissioner,
-      ownsHome: input.userId === ctx.homeOwnerId,
-      ownsAway: input.userId === ctx.awayOwnerId,
-    }),
-  );
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const data: any = {};
-  const sheetColumns = sheet as SheetJourneymenColumns;
-
-  // Équipes live + postes lus en base, chargés au plus une fois (journaliers
-  // ET budget de coups de pouce en ont besoin).
-  let loaded: {
-    teams: Awaited<ReturnType<typeof loadSheetTeams>>;
-    positions: Awaited<ReturnType<typeof loadJourneymanPositions>>;
-  } | null = null;
-  const loadTeamsAndPositions = async () => {
-    if (!loaded) {
-      const teams = await loadSheetTeams(ctx);
-      loaded = { teams, positions: await loadJourneymanPositions(teams) };
-    }
-    return loaded;
-  };
-
-  // Journaliers : postes de lineman choisis. La colonne porte les deux
-  // formes — `{ position }` (choix global, historique) et `{ positions }`
-  // (choix par rang). Un PATCH qui ne touche qu'une des deux PRESERVE
-  // l'autre : sans ca, choisir le poste du 2e journalier effacerait le
-  // choix global deja pose (et inversement).
-  const mergeJourneymenChoice = (
-    current: unknown,
-    position: string | null | undefined,
-    positions: readonly (string | null)[] | null | undefined,
-  ): { position?: string; positions?: (string | null)[] } | null => {
-    const previous = parseJourneymenChoices(current);
-    const nextPosition = position !== undefined ? position : previous.position;
-    const nextPositions =
-      positions !== undefined ? (positions ?? []) : previous.positions;
-    const merged: { position?: string; positions?: (string | null)[] } = {};
-    if (nextPosition) merged.position = nextPosition;
-    if (nextPositions.some((slug) => slug !== null)) {
-      merged.positions = [...nextPositions];
-    }
-    return Object.keys(merged).length > 0 ? merged : null;
-  };
-  // Le gel bake les journaliers (poste, stats, compétences) ET leur valeur
-  // dans la VEA figée : un changement de poste doit RE-GELER le côté, sinon
-  // ni la VEA affichée et budgétée ni le roster « version du match » ne
-  // suivent le choix — seuls les pickers d'évènements le faisaient.
-  const rebakeSide = async (
-    side: "home" | "away",
-    previousChoice: unknown,
-    nextChoice: unknown,
-  ): Promise<void> => {
-    const frozenRaw =
-      side === "home"
-        ? sheetColumns.rosterSnapshotHome
-        : sheetColumns.rosterSnapshotAway;
-    // Pas de gel complet : les journaliers sont dérivés en live à la lecture.
-    if (!frozenRaw || isHeaderOnlySnapshot(frozenRaw)) return;
-    const { teams, positions } = await loadTeamsAndPositions();
-    const team = side === "home" ? teams.home : teams.away;
-    if (!team) return;
-    const derive = (choiceRaw: unknown): SheetJourneyman[] =>
-      deriveSideJourneymen(
-        team,
-        side,
-        {
-          rosterSnapshotHome: sheetColumns.rosterSnapshotHome,
-          rosterSnapshotAway: sheetColumns.rosterSnapshotAway,
-          journeymenHome: side === "home" ? choiceRaw : undefined,
-          journeymenAway: side === "away" ? choiceRaw : undefined,
-        },
-        side === "home" ? positions.home : positions.away,
-      );
-    const json = rebakeFrozenJourneymen({
-      raw: frozenRaw,
-      previous: derive(previousChoice),
-      next: derive(nextChoice),
-      // Postes du roster : relisent ce qui est réellement BAKÉ quand le
-      // snapshot ne porte pas encore `journeymenValue`.
-      roster: team.roster,
-      ruleset: team.ruleset,
-      positions: side === "home" ? positions.home : positions.away,
+    // Un coach n'écrit que les coups de pouce de SES équipes : la liste
+    // adverse qu'un client renvoie (souvent périmée) est ignorée et la valeur
+    // stockée conservée. Le commissaire écrit les deux côtés.
+    const sides = writableInducementSides({
+        commissioner,
+        ownsHome: input.userId === ctx.homeOwnerId,
+        ownsAway: input.userId === ctx.awayOwnerId,
     });
-    if (json) {
-      data[side === "home" ? "rosterSnapshotHome" : "rosterSnapshotAway"] =
-        json;
+    if (!input.payload.base && "weatherTable" in input.payload && "tossChoice" in input.payload &&
+      "prayersHome" in input.payload && "prayersAway" in input.payload) {
+      throw new MatchSheetError("sheet_reload_required", "Rechargez la feuille avant de reprendre la saisie");
     }
-  };
-  if (
-    p.journeymenChoiceHome !== undefined ||
-    p.journeymenChoicesHome !== undefined
-  ) {
-    data.journeymenHome = mergeJourneymenChoice(
-      sheetColumns.journeymenHome,
-      p.journeymenChoiceHome,
-      p.journeymenChoicesHome,
+    const p = restrictInducementPayload(
+      checkedSheetPatch(input.payload, sheet, sides, preMatchGroups),
+      sides,
     );
-    await rebakeSide("home", sheetColumns.journeymenHome, data.journeymenHome);
-  }
-  if (
-    p.journeymenChoiceAway !== undefined ||
-    p.journeymenChoicesAway !== undefined
-  ) {
-    data.journeymenAway = mergeJourneymenChoice(
-      sheetColumns.journeymenAway,
-      p.journeymenChoiceAway,
-      p.journeymenChoicesAway,
-    );
-    await rebakeSide("away", sheetColumns.journeymenAway, data.journeymenAway);
-  }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const data: any = {};
+    const sheetColumns = sheet as SheetJourneymenColumns;
 
-  // Coups de pouce : on borne la depense au budget officiel (petty cash +
-  // tresorerie). Le petty cash depend des 2 CTV -> on charge les equipes et
-  // calcule le budget une seule fois si une selection est presente. Les
-  // CTV/tresoreries sont figees au debut du match si le roster l'est deja —
-  // sur l'état RE-FIGÉ par ce même PATCH le cas échéant.
-  if (p.inducementsHome !== undefined || p.inducementsAway !== undefined) {
-    // Coupe en `build` (coups de pouce achetés à la création) ou `none` :
-    // l'avant-match ne vend rien. Une liste VIDE n'est pas une sélection —
-    // un client qui renvoie l'avant-match entier ne doit pas être refusé.
-    const hasSelection = (raw: unknown): boolean =>
-      Array.isArray(raw) ? raw.length > 0 : raw !== undefined && raw !== null;
+    // Équipes live + postes lus en base, chargés au plus une fois (journaliers
+    // ET budget de coups de pouce en ont besoin).
+    let loaded: {
+      teams: Awaited<ReturnType<typeof loadSheetTeams>>;
+      positions: Awaited<ReturnType<typeof loadJourneymanPositions>>;
+    } | null = null;
+    const loadTeamsAndPositions = async () => {
+      if (!loaded) {
+        const teams = await loadSheetTeams(ctx);
+        loaded = { teams, positions: await loadJourneymanPositions(teams) };
+      }
+      return loaded;
+    };
+
+    // Journaliers : postes de lineman choisis. La colonne porte les deux
+    // formes — `{ position }` (choix global, historique) et `{ positions }`
+    // (choix par rang). Un PATCH qui ne touche qu'une des deux PRESERVE
+    // l'autre : sans ca, choisir le poste du 2e journalier effacerait le
+    // choix global deja pose (et inversement).
+    const mergeJourneymenChoice = (
+      current: unknown,
+      position: string | null | undefined,
+      positions: readonly (string | null)[] | null | undefined,
+    ): { position?: string; positions?: (string | null)[] } | null => {
+      const previous = parseJourneymenChoices(current);
+      const nextPosition = position !== undefined ? position : previous.position;
+      const nextPositions =
+        positions !== undefined ? (positions ?? []) : previous.positions;
+      const merged: { position?: string; positions?: (string | null)[] } = {};
+      if (nextPosition) merged.position = nextPosition;
+      if (nextPositions.some((slug) => slug !== null)) {
+        merged.positions = [...nextPositions];
+      }
+      return Object.keys(merged).length > 0 ? merged : null;
+    };
+    // Le gel bake les journaliers (poste, stats, compétences) ET leur valeur
+    // dans la VEA figée : un changement de poste doit RE-GELER le côté, sinon
+    // ni la VEA affichée et budgétée ni le roster « version du match » ne
+    // suivent le choix — seuls les pickers d'évènements le faisaient.
+    const rebakeSide = async (
+      side: "home" | "away",
+      previousChoice: unknown,
+      nextChoice: unknown,
+    ): Promise<void> => {
+      const frozenRaw =
+        side === "home"
+          ? sheetColumns.rosterSnapshotHome
+          : sheetColumns.rosterSnapshotAway;
+      // Pas de gel complet : les journaliers sont dérivés en live à la lecture.
+      if (!frozenRaw || isHeaderOnlySnapshot(frozenRaw)) return;
+      const { teams, positions } = await loadTeamsAndPositions();
+      const team = side === "home" ? teams.home : teams.away;
+      if (!team) return;
+      const derive = (choiceRaw: unknown): SheetJourneyman[] =>
+        deriveSideJourneymen(
+          team,
+          side,
+          {
+            rosterSnapshotHome: sheetColumns.rosterSnapshotHome,
+            rosterSnapshotAway: sheetColumns.rosterSnapshotAway,
+            journeymenHome: side === "home" ? choiceRaw : undefined,
+            journeymenAway: side === "away" ? choiceRaw : undefined,
+          },
+          side === "home" ? positions.home : positions.away,
+        );
+      const json = rebakeFrozenJourneymen({
+        raw: frozenRaw,
+        previous: derive(previousChoice),
+        next: derive(nextChoice),
+        // Postes du roster : relisent ce qui est réellement BAKÉ quand le
+        // snapshot ne porte pas encore `journeymenValue`.
+        roster: team.roster,
+        ruleset: team.ruleset,
+        positions: side === "home" ? positions.home : positions.away,
+      });
+      if (json) {
+        data[side === "home" ? "rosterSnapshotHome" : "rosterSnapshotAway"] =
+          json;
+      }
+    };
     if (
-      ctx.rules.inducementMode !== "match" &&
-      (hasSelection(p.inducementsHome) || hasSelection(p.inducementsAway))
+      p.journeymenChoiceHome !== undefined ||
+      p.journeymenChoicesHome !== undefined
     ) {
-      throw new MatchSheetError(
-        "inducements_locked",
-        ctx.rules.inducementMode === "build"
-          ? "Cette coupe vend ses coups de pouce à la création des équipes : aucun achat d'avant-match."
-          : "Cette coupe se joue sans coups de pouce.",
+      data.journeymenHome = mergeJourneymenChoice(
+        sheetColumns.journeymenHome,
+        p.journeymenChoiceHome,
+        p.journeymenChoicesHome,
       );
+      await rebakeSide("home", sheetColumns.journeymenHome, data.journeymenHome);
     }
-    const { teams: teamsLive, positions: journeymanPositions } =
-      await loadTeamsAndPositions();
-    const snapForBudget: SheetJourneymenColumns = {
-      rosterSnapshotHome:
-        data.rosterSnapshotHome ?? sheetColumns.rosterSnapshotHome,
-      rosterSnapshotAway:
-        data.rosterSnapshotAway ?? sheetColumns.rosterSnapshotAway,
-      journeymenHome:
-        data.journeymenHome !== undefined
-          ? data.journeymenHome
-          : sheetColumns.journeymenHome,
-      journeymenAway:
-        data.journeymenAway !== undefined
-          ? data.journeymenAway
-          : sheetColumns.journeymenAway,
-    };
-    // CTV du match = valeurs figées (ou live) + journaliers si la feuille
-    // n'est pas encore figée (les snapshots portent déjà les journaliers).
-    const teams = {
-      home: withJourneymenValue(
-        withFrozenTeamValues(teamsLive.home, snapForBudget.rosterSnapshotHome),
-        "home",
-        snapForBudget,
-        journeymanPositions.home,
-      ),
-      away: withJourneymenValue(
-        withFrozenTeamValues(teamsLive.away, snapForBudget.rosterSnapshotAway),
-        "away",
-        snapForBudget,
-        journeymanPositions.away,
-      ),
-    };
-    // A55 — le budget de l'underdog inclut la dépense adverse : on évalue
-    // les deux sélections (payload prioritaire, sinon valeur déjà stockée).
-    const { budget } = await buildMatchSheetReference(
-      teams,
-      null,
-      sheetInducementSpend(sheet as SheetInducementColumns, p),
-      null,
-      new Set(),
-      { kind: ctx.kind, inducementMode: ctx.rules.inducementMode },
-    );
-    // FR17 — enforcement à la soumission : aucun coup de pouce hors allowlist
-    // ligue. Les Star Players (slug "star_player") sont exemptés (ils
-    // dépendent des rosters / règles régionales, pas de l'allowlist).
-    // Liste RÉSOLUE de la compétition : en ligue, celle du règlement bornée
-    // par l'allowlist ; en coupe, celle du commissaire (ajouts compris).
-    const { list: inducementList } = await loadLeagueInducementRules(
-      input.pairingId,
-    );
-    assertInducementsAllowed(
-      p.inducementsHome,
-      inducementList.allowed,
-      "domicile",
-    );
-    assertInducementsAllowed(
-      p.inducementsAway,
-      inducementList.allowed,
-      "extérieur",
-    );
-    // Coupe : un Star Player du roster d'inscription joue déjà la rencontre.
-    // L'engager aussi en avant-match le ferait payer deux fois pour un seul
-    // joueur sur le terrain.
-    const competitionKind = sheetCompetitionKind(sheet as SheetSyntheticColumns);
-    assertStarsNotRegistered(
-      p.inducementsHome,
-      registeredStarPlayerSlugs({
-        frozenSnapshot: snapForBudget.rosterSnapshotHome,
-        competitionKind,
-      }),
-      "domicile",
-    );
-    assertStarsNotRegistered(
-      p.inducementsAway,
-      registeredStarPlayerSlugs({
-        frozenSnapshot: snapForBudget.rosterSnapshotAway,
-        competitionKind,
-      }),
-      "extérieur",
-    );
-    if (p.inducementsHome !== undefined) {
-      const spent = sumGold(p.inducementsHome);
-      if (spent > budget.home.maxBudget) {
-        throw new MatchSheetError(
-          "inducement_over_budget",
-          inducementOverBudgetMessage("domicile", spent, budget.home),
-        );
-      }
+    if (
+      p.journeymenChoiceAway !== undefined ||
+      p.journeymenChoicesAway !== undefined
+    ) {
+      data.journeymenAway = mergeJourneymenChoice(
+        sheetColumns.journeymenAway,
+        p.journeymenChoiceAway,
+        p.journeymenChoicesAway,
+      );
+      await rebakeSide("away", sheetColumns.journeymenAway, data.journeymenAway);
     }
-    if (p.inducementsAway !== undefined) {
-      const spent = sumGold(p.inducementsAway);
-      if (spent > budget.away.maxBudget) {
-        throw new MatchSheetError(
-          "inducement_over_budget",
-          inducementOverBudgetMessage("extérieur", spent, budget.away),
-        );
-      }
-    }
-  }
 
-  if (p.weatherTable !== undefined) data.weatherTable = p.weatherTable;
-  if (p.weather !== undefined) data.weather = p.weather;
-  if (p.forfeitSide !== undefined) data.forfeitSide = p.forfeitSide;
-  if (p.tossWinner !== undefined) data.tossWinner = p.tossWinner;
-  if (p.tossChoice !== undefined) data.tossChoice = p.tossChoice;
-  if (p.popularityHome !== undefined) data.popularityHome = p.popularityHome;
-  if (p.popularityAway !== undefined) data.popularityAway = p.popularityAway;
-  // A63 — gains auto : (pop dom + pop ext) × 10k / 2 + 10k par TD de
-  // l'equipe. La popularite change ici, les TD via les events : on
-  // recalcule les deux gains avec l'etat courant (override manuel
-  // toujours possible cote post-match).
-  if (p.popularityHome !== undefined || p.popularityAway !== undefined) {
-    const events = ((await prisma.leagueMatchEvent.findMany({
-      where: { matchSheetId: sheet.id },
-      orderBy: { occurredAt: "asc" },
-    })) ?? []) as MatchEventInput[];
-    const summary = summarizeMatchSheet(events);
-    const stalled = computeStalledTeams(events);
-    const winnings = computeMatchWinnings({
-      popularityHome:
-        p.popularityHome !== undefined
-          ? p.popularityHome
-          : ((sheet as { popularityHome?: number | null }).popularityHome ??
-            null),
-      popularityAway:
-        p.popularityAway !== undefined
-          ? p.popularityAway
-          : ((sheet as { popularityAway?: number | null }).popularityAway ??
-            null),
-      scoreHome: summary.scoreHome,
-      scoreAway: summary.scoreAway,
-      stalledHome: stalled.home,
-      stalledAway: stalled.away,
+    // Coups de pouce : on borne la depense au budget officiel (petty cash +
+    // tresorerie). Le petty cash depend des 2 CTV -> on charge les equipes et
+    // calcule le budget une seule fois si une selection est presente. Les
+    // CTV/tresoreries sont figees au debut du match si le roster l'est deja —
+    // sur l'état RE-FIGÉ par ce même PATCH le cas échéant.
+    if (p.inducementsHome !== undefined || p.inducementsAway !== undefined) {
+      // Coupe en `build` (coups de pouce achetés à la création) ou `none` :
+      // l'avant-match ne vend rien. Une liste VIDE n'est pas une sélection —
+      // un client qui renvoie l'avant-match entier ne doit pas être refusé.
+      const hasSelection = (raw: unknown): boolean =>
+        Array.isArray(raw) ? raw.length > 0 : raw !== undefined && raw !== null;
+      if (
+        ctx.rules.inducementMode !== "match" &&
+        (hasSelection(p.inducementsHome) || hasSelection(p.inducementsAway))
+      ) {
+        throw new MatchSheetError(
+          "inducements_locked",
+          ctx.rules.inducementMode === "build"
+            ? "Cette coupe vend ses coups de pouce à la création des équipes : aucun achat d'avant-match."
+            : "Cette coupe se joue sans coups de pouce.",
+        );
+      }
+      const { teams: teamsLive, positions: journeymanPositions } =
+        await loadTeamsAndPositions();
+      const snapForBudget: SheetJourneymenColumns = {
+        rosterSnapshotHome:
+          data.rosterSnapshotHome ?? sheetColumns.rosterSnapshotHome,
+        rosterSnapshotAway:
+          data.rosterSnapshotAway ?? sheetColumns.rosterSnapshotAway,
+        journeymenHome:
+          data.journeymenHome !== undefined
+            ? data.journeymenHome
+            : sheetColumns.journeymenHome,
+        journeymenAway:
+          data.journeymenAway !== undefined
+            ? data.journeymenAway
+            : sheetColumns.journeymenAway,
+      };
+      // CTV du match = valeurs figées (ou live) + journaliers si la feuille
+      // n'est pas encore figée (les snapshots portent déjà les journaliers).
+      const teams = {
+        home: withJourneymenValue(
+          withFrozenTeamValues(teamsLive.home, snapForBudget.rosterSnapshotHome),
+          "home",
+          snapForBudget,
+          journeymanPositions.home,
+        ),
+        away: withJourneymenValue(
+          withFrozenTeamValues(teamsLive.away, snapForBudget.rosterSnapshotAway),
+          "away",
+          snapForBudget,
+          journeymanPositions.away,
+        ),
+      };
+      // A55 — le budget de l'underdog inclut la dépense adverse : on évalue
+      // les deux sélections (payload prioritaire, sinon valeur déjà stockée).
+      const { budget } = await buildMatchSheetReference(
+        teams,
+        null,
+        sheetInducementSpend(sheet as SheetInducementColumns, p),
+        null,
+        new Set(),
+        { kind: ctx.kind, inducementMode: ctx.rules.inducementMode },
+      );
+      // FR17 — enforcement à la soumission : aucun coup de pouce hors allowlist
+      // ligue. Les Star Players (slug "star_player") sont exemptés (ils
+      // dépendent des rosters / règles régionales, pas de l'allowlist).
+      // Liste RÉSOLUE de la compétition : en ligue, celle du règlement bornée
+      // par l'allowlist ; en coupe, celle du commissaire (ajouts compris).
+      const { list: inducementList } = await loadLeagueInducementRules(
+        input.pairingId,
+      );
+      assertInducementsAllowed(
+        p.inducementsHome,
+        inducementList.allowed,
+        "domicile",
+      );
+      assertInducementsAllowed(
+        p.inducementsAway,
+        inducementList.allowed,
+        "extérieur",
+      );
+      // Coupe : un Star Player du roster d'inscription joue déjà la rencontre.
+      // L'engager aussi en avant-match le ferait payer deux fois pour un seul
+      // joueur sur le terrain.
+      const competitionKind = sheetCompetitionKind(sheet as SheetSyntheticColumns);
+      assertStarsNotRegistered(
+        p.inducementsHome,
+        registeredStarPlayerSlugs({
+          frozenSnapshot: snapForBudget.rosterSnapshotHome,
+          competitionKind,
+        }),
+        "domicile",
+      );
+      assertStarsNotRegistered(
+        p.inducementsAway,
+        registeredStarPlayerSlugs({
+          frozenSnapshot: snapForBudget.rosterSnapshotAway,
+          competitionKind,
+        }),
+        "extérieur",
+      );
+      if (p.inducementsHome !== undefined || input.payload.base) {
+        const spent = sumGold(p.inducementsHome ?? sheet.inducementsHome);
+        if (spent > budget.home.maxBudget) {
+          throw new MatchSheetError(
+            "inducement_over_budget",
+            inducementOverBudgetMessage("domicile", spent, budget.home),
+          );
+        }
+      }
+      if (p.inducementsAway !== undefined || input.payload.base) {
+        const spent = sumGold(p.inducementsAway ?? sheet.inducementsAway);
+        if (spent > budget.away.maxBudget) {
+          throw new MatchSheetError(
+            "inducement_over_budget",
+            inducementOverBudgetMessage("extérieur", spent, budget.away),
+          );
+        }
+      }
+    }
+
+    if (p.weatherTable !== undefined) data.weatherTable = p.weatherTable;
+    if (p.weather !== undefined) data.weather = p.weather;
+    if (p.forfeitSide !== undefined) data.forfeitSide = p.forfeitSide;
+    if (p.tossWinner !== undefined) data.tossWinner = p.tossWinner;
+    if (p.tossChoice !== undefined) data.tossChoice = p.tossChoice;
+    if (p.popularityHome !== undefined) data.popularityHome = p.popularityHome;
+    if (p.popularityAway !== undefined) data.popularityAway = p.popularityAway;
+    // A63 — gains auto : (pop dom + pop ext) × 10k / 2 + 10k par TD de
+    // l'equipe. La popularite change ici, les TD via les events : on
+    // recalcule les deux gains avec l'etat courant (override manuel
+    // toujours possible cote post-match).
+    if (p.popularityHome !== undefined || p.popularityAway !== undefined) {
+      const events = ((await prisma.leagueMatchEvent.findMany({
+        where: { matchSheetId: sheet.id },
+        orderBy: { occurredAt: "asc" },
+      })) ?? []) as MatchEventInput[];
+      const summary = summarizeMatchSheet(events);
+      const stalled = computeStalledTeams(events);
+      const winnings = computeMatchWinnings({
+        popularityHome:
+          p.popularityHome !== undefined
+            ? p.popularityHome
+            : ((sheet as { popularityHome?: number | null }).popularityHome ??
+              null),
+        popularityAway:
+          p.popularityAway !== undefined
+            ? p.popularityAway
+            : ((sheet as { popularityAway?: number | null }).popularityAway ??
+              null),
+        scoreHome: summary.scoreHome,
+        scoreAway: summary.scoreAway,
+        stalledHome: stalled.home,
+        stalledAway: stalled.away,
+      });
+      data.winningsHome = winnings.home;
+      data.winningsAway = winnings.away;
+    }
+    if (p.inducementsHome !== undefined)
+      data.inducementsHome = p.inducementsHome ?? undefined;
+    if (p.inducementsAway !== undefined)
+      data.inducementsAway = p.inducementsAway ?? undefined;
+    // Ordre d'achat : un côté qui MODIFIE sa liste n'a plus « fini ses
+    // achats » — l'outsider doit pouvoir s'y fier. Renvoyer la même liste ne
+    // retire rien.
+    const storedInducements = sheet as SheetInducementColumns;
+    if (
+      p.inducementsHome !== undefined &&
+      inducementListChanged(storedInducements.inducementsHome, p.inducementsHome)
+    ) {
+      data.inducementsDoneHomeAt = null;
+    }
+    if (
+      p.inducementsAway !== undefined &&
+      inducementListChanged(storedInducements.inducementsAway, p.inducementsAway)
+    ) {
+      data.inducementsDoneAwayAt = null;
+    }
+    if (p.prayersHome !== undefined)
+      data.prayersHome = p.prayersHome ?? undefined;
+    if (p.prayersAway !== undefined)
+      data.prayersAway = p.prayersAway ?? undefined;
+    const changedSides = Object.keys(p).filter((key) => key !== "base").map(patchSide);
+    if (Object.keys(data).length === 0) return sheet;
+    return prisma.leagueMatchSheet.update({
+      where: { id: sheet.id },
+      data: { ...data, ...contentChange(sheet, changedSides) },
     });
-    data.winningsHome = winnings.home;
-    data.winningsAway = winnings.away;
-  }
-  if (p.inducementsHome !== undefined)
-    data.inducementsHome = p.inducementsHome ?? undefined;
-  if (p.inducementsAway !== undefined)
-    data.inducementsAway = p.inducementsAway ?? undefined;
-  // Ordre d'achat : un côté qui MODIFIE sa liste n'a plus « fini ses
-  // achats » — l'outsider doit pouvoir s'y fier. Renvoyer la même liste ne
-  // retire rien.
-  const storedInducements = sheet as SheetInducementColumns;
-  if (
-    p.inducementsHome !== undefined &&
-    inducementListChanged(storedInducements.inducementsHome, p.inducementsHome)
-  ) {
-    data.inducementsDoneHomeAt = null;
-  }
-  if (
-    p.inducementsAway !== undefined &&
-    inducementListChanged(storedInducements.inducementsAway, p.inducementsAway)
-  ) {
-    data.inducementsDoneAwayAt = null;
-  }
-  if (p.prayersHome !== undefined)
-    data.prayersHome = p.prayersHome ?? undefined;
-  if (p.prayersAway !== undefined)
-    data.prayersAway = p.prayersAway ?? undefined;
-  return prisma.leagueMatchSheet.update({
-    where: { id: sheet.id },
-    data,
   });
 }
 
@@ -1838,15 +1944,17 @@ export async function setInducementsDone(input: {
       "Vous ne pouvez confirmer que les achats de votre équipe.",
     );
   }
-  const sheet = await loadSheetOrThrow(ctx);
-  ensureEditable(sheet.status);
-  const at = input.done ? new Date() : null;
-  return prisma.leagueMatchSheet.update({
-    where: { id: sheet.id },
-    data:
-      side === "home"
-        ? { inducementsDoneHomeAt: at }
-        : { inducementsDoneAwayAt: at },
+  return withSheetWrite(ctx, async () => {
+    const sheet = await loadSheetOrThrow(ctx);
+    ensureEditable(sheet.status);
+    const at = input.done ? new Date() : null;
+    return prisma.leagueMatchSheet.update({
+      where: { id: sheet.id },
+      data:
+        side === "home"
+          ? { inducementsDoneHomeAt: at }
+          : { inducementsDoneAwayAt: at },
+    });
   });
 }
 
@@ -1872,50 +1980,55 @@ export async function updateHateChoices(input: {
   if (!side && !commissioner) {
     throw new MatchSheetError("forbidden", "Action reservee aux participants");
   }
-  const sheet = await loadSheetOrThrow(ctx);
-  ensureEditable(sheet.status);
+  return withSheetWrite(ctx, async () => {
+    const sheet = await loadSheetOrThrow(ctx);
+    ensureEditable(sheet.status);
 
-  const { hateCandidates } = await getMatchSheet({
-    pairingId: input.pairingId,
-    userId: input.userId,
-  });
-  const byVictim = new Map(hateCandidates.map((c) => [c.victimPlayerId, c]));
+    const { hateCandidates } = await getMatchSheet({
+      pairingId: input.pairingId,
+      userId: input.userId,
+    });
+    const byVictim = new Map(hateCandidates.map((c) => [c.victimPlayerId, c]));
 
-  for (const entry of input.choices) {
-    const candidate = byVictim.get(entry.victimPlayerId);
-    if (!candidate) {
-      throw new MatchSheetError(
-        "hate_invalid_candidate",
-        `Le joueur ${entry.victimPlayerId} n'est pas candidat au jet de Haine sur cette feuille`,
+    for (const entry of input.choices) {
+      const candidate = byVictim.get(entry.victimPlayerId);
+      if (!candidate) {
+        throw new MatchSheetError(
+          "hate_invalid_candidate",
+          `Le joueur ${entry.victimPlayerId} n'est pas candidat au jet de Haine sur cette feuille`,
+        );
+      }
+      if (!commissioner && !ownsSide(ctx, input.userId, candidate.side)) {
+        throw new MatchSheetError(
+          "hate_wrong_side",
+          "Chaque coach ne choisit le Mot-cle hai que pour ses propres joueurs",
+        );
+      }
+      if (entry.keyword === null) continue;
+      const known = candidate.keywords.some(
+        (k) => normalizeKeyword(k) === normalizeKeyword(entry.keyword as string),
       );
+      if (!known) {
+        throw new MatchSheetError(
+          "hate_invalid_keyword",
+          `« ${entry.keyword} » n'est pas un Mot-cle de l'adversaire qui a blesse ce joueur`,
+        );
+      }
     }
-    if (!commissioner && !ownsSide(ctx, input.userId, candidate.side)) {
-      throw new MatchSheetError(
-        "hate_wrong_side",
-        "Chaque coach ne choisit le Mot-cle hai que pour ses propres joueurs",
-      );
-    }
-    if (entry.keyword === null) continue;
-    const known = candidate.keywords.some(
-      (k) => normalizeKeyword(k) === normalizeKeyword(entry.keyword as string),
-    );
-    if (!known) {
-      throw new MatchSheetError(
-        "hate_invalid_keyword",
-        `« ${entry.keyword} » n'est pas un Mot-cle de l'adversaire qui a blesse ce joueur`,
-      );
-    }
-  }
 
-  const merged = mergeHateChoices({
-    current: parseHateChoices((sheet as { hateChoices?: unknown }).hateChoices),
-    incoming: input.choices,
-    allowedVictimIds: new Set(byVictim.keys()),
-  });
-  return prisma.leagueMatchSheet.update({
-    where: { id: sheet.id },
-    // Chaine JSON : compatible colonne Json (PG) et miroir SQLite.
-    data: { hateChoices: merged.length > 0 ? JSON.stringify(merged) : null },
+    const merged = mergeHateChoices({
+      current: parseHateChoices((sheet as { hateChoices?: unknown }).hateChoices),
+      incoming: input.choices,
+      allowedVictimIds: new Set(byVictim.keys()),
+    });
+    return prisma.leagueMatchSheet.update({
+      where: { id: sheet.id },
+      // Chaine JSON : compatible colonne Json (PG) et miroir SQLite.
+      data: {
+        hateChoices: merged.length > 0 ? JSON.stringify(merged) : null,
+        ...contentChange(sheet, input.choices.map(({ victimPlayerId }) => byVictim.get(victimPlayerId)!.side)),
+      },
+    });
   });
 }
 
@@ -1955,69 +2068,78 @@ export async function updateRaisedDead(input: {
       "Chaque coach ne releve un mort que pour sa propre equipe",
     );
   }
-  const sheet = await loadSheetOrThrow(ctx);
-  ensureEditable(sheet.status);
+  return withSheetWrite(ctx, async () => {
+    const sheet = await loadSheetOrThrow(ctx);
+    ensureEditable(sheet.status);
 
-  const teams = await loadSheetTeams(ctx);
-  const team = input.side === "home" ? teams.home : teams.away;
-  const positions = await loadJourneymanPositions(teams);
-  const raise = team
-    ? await sideRaiseSources(
-        team,
-        input.side,
-        sheet as SheetSyntheticColumns,
-        input.side === "home" ? positions.home : positions.away,
-      )
-    : null;
-  if (!team || !raise || raise.sources.length === 0) {
-    throw new MatchSheetError(
-      "raise_dead_not_allowed",
-      `${team?.name ?? "Cette equipe"} n'a ni la regle speciale Maitres de la Non-vie ni de joueur Contagieux`,
-    );
-  }
-  const column = input.side === "home" ? "raisedDeadHome" : "raisedDeadAway";
-  if (input.victimId === null) {
+    const teams = await loadSheetTeams(ctx);
+    const team = input.side === "home" ? teams.home : teams.away;
+    const positions = await loadJourneymanPositions(teams);
+    const raise = team
+      ? await sideRaiseSources(
+          team,
+          input.side,
+          sheet as SheetSyntheticColumns,
+          input.side === "home" ? positions.home : positions.away,
+        )
+      : null;
+    if (!team || !raise || raise.sources.length === 0) {
+      throw new MatchSheetError(
+        "raise_dead_not_allowed",
+        `${team?.name ?? "Cette equipe"} n'a ni la regle speciale Maitres de la Non-vie ni de joueur Contagieux`,
+      );
+    }
+    const column = input.side === "home" ? "raisedDeadHome" : "raisedDeadAway";
+    if (input.victimId === null) {
+      return prisma.leagueMatchSheet.update({
+        where: { id: sheet.id },
+        data: { [column]: null, ...contentChange(sheet, [input.side]) },
+      });
+    }
+
+    const events = ((await prisma.leagueMatchEvent.findMany({
+      where: { matchSheetId: sheet.id },
+      orderBy: { occurredAt: "asc" },
+    })) ?? []) as MatchEventInput[];
+    const view = await raiseDeadSideView({
+      side: input.side,
+      team,
+      opponent: input.side === "home" ? teams.away : teams.home,
+      sheet: sheet as SheetSyntheticColumns,
+      summary: summarizeMatchSheet(events),
+      positions,
+      raise,
+    });
+    const victim = view.victims.find((v) => v.id === input.victimId);
+    if (!victim) {
+      throw new MatchSheetError(
+        "raise_dead_invalid_victim",
+        `Le joueur ${input.victimId} n'est pas un adversaire tue relevable (resultat Mort consigne ; Maitres de la Non-vie : Force 4 ou moins, sans Minus ; Contagieux : tue sur un blocage d'un porteur du Trait, ni Gros Bras, ni Decomposition, ni Regeneration, ni Minus)`,
+      );
+    }
+    const position = input.position ?? null;
+    if (position && !view.positions.some((o) => o.slug === position)) {
+      throw new MatchSheetError(
+        "raise_dead_invalid_position",
+        `${position} n'est pas un Trois-quart de la fiche ${team.raceName}`,
+      );
+    }
+    const choice: RaisedDeadChoice = { victimId: victim.id, position };
     return prisma.leagueMatchSheet.update({
       where: { id: sheet.id },
-      data: { [column]: null },
+      data: { [column]: choice, ...contentChange(sheet, [input.side]) },
     });
-  }
-
-  const events = ((await prisma.leagueMatchEvent.findMany({
-    where: { matchSheetId: sheet.id },
-    orderBy: { occurredAt: "asc" },
-  })) ?? []) as MatchEventInput[];
-  const view = await raiseDeadSideView({
-    side: input.side,
-    team,
-    opponent: input.side === "home" ? teams.away : teams.home,
-    sheet: sheet as SheetSyntheticColumns,
-    summary: summarizeMatchSheet(events),
-    positions,
-    raise,
-  });
-  const victim = view.victims.find((v) => v.id === input.victimId);
-  if (!victim) {
-    throw new MatchSheetError(
-      "raise_dead_invalid_victim",
-      `Le joueur ${input.victimId} n'est pas un adversaire tue relevable (resultat Mort consigne ; Maitres de la Non-vie : Force 4 ou moins, sans Minus ; Contagieux : tue sur un blocage d'un porteur du Trait, ni Gros Bras, ni Decomposition, ni Regeneration, ni Minus)`,
-    );
-  }
-  const position = input.position ?? null;
-  if (position && !view.positions.some((o) => o.slug === position)) {
-    throw new MatchSheetError(
-      "raise_dead_invalid_position",
-      `${position} n'est pas un Trois-quart de la fiche ${team.raceName}`,
-    );
-  }
-  const choice: RaisedDeadChoice = { victimId: victim.id, position };
-  return prisma.leagueMatchSheet.update({
-    where: { id: sheet.id },
-    data: { [column]: choice },
   });
 }
 
 export interface PostMatchPayload {
+  base?: SheetPatchBase;
+  motmHome?: string | null;
+  motmAway?: string | null;
+  sppBonusHome?: ReadonlyArray<{ playerId: string; spp: number }>;
+  sppBonusAway?: ReadonlyArray<{ playerId: string; spp: number }>;
+  firedPlayerIdsHome?: readonly string[];
+  firedPlayerIdsAway?: readonly string[];
   /** Override manuel du gain de tresorerie (prioritaire sur l'auto). */
   winningsHomeManual?: number | null;
   winningsAwayManual?: number | null;
@@ -2047,6 +2169,79 @@ export interface PostMatchPayload {
   advancementsAway?: readonly StagedAdvancement[] | null;
 }
 
+type PlayerSides = ReadonlyMap<string, CoachSide>;
+const postMatchPlayerLists = [
+  { column: "motmPlayerIds", home: "motmHome", away: "motmAway", single: true },
+  { column: "sppBonus", home: "sppBonusHome", away: "sppBonusAway", single: false },
+  { column: "firedPlayerIds", home: "firedPlayerIdsHome", away: "firedPlayerIdsAway", single: false },
+] as const;
+
+async function postMatchPlayerSides(
+  ctx: PairingContext,
+  sheet: SheetJourneymenColumns,
+  payload: PostMatchPayload,
+): Promise<PlayerSides> {
+  const sides = new Map<string, CoachSide>();
+  if (!postMatchPlayerLists.some((list) => payload[list.home] !== undefined || payload[list.away] !== undefined)) {
+    return sides;
+  }
+  if (!payload.base) {
+    throw new MatchSheetError("sheet_reload_required", "Rechargez la feuille avant de reprendre la saisie");
+  }
+  const teams = await loadSheetTeams(ctx);
+  for (const side of ["home", "away"] as const) {
+    const snapshot = side === "home" ? sheet.rosterSnapshotHome : sheet.rosterSnapshotAway;
+    for (const player of teams[side]?.players ?? []) sides.set(player.id, side);
+    for (const id of snapshotPlayers(snapshot).keys()) sides.set(id, side);
+  }
+  return sides;
+}
+
+function expandPostMatchFields(
+  payload: PostMatchPayload,
+  sheet: Record<string, unknown>,
+  players: PlayerSides,
+) {
+  const current = { ...sheet };
+  type Entry = string | { playerId: string; spp: number };
+  const playerSide = (entry: Entry) => {
+    const id = typeof entry === "string" ? entry : entry.playerId;
+    return players.get(id) ?? syntheticSheetPlayerSide(id);
+  };
+  const lists = postMatchPlayerLists.flatMap((list) => {
+    if (payload[list.home] === undefined && payload[list.away] === undefined) return [];
+    if (payload[list.column] !== undefined) {
+      throw new MatchSheetError("sheet_reload_required", "Rechargez la feuille avant de reprendre la saisie");
+    }
+    const stored = parseJsonArray<Entry>(sheet[list.column]);
+    for (const side of ["home", "away"] as const) {
+      const entries = stored.filter((entry) => playerSide(entry) === side);
+      current[list[side]] = list.single ? entries[0] ?? null : entries;
+    }
+    return [{ ...list, stored }];
+  });
+  return {
+    current,
+    apply(patch: PostMatchPayload) {
+      const data: Record<string, Entry[]> = {};
+      for (const list of lists) {
+        let next = list.stored;
+        for (const side of ["home", "away"] as const) {
+          const value = patch[list[side]];
+          if (value === undefined) continue;
+          const entries = typeof value === "string" ? [value] : value ?? [];
+          if (entries.some((entry) => playerSide(entry) !== side)) {
+            throw new MatchSheetError("forbidden", "Le joueur doit appartenir à l’équipe concernée");
+          }
+          next = [...next.filter((entry) => playerSide(entry) !== side), ...entries];
+          data[list.column] = next;
+        }
+      }
+      return data;
+    },
+  };
+}
+
 /**
  * Polish — Met a jour les infos d'apres-match (override tresorerie,
  * fans, erreurs couteuses, achats, MVP). Coachs + commissaire, avant
@@ -2063,135 +2258,152 @@ export async function updatePostMatch(input: {
   if (!side && !commissioner) {
     throw new MatchSheetError("forbidden", "Action reservee aux participants");
   }
-  const sheet = await loadSheetOrThrow(ctx);
-  ensureEditable(sheet.status);
+  return withSheetWrite(ctx, async () => {
+    const sheet = await loadSheetOrThrow(ctx);
+    ensureEditable(sheet.status);
 
-  const p = input.payload;
+    const { payload } = input;
+    if (!payload.base && "winningsHomeManual" in payload && "winningsAwayManual" in payload &&
+      "motmPlayerIds" in payload && "firedPlayerIds" in payload) {
+      throw new MatchSheetError("sheet_reload_required", "Rechargez la feuille avant de reprendre la saisie");
+    }
+    if (payload.base && postMatchPlayerLists.some((list) => payload[list.column] !== undefined)) {
+      throw new MatchSheetError("sheet_reload_required", "Rechargez la feuille avant de reprendre la saisie");
+    }
+    const sides = commissioner ? ["home", "away"] as const : ownedSides(ctx, input.userId);
+    const scoped = expandPostMatchFields(payload, sheet, await postMatchPlayerSides(ctx, sheet, payload));
+    const p = checkedSheetPatch(payload, scoped.current, sides);
 
-  if (
-    !commissioner &&
-    (p.rankingBonusHome !== undefined || p.rankingBonusAway !== undefined)
-  ) {
-    throw new MatchSheetError(
-      "forbidden",
-      "Seul le commissaire peut modifier le bonus au classement",
-    );
-  }
-
-  // Évolutions stagées : chaque coach ne saisit QUE son côté (le
-  // commissaire peut corriger les deux) et chaque playerId doit
-  // appartenir à l'équipe du côté visé.
-  if (p.advancementsHome !== undefined || p.advancementsAway !== undefined) {
     if (
-      p.advancementsHome !== undefined &&
       !commissioner &&
-      !ownsSide(ctx, input.userId, "home")
+      (p.rankingBonusHome !== undefined || p.rankingBonusAway !== undefined)
     ) {
       throw new MatchSheetError(
-        "advancement_wrong_side",
-        "Chaque coach ne peut saisir que les évolutions de sa propre équipe",
+        "forbidden",
+        "Seul le commissaire peut modifier le bonus au classement",
       );
     }
-    if (
-      p.advancementsAway !== undefined &&
-      !commissioner &&
-      !ownsSide(ctx, input.userId, "away")
-    ) {
-      throw new MatchSheetError(
-        "advancement_wrong_side",
-        "Chaque coach ne peut saisir que les évolutions de sa propre équipe",
-      );
-    }
-    const teams = await loadSheetTeams(ctx);
-    // Un JOURNALIER joue le match et peut prendre une évolution à l'étape 3
-    // (matérialisée s'il est recruté) : il appartient au côté qui l'aligne,
-    // sans avoir de ligne TeamPlayer. On le reconnaît par la même
-    // dérivation que celle qui l'affiche sur la feuille — sinon l'API
-    // refusait « Joueur journeyman-away-1 hors de l'équipe extérieur ».
-    // Meme regle pour le mort RELEVE (Maitres de la Non-vie) : il joue le
-    // match, peut evoluer a l'etape 3 (materialise s'il est recrute), et
-    // n'existe que sur la feuille — sa derivation fait foi.
-    const stagesSynthetic = [
-      ...(p.advancementsHome ?? []),
-      ...(p.advancementsAway ?? []),
-    ].some((e) => isJourneymanId(e.playerId) || isRaisedDeadId(e.playerId));
-    const journeymanPositions = stagesSynthetic
-      ? await loadJourneymanPositions(teams)
-      : { home: null, away: null };
-    const sheetColumns = sheet as SheetSyntheticColumns & { id: string };
-    const assertOwnership = async (
-      entries: readonly StagedAdvancement[] | null | undefined,
-      team: MatchSheetTeam | null,
-      side: "home" | "away",
-      label: string,
-    ): Promise<void> => {
-      if (!entries || entries.length === 0) return;
-      const ids = new Set((team?.players ?? []).map((pl) => pl.id));
-      if (team && stagesSynthetic) {
-        for (const j of deriveSideJourneymen(
-          team,
-          side,
-          sheetColumns,
-          side === "home" ? journeymanPositions.home : journeymanPositions.away,
-        )) {
-          ids.add(j.id);
-        }
-        if (entries.some((e) => isRaisedDeadId(e.playerId))) {
-          const raised = await loadSideRaisedDead({
+
+    // Évolutions stagées : chaque coach ne saisit QUE son côté (le
+    // commissaire peut corriger les deux) et chaque playerId doit
+    // appartenir à l'équipe du côté visé.
+    if (p.advancementsHome !== undefined || p.advancementsAway !== undefined) {
+      if (
+        p.advancementsHome !== undefined &&
+        !commissioner &&
+        !ownsSide(ctx, input.userId, "home")
+      ) {
+        throw new MatchSheetError(
+          "advancement_wrong_side",
+          "Chaque coach ne peut saisir que les évolutions de sa propre équipe",
+        );
+      }
+      if (
+        p.advancementsAway !== undefined &&
+        !commissioner &&
+        !ownsSide(ctx, input.userId, "away")
+      ) {
+        throw new MatchSheetError(
+          "advancement_wrong_side",
+          "Chaque coach ne peut saisir que les évolutions de sa propre équipe",
+        );
+      }
+      const teams = await loadSheetTeams(ctx);
+      // Un JOURNALIER joue le match et peut prendre une évolution à l'étape 3
+      // (matérialisée s'il est recruté) : il appartient au côté qui l'aligne,
+      // sans avoir de ligne TeamPlayer. On le reconnaît par la même
+      // dérivation que celle qui l'affiche sur la feuille — sinon l'API
+      // refusait « Joueur journeyman-away-1 hors de l'équipe extérieur ».
+      // Meme regle pour le mort RELEVE (Maitres de la Non-vie) : il joue le
+      // match, peut evoluer a l'etape 3 (materialise s'il est recrute), et
+      // n'existe que sur la feuille — sa derivation fait foi.
+      const stagesSynthetic = [
+        ...(p.advancementsHome ?? []),
+        ...(p.advancementsAway ?? []),
+      ].some((e) => isJourneymanId(e.playerId) || isRaisedDeadId(e.playerId));
+      const journeymanPositions = stagesSynthetic
+        ? await loadJourneymanPositions(teams)
+        : { home: null, away: null };
+      const sheetColumns = sheet as SheetSyntheticColumns & { id: string };
+      const assertOwnership = async (
+        entries: readonly StagedAdvancement[] | null | undefined,
+        team: MatchSheetTeam | null,
+        side: "home" | "away",
+        label: string,
+      ): Promise<void> => {
+        if (!entries || entries.length === 0) return;
+        const ids = new Set((team?.players ?? []).map((pl) => pl.id));
+        if (team && stagesSynthetic) {
+          for (const j of deriveSideJourneymen(
+            team,
             side,
-            teams,
-            sheet: sheetColumns,
-            positions: journeymanPositions,
-          });
-          if (raised) ids.add(raised.id);
+            sheetColumns,
+            side === "home" ? journeymanPositions.home : journeymanPositions.away,
+          )) {
+            ids.add(j.id);
+          }
+          if (entries.some((e) => isRaisedDeadId(e.playerId))) {
+            const raised = await loadSideRaisedDead({
+              side,
+              teams,
+              sheet: sheetColumns,
+              positions: journeymanPositions,
+            });
+            if (raised) ids.add(raised.id);
+          }
         }
-      }
-      for (const e of entries) {
-        if (!ids.has(e.playerId)) {
-          throw new MatchSheetError(
-            "advancement_invalid_player",
-            `Joueur ${e.playerId} hors de l'équipe ${label}`,
-          );
+        for (const e of entries) {
+          if (!ids.has(e.playerId)) {
+            throw new MatchSheetError(
+              "advancement_invalid_player",
+              `Joueur ${e.playerId} hors de l'équipe ${label}`,
+            );
+          }
         }
-      }
-    };
-    await assertOwnership(p.advancementsHome, teams.home, "home", "domicile");
-    await assertOwnership(p.advancementsAway, teams.away, "away", "extérieur");
-  }
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const data: any = {};
-  if (p.winningsHomeManual !== undefined)
-    data.winningsHomeManual = p.winningsHomeManual;
-  if (p.winningsAwayManual !== undefined)
-    data.winningsAwayManual = p.winningsAwayManual;
-  if (p.dedicatedFansDeltaHome !== undefined)
-    data.dedicatedFansDeltaHome = p.dedicatedFansDeltaHome;
-  if (p.dedicatedFansDeltaAway !== undefined)
-    data.dedicatedFansDeltaAway = p.dedicatedFansDeltaAway;
-  if (p.rankingBonusHome !== undefined)
-    data.rankingBonusHome = p.rankingBonusHome;
-  if (p.rankingBonusAway !== undefined)
-    data.rankingBonusAway = p.rankingBonusAway;
-  if (p.sppBonus !== undefined) data.sppBonus = p.sppBonus ?? undefined;
-  if (p.costlyErrorsHome !== undefined)
-    data.costlyErrorsHome = p.costlyErrorsHome ?? undefined;
-  if (p.costlyErrorsAway !== undefined)
-    data.costlyErrorsAway = p.costlyErrorsAway ?? undefined;
-  if (p.purchasesHome !== undefined)
-    data.purchasesHome = p.purchasesHome ?? undefined;
-  if (p.purchasesAway !== undefined)
-    data.purchasesAway = p.purchasesAway ?? undefined;
-  if (p.motmPlayerIds !== undefined) data.motmPlayerIds = [...p.motmPlayerIds];
-  if (p.firedPlayerIds !== undefined)
-    data.firedPlayerIds = [...(p.firedPlayerIds ?? [])];
-  if (p.advancementsHome !== undefined)
-    data.advancementsHome = [...(p.advancementsHome ?? [])];
-  if (p.advancementsAway !== undefined)
-    data.advancementsAway = [...(p.advancementsAway ?? [])];
+      };
+      await assertOwnership(p.advancementsHome, teams.home, "home", "domicile");
+      await assertOwnership(p.advancementsAway, teams.away, "away", "extérieur");
+    }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const data: any = {};
+    if (p.winningsHomeManual !== undefined)
+      data.winningsHomeManual = p.winningsHomeManual;
+    if (p.winningsAwayManual !== undefined)
+      data.winningsAwayManual = p.winningsAwayManual;
+    if (p.dedicatedFansDeltaHome !== undefined)
+      data.dedicatedFansDeltaHome = p.dedicatedFansDeltaHome;
+    if (p.dedicatedFansDeltaAway !== undefined)
+      data.dedicatedFansDeltaAway = p.dedicatedFansDeltaAway;
+    if (p.rankingBonusHome !== undefined)
+      data.rankingBonusHome = p.rankingBonusHome;
+    if (p.rankingBonusAway !== undefined)
+      data.rankingBonusAway = p.rankingBonusAway;
+    if (p.sppBonus !== undefined) data.sppBonus = p.sppBonus ?? undefined;
+    if (p.costlyErrorsHome !== undefined)
+      data.costlyErrorsHome = p.costlyErrorsHome ?? undefined;
+    if (p.costlyErrorsAway !== undefined)
+      data.costlyErrorsAway = p.costlyErrorsAway ?? undefined;
+    if (p.purchasesHome !== undefined)
+      data.purchasesHome = p.purchasesHome ?? undefined;
+    if (p.purchasesAway !== undefined)
+      data.purchasesAway = p.purchasesAway ?? undefined;
+    if (p.motmPlayerIds !== undefined) data.motmPlayerIds = [...p.motmPlayerIds];
+    if (p.firedPlayerIds !== undefined)
+      data.firedPlayerIds = [...(p.firedPlayerIds ?? [])];
+    if (p.advancementsHome !== undefined)
+      data.advancementsHome = [...(p.advancementsHome ?? [])];
+    if (p.advancementsAway !== undefined)
+      data.advancementsAway = [...(p.advancementsAway ?? [])];
 
-  return prisma.leagueMatchSheet.update({
-    where: { id: sheet.id },
-    data,
+    Object.assign(data, scoped.apply(p));
+    if (Object.keys(data).length === 0) return sheet;
+    return prisma.leagueMatchSheet.update({
+      where: { id: sheet.id },
+      data: {
+        ...data,
+        ...contentChange(sheet, Object.keys(p).filter((key) => key !== "base").map(patchSide)),
+      },
+    });
   });
 }
 

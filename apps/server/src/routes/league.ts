@@ -403,6 +403,8 @@ function domainError(res: Response, e: unknown): void {
           : e.code === "already_validated" ||
               e.code === "not_validated" ||
               e.code === "invalid_status" ||
+              e.code === "sheet_conflict" ||
+              e.code === "sheet_reload_required" ||
               e.code === "invalidation_window_closed" ||
               e.code === "invalidation_failed" ||
               e.code === "raise_dead_not_allowed" ||
@@ -415,7 +417,7 @@ function domainError(res: Response, e: unknown): void {
             : 400;
     // Un refus qui porte des données (ex. les rencontres qui bloquent
     // l'ouverture) les sert avec son code : l'UI en a besoin pour agir.
-    if (e.details) {
+    if (e.details || e.code === "sheet_reload_required") {
       res.status(status).json({
         ...apiError(e.message),
         code: e.code,
