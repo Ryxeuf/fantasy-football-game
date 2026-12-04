@@ -162,7 +162,10 @@ export default function AdminMatchSheetsPage() {
     }
     act(
       sheet,
-      () => apiRequest(`${sheetApiPath(sheet)}/validate`, { method: "POST" }),
+      () => apiRequest(`${sheetApiPath(sheet)}/validate`, {
+        method: "POST",
+        body: JSON.stringify({ contentRevision: sheet.contentRevision }),
+      }),
       "Feuille validée",
     );
   };

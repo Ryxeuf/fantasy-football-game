@@ -1476,55 +1476,16 @@ describe("Lot G — league-match-sheet", () => {
       expect(out.hateRolls).toEqual(hateRolls);
     });
 
-    it("rend une liste de jets vide quand le pipeline a ete saute", async () => {
+    it("refuses to validate a sheet when the pairing already has a recorded result", async () => {
       mockPrisma.leagueMatchSheet.findUnique.mockResolvedValue({
-        id: "ms1",
-        status: "both_submitted",
-        motmPlayerIds: [],
+        id: "ms1", status: "both_submitted", motmPlayerIds: [],
       });
       mockPrisma.leagueMatchEvent.findMany.mockResolvedValue([]);
-      mockRecordOffline.mockResolvedValue({
-        skipped: true,
-        reason: "match-already-scored",
-      });
-      mockPrisma.leagueMatchSheet.update.mockImplementation(
-        async (a: { data: Record<string, unknown> }) => ({
-          id: "ms1",
-          ...a.data,
-        }),
-      );
+      mockRecordOffline.mockResolvedValue({ skipped: true, reason: "match-already-scored" });
 
-      const out = await validateByCommissioner({
-        pairingId: "pair-1",
-        userId: COMMISH,
-      });
-
-      expect(out.hateRolls).toEqual([]);
-    });
-
-    it("marks validated even when offline pipeline skips (already scored)", async () => {
-      mockPrisma.leagueMatchSheet.findUnique.mockResolvedValue({
-        id: "ms1",
-        status: "both_submitted",
-        motmPlayerIds: [],
-      });
-      mockPrisma.leagueMatchEvent.findMany.mockResolvedValue([]);
-      mockRecordOffline.mockResolvedValue({
-        skipped: true,
-        reason: "match-already-scored",
-      });
-      mockPrisma.leagueMatchSheet.update.mockImplementation(
-        async (a: { data: Record<string, unknown> }) => ({ id: "ms1", ...a.data }),
-      );
-      const out = await validateByCommissioner({
-        pairingId: "pair-1",
-        userId: COMMISH,
-      });
-      expect(out.effects).toEqual({
-        applied: false,
-        reason: "match-already-scored",
-      });
-      expect(mockPrisma.leagueMatchSheet.update).toHaveBeenCalled();
+      await expect(validateByCommissioner({ pairingId: "pair-1", userId: COMMISH }))
+        .rejects.toMatchObject({ code: "sheet_validation_failed" });
+      expect(mockPrisma.leagueMatchSheet.update).not.toHaveBeenCalled();
     });
 
     it("does not validate if offline pipeline throws", async () => {
@@ -1838,7 +1799,8 @@ describe("Lot G — league-match-sheet", () => {
           ...a.data,
         }),
       );
-      await validateByCommissioner({ pairingId: "pair-1", userId: COMMISH });
+      await expect(validateByCommissioner({ pairingId: "pair-1", userId: COMMISH }))
+        .rejects.toMatchObject({ code: "sheet_validation_failed" });
       expect(mockApplyStaged).not.toHaveBeenCalled();
     });
   });
@@ -3242,7 +3204,7 @@ describe("Lot G — league-match-sheet", () => {
       expect(out[0].bothSubmittedAt?.toISOString()).toBe(awayAt.toISOString());
       // Filtre Prisma : creatorId du commissaire + status both_submitted.
       const where = mockPrisma.leagueMatchSheet.findMany.mock.calls[0][0].where;
-      expect(where.status).toBe("both_submitted");
+      expect(where.OR).toContainEqual({ status: "both_submitted" });
       expect(where.pairing.round.season.league.creatorId).toBe(COMMISH);
     });
 
@@ -3385,7 +3347,7 @@ describe("Lot G — league-match-sheet", () => {
           name: "Gouged Eye",
           roster: "orc",
           currentValue: 1_150_000,
-          treasury: 0,
+          treasury: 100_000,
           players: [],
         },
       ]);

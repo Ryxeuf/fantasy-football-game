@@ -24,7 +24,16 @@
  */
 
 import { describe, it, expect, beforeAll } from "vitest";
-import { get, post, rawPatch, rawPost, unwrap, resetDb } from "../helpers/api";
+import {
+  get,
+  post,
+  postSheet,
+  rawPatch,
+  rawPatchSheet,
+  rawPost,
+  resetDb,
+  unwrap,
+} from "../helpers/api";
 import { seedAndLogin, createTeam } from "../helpers/factories";
 
 const ROTTER = "nurgle_trois_quart_putrescent";
@@ -362,7 +371,7 @@ describe("E2E API — Trait Contagieux : du blocage mortel au recrutement au pri
       category: "G",
       skillSlug: candidates[0],
     };
-    const res = await rawPatch(`${s.url}/post-match`, s.plagueToken, {
+    const res = await rawPatchSheet(`${s.url}/post-match`, s.plagueToken, {
       [sideKey(s.side, "advancements")]: [staged],
     });
     expect(res.status, await bodyOf(res)).toBe(200);
@@ -376,7 +385,7 @@ describe("E2E API — Trait Contagieux : du blocage mortel au recrutement au pri
 
   it("recruté AU PRIX DU POSTE à l'étape EMBAUCHES : Pourri au roster, compétence tirée, poste + surcoût débités malgré un 0 saisi, les morts restent morts", async () => {
     // Le coach saisit 0 : le serveur applique le prix du journalier.
-    const purchase = await rawPatch(`${s.url}/post-match`, s.plagueToken, {
+    const purchase = await rawPatchSheet(`${s.url}/post-match`, s.plagueToken, {
       [sideKey(s.side, "winnings") + "Manual"]: 100_000,
       [sideKey(s.side, "purchases")]: [
         { kind: "raised_dead", name: "", cost: 0 },
@@ -391,9 +400,9 @@ describe("E2E API — Trait Contagieux : du blocage mortel au recrutement au pri
       ),
     ).team;
 
-    await post(`${s.url}/submit`, s.plagueToken, {});
-    await post(`${s.url}/submit`, s.ratToken, {});
-    await post(`${s.url}/validate`, s.plagueToken, {});
+    await postSheet(`${s.url}/submit`, s.plagueToken, {});
+    await postSheet(`${s.url}/submit`, s.ratToken, {});
+    await postSheet(`${s.url}/validate`, s.plagueToken, {});
 
     const team = unwrap(
       await get<{ data: TeamDetailDTO }>(

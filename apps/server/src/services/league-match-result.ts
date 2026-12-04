@@ -28,6 +28,7 @@
 
 import { prisma } from "../prisma";
 import { afterPrismaCommit } from "../lib/prisma-transaction-context";
+import { runResultMutation } from "./competition-result-lock";
 import {
   calculateSeasonEloChange,
   clampSeasonElo,
@@ -380,12 +381,12 @@ export async function recordLeagueMatchResult(
         });
         if (playoffSize > 0 && playoffRoundsExisting === 0) {
           // Demarre les playoffs ; la saison reste in_progress.
-          void afterPrismaCommit(prisma, () => startPlayoffs(seasonId).catch((e: unknown) => {
+          await runResultMutation(() => startPlayoffs(seasonId), (e) => {
             const msg = e instanceof Error ? e.message : "unknown";
             serverLog.error(
               `[league-playoffs] startPlayoffs failed: ${msg}`,
             );
-          }));
+          });
         } else {
           // Toutes les journees sont jouees : la saison RESTE `in_progress`.
           // La cloture (classement fige, palmares, cloture thematique) est
@@ -406,12 +407,12 @@ export async function recordLeagueMatchResult(
   if (match.leaguePairingId && winner !== "draw") {
     const winnerSide: "home" | "away" = winner === "A" ? "home" : "away";
     const { leaguePairingId } = match;
-    void afterPrismaCommit(prisma, () => advancePlayoffsWithWinner(leaguePairingId, winnerSide).catch(
+    await runResultMutation(() => advancePlayoffsWithWinner(leaguePairingId, winnerSide),
       (e: unknown) => {
         const msg = e instanceof Error ? e.message : "unknown";
         serverLog.error(`[league-playoffs] advance failed: ${msg}`);
       },
-    ));
+    );
   }
 
   // L2.B.2b — fire-and-forget : cree la LeaguePostMatchSequence pour

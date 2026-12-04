@@ -15,7 +15,16 @@
  */
 
 import { describe, it, expect, beforeEach } from "vitest";
-import { get, post, rawPatch, rawPost, rawPut, resetDb, unwrap } from "../helpers/api";
+import {
+  get,
+  post,
+  postSheet,
+  rawPatch,
+  rawPost,
+  rawPut,
+  resetDb,
+  unwrap,
+} from "../helpers/api";
 import { seedAndLogin, createTeam } from "../helpers/factories";
 
 interface CupPairingDTO {
@@ -158,9 +167,9 @@ describe("E2E API — pronostics de coupe", () => {
     expect(closed.distribution!.home).toBe(1);
 
     // 3. Validation 1-0 : score exact pour l'outsider (3 + 2).
-    await post(`${base}/submit`, p1Home, {});
-    await post(`${base}/submit`, p1Away, {});
-    await post(`${base}/validate`, commish.token, {});
+    await postSheet(`${base}/submit`, p1Home, {});
+    await postSheet(`${base}/submit`, p1Away, {});
+    await postSheet(`${base}/validate`, commish.token, {});
     const board = unwrap(
       await get<{ data: LeaderboardDTO }>(`/cup/${cupId}/predictions/leaderboard`, spectator.token),
     );
@@ -184,16 +193,16 @@ describe("E2E API — pronostics de coupe", () => {
 
     // Re-validation, puis la seconde rencontre : la ronde se complète et
     // chaque pronostiqueur reçoit son bilan.
-    await post(`${base}/submit`, p1Home, {});
-    await post(`${base}/submit`, p1Away, {});
-    await post(`${base}/validate`, commish.token, {});
+    await postSheet(`${base}/submit`, p1Home, {});
+    await postSheet(`${base}/submit`, p1Away, {});
+    await postSheet(`${base}/validate`, commish.token, {});
     const p2Home = tokenOf.get(p2.homeTeam.ownerId)!;
     const p2Away = tokenOf.get(p2.awayTeam!.ownerId)!;
     const base2 = `/cup/pairings/${p2.id}/sheet`;
     await post(base2, p2Home, {});
-    await post(`${base2}/submit`, p2Home, {});
-    await post(`${base2}/submit`, p2Away, {});
-    await post(`${base2}/validate`, commish.token, {});
+    await postSheet(`${base2}/submit`, p2Home, {});
+    await postSheet(`${base2}/submit`, p2Away, {});
+    await postSheet(`${base2}/validate`, commish.token, {});
     let bilan: { kind: string; url: string | null } | undefined;
     for (let i = 0; i < 20 && !bilan; i++) {
       const list = unwrap(

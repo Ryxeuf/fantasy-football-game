@@ -35,7 +35,8 @@
  */
 
 import { prisma } from "../prisma";
-import { afterPrismaCommit } from "../lib/prisma-transaction-context";
+import { afterPrismaCommit, isPrismaTransactionActive } from "../lib/prisma-transaction-context";
+import { runResultMutation, withCompetitionResultLock } from "./competition-result-lock";
 import {
   startPlayoffs,
   advancePlayoffsWithWinner,
@@ -144,6 +145,11 @@ async function loadSeasonBareme(seasonId: string): Promise<SeasonBareme | null> 
 export async function recordForfeit(
   input: RecordForfeitInput,
 ): Promise<RecordForfeitOutcome> {
+  if (isPrismaTransactionActive(prisma)) return applyForfeit(input);
+  return withCompetitionResultLock("league", input.pairingId, () => applyForfeit(input));
+}
+
+async function applyForfeit(input: RecordForfeitInput): Promise<RecordForfeitOutcome> {
   const pairing = await loadPairing(input.pairingId);
   if (!pairing) {
     return { skipped: true, reason: "pairing-missing" };
@@ -236,10 +242,10 @@ export async function recordForfeit(
   // playoff. winner est `away` quand side="home" (le home a forfait,
   // c'est l'away qui passe). Echec non-bloquant.
   const winnerSide: "home" | "away" = side === "home" ? "away" : "home";
-  void afterPrismaCommit(prisma, () => advancePlayoffsWithWinner(pairing.id, winnerSide).catch((e: unknown) => {
+  await runResultMutation(() => advancePlayoffsWithWinner(pairing.id, winnerSide), (e) => {
     const msg = e instanceof Error ? e.message : "unknown";
     serverLog.error(`[league-playoffs] advance failed: ${msg}`);
-  }));
+  });
 
   serverLog.info(
     `[league-forfeit] pairing=${pairing.id} side=${side} winner=${winnerParticipantId} loser=${loserParticipantId}`,
@@ -300,12 +306,12 @@ export async function maybeCompleteRoundAndSeason(
       where: { seasonId, kind: "playoff" },
     });
     if (playoffSize > 0 && playoffRoundsExisting === 0) {
-      void afterPrismaCommit(prisma, () => startPlayoffs(seasonId).catch((e: unknown) => {
+      await runResultMutation(() => startPlayoffs(seasonId), (e) => {
         const msg = e instanceof Error ? e.message : "unknown";
         serverLog.error(
           `[league-forfeit] startPlayoffs failed: ${msg}`,
         );
-      }));
+      });
       return;
     }
     serverLog.info(

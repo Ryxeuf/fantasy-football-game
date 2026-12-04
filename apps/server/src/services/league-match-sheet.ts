@@ -21,6 +21,7 @@
 import { prisma } from "../prisma";
 import { afterPrismaCommit, inPrismaTransaction } from "../lib/prisma-transaction-context";
 import { isDeepStrictEqual } from "node:util";
+import { withCompetitionResultLock } from "./competition-result-lock";
 import { hasRole, normalizeRoles } from "../utils/roles";
 import {
   CASUALTY_RULE_VERSION,
@@ -1335,6 +1336,22 @@ export async function refreshMatchSheetSnapshots(input: {
       );
     }
 
+    const spend = sheetInducementSpend(sheet as SheetInducementColumns);
+    if (spend.home > 0 || spend.away > 0) {
+      const proposed = { ...columns, ...fresh };
+      const withNewValue = (side: CoachSide) => withJourneymenValue(
+        withFrozenTeamValues(teams[side], side === "home" ? proposed.rosterSnapshotHome : proposed.rosterSnapshotAway),
+        side,
+        proposed,
+        positions[side],
+      );
+      const { budget } = await buildMatchSheetReference(
+        { home: withNewValue("home"), away: withNewValue("away") },
+        null, spend, null, new Set(), { kind: "league", inducementMode: "match" },
+      );
+      assertInducementBudget(spend, budget);
+    }
+
     const updated = await prisma.leagueMatchSheet.update({
       where: { id: sheet.id },
       data: { ...fresh, ...contentChange(sheet, [null]) },
@@ -1363,38 +1380,24 @@ async function withSheetWrite<T>(ctx: PairingContext, write: (transactional: boo
   return inPrismaTransaction(prisma, async (transactional) => {
     if (transactional) {
       // L'UPDATE prend le verrou de la feuille avant les lectures métier.
-      await prisma.leagueMatchSheet.updateMany({
+      const locked = await prisma.leagueMatchSheet.updateMany({
         where: sheetWhere(ctx),
         data: { revision: { increment: 1 } },
       });
+      if (locked.count === 0) {
+        throw new MatchSheetError("sheet_not_found", "Feuille de match inexistante (ouvrez-la d'abord)");
+      }
     }
     return write(transactional);
   });
 }
 
 async function withSheetFinalization<T>(ctx: PairingContext, finalize: () => Promise<T>): Promise<T> {
-  return withSheetWrite(ctx, async (transactional) => {
-    if (transactional) {
-      // Deux feuilles de la même ronde peuvent être validées en parallèle.
-      // Le verrou commun permet à la dernière de constater sa clôture.
-      const pairing = ctx.kind === "league" ? prisma.leaguePairing : prisma.cupPairing;
-      const round = ctx.kind === "league" ? prisma.leagueRound : prisma.cupRound;
-      const row = await pairing.findUnique({
-        where: { id: ctx.pairingId },
-        select: { roundId: true },
-      });
-      if (row) {
-        await round.updateMany({
-          where: { id: row.roundId },
-          data: { updatedAt: new Date() },
-        });
-      }
-    }
-    return finalize();
-  });
+  return withSheetWrite(ctx, () => withCompetitionResultLock(ctx.kind, ctx.pairingId, finalize));
 }
 
 type SheetPatchBase = Record<string, unknown>;
+type SheetPatchVersion = { base?: SheetPatchBase; contentRevision?: number };
 
 const preMatchGroups = [
   ["weatherTable", "weather"],
@@ -1420,22 +1423,27 @@ function parseJsonArray<T>(value: unknown): T[] {
 
 function normalizePatchValue(field: string, value: unknown): unknown {
   if (field.startsWith("dedicatedFansDelta")) return value ?? 0;
-  if (/^(inducements|prayers|sppBonus|firedPlayerIds|costlyErrors|purchases|advancements)/.test(field)) {
+  if (field.startsWith("costlyErrors")) {
+    return parseJsonArray<{ cost?: number; reason?: string }>(value)
+      .map((entry) => ({ cost: entry.cost ?? 0, reason: entry.reason ?? "" }));
+  }
+  if (/^(inducements|prayers|sppBonus|firedPlayerIds|purchases|advancements)/.test(field)) {
     return parseJsonArray(value);
   }
   return value ?? null;
 }
 
-function checkedSheetPatch<T extends { base?: SheetPatchBase }>(
+function checkedSheetPatch<T extends SheetPatchVersion>(
   payload: T,
   current: Record<string, unknown>,
   allowedSides: readonly CoachSide[],
   groups: readonly (readonly string[])[] = [],
 ): T {
   const { base } = payload;
-  if (!base) return payload;
+  if (!base && payload.contentRevision === undefined) return payload;
   const changes = { ...payload };
   delete changes.base;
+  delete changes.contentRevision;
   const conflicts: Record<string, unknown> = {};
   const fields = Object.keys(changes).filter((key) => changes[key as keyof T] !== undefined);
   for (const field of fields) {
@@ -1443,6 +1451,7 @@ function checkedSheetPatch<T extends { base?: SheetPatchBase }>(
     if (side && !allowedSides.includes(side)) {
       throw new MatchSheetError("forbidden", "Vous ne pouvez modifier que les données de votre équipe");
     }
+    if (!base) continue;
     const keys = groups.find((group) => group.includes(field)) ?? [field];
     if (keys.some((key) => !Object.hasOwn(base, key))) {
       throw new MatchSheetError("sheet_reload_required", "Rechargez la feuille avant de reprendre la saisie");
@@ -1514,6 +1523,12 @@ function checkContentRevision(expected: number | undefined, current: number): vo
       "La feuille a changé. Vérifiez la dernière saisie avant de valider.",
       { contentRevision: current },
     );
+  }
+}
+
+function requireSheetVersion(payload: SheetPatchVersion, required: boolean | undefined): void {
+  if (required && payload.contentRevision === undefined && !payload.base) {
+    throw new MatchSheetError("sheet_reload_required", "Rechargez la feuille avant de reprendre la saisie");
   }
 }
 
@@ -1649,8 +1664,7 @@ export async function removeEvent(input: {
   });
 }
 
-export interface PreMatchPayload {
-  base?: SheetPatchBase;
+export interface PreMatchPayload extends SheetPatchVersion {
   weatherTable?: string | null;
   weather?: string | null;
   popularityHome?: number | null;
@@ -1683,6 +1697,7 @@ export async function updatePreMatch(input: {
   pairingId: string;
   userId: string;
   payload: PreMatchPayload;
+  requireVersion?: boolean;
 }) {
   const ctx = await loadPairingContext(input.pairingId);
   const commissioner = await isCommissioner(ctx, input.userId);
@@ -1692,6 +1707,7 @@ export async function updatePreMatch(input: {
   return withSheetWrite(ctx, async () => {
     const sheet = await loadSheetOrThrow(ctx);
     ensureEditable(sheet.status);
+    requireSheetVersion(input.payload, input.requireVersion);
 
     // Un coach n'écrit que les coups de pouce de SES équipes : la liste
     // adverse qu'un client renvoie (souvent périmée) est ignorée et la valeur
@@ -1701,10 +1717,7 @@ export async function updatePreMatch(input: {
         ownsHome: input.userId === ctx.homeOwnerId,
         ownsAway: input.userId === ctx.awayOwnerId,
     });
-    if (!input.payload.base && "weatherTable" in input.payload && "tossChoice" in input.payload &&
-      "prayersHome" in input.payload && "prayersAway" in input.payload) {
-      throw new MatchSheetError("sheet_reload_required", "Rechargez la feuille avant de reprendre la saisie");
-    }
+    checkContentRevision(input.payload.contentRevision, sheet.contentRevision);
     const p = restrictInducementPayload(
       checkedSheetPatch(input.payload, sheet, sides, preMatchGroups),
       sides,
@@ -1821,7 +1834,12 @@ export async function updatePreMatch(input: {
     // calcule le budget une seule fois si une selection est presente. Les
     // CTV/tresoreries sont figees au debut du match si le roster l'est deja —
     // sur l'état RE-FIGÉ par ce même PATCH le cas échéant.
-    if (p.inducementsHome !== undefined || p.inducementsAway !== undefined) {
+    const savedSpend = sheetInducementSpend(sheet as SheetInducementColumns);
+    const affectsBudget =
+      p.inducementsHome !== undefined || p.inducementsAway !== undefined ||
+      ((data.journeymenHome !== undefined || data.journeymenAway !== undefined) &&
+        (savedSpend.home > 0 || savedSpend.away > 0));
+    if (affectsBudget) {
       // Coupe en `build` (coups de pouce achetés à la création) ou `none` :
       // l'avant-match ne vend rien. Une liste VIDE n'est pas une sélection —
       // un client qui renvoie l'avant-match entier ne doit pas être refusé.
@@ -1918,24 +1936,7 @@ export async function updatePreMatch(input: {
         }),
         "extérieur",
       );
-      if (p.inducementsHome !== undefined || input.payload.base) {
-        const spent = sumGold(p.inducementsHome ?? sheet.inducementsHome);
-        if (spent > budget.home.maxBudget) {
-          throw new MatchSheetError(
-            "inducement_over_budget",
-            inducementOverBudgetMessage("domicile", spent, budget.home),
-          );
-        }
-      }
-      if (p.inducementsAway !== undefined || input.payload.base) {
-        const spent = sumGold(p.inducementsAway ?? sheet.inducementsAway);
-        if (spent > budget.away.maxBudget) {
-          throw new MatchSheetError(
-            "inducement_over_budget",
-            inducementOverBudgetMessage("extérieur", spent, budget.away),
-          );
-        }
-      }
+      assertInducementBudget(sheetInducementSpend(sheet as SheetInducementColumns, p), budget);
     }
 
     if (p.weatherTable !== undefined) data.weatherTable = p.weatherTable;
@@ -1976,9 +1977,9 @@ export async function updatePreMatch(input: {
       data.winningsAway = winnings.away;
     }
     if (p.inducementsHome !== undefined)
-      data.inducementsHome = p.inducementsHome ?? undefined;
+      data.inducementsHome = p.inducementsHome ?? [];
     if (p.inducementsAway !== undefined)
-      data.inducementsAway = p.inducementsAway ?? undefined;
+      data.inducementsAway = p.inducementsAway ?? [];
     // Ordre d'achat : un côté qui MODIFIE sa liste n'a plus « fini ses
     // achats » — l'outsider doit pouvoir s'y fier. Renvoyer la même liste ne
     // retire rien.
@@ -1996,9 +1997,9 @@ export async function updatePreMatch(input: {
       data.inducementsDoneAwayAt = null;
     }
     if (p.prayersHome !== undefined)
-      data.prayersHome = p.prayersHome ?? undefined;
+      data.prayersHome = p.prayersHome ?? [];
     if (p.prayersAway !== undefined)
-      data.prayersAway = p.prayersAway ?? undefined;
+      data.prayersAway = p.prayersAway ?? [];
     const changedSides = Object.keys(p).filter((key) => key !== "base").map(patchSide);
     if (Object.keys(data).length === 0) return sheet;
     return prisma.leagueMatchSheet.update({
@@ -2229,8 +2230,7 @@ export async function updateRaisedDead(input: {
   });
 }
 
-export interface PostMatchPayload {
-  base?: SheetPatchBase;
+export interface PostMatchPayload extends SheetPatchVersion {
   motmHome?: string | null;
   motmAway?: string | null;
   sppBonusHome?: ReadonlyArray<{ playerId: string; spp: number }>;
@@ -2279,10 +2279,13 @@ async function postMatchPlayerSides(
   payload: PostMatchPayload,
 ): Promise<PlayerSides> {
   const sides = new Map<string, CoachSide>();
-  if (!postMatchPlayerLists.some((list) => payload[list.home] !== undefined || payload[list.away] !== undefined)) {
+  if (!postMatchPlayerLists.some((list) =>
+    payload[list.home] !== undefined || payload[list.away] !== undefined ||
+    (payload.contentRevision !== undefined && payload[list.column] !== undefined),
+  )) {
     return sides;
   }
-  if (!payload.base) {
+  if (!payload.base && payload.contentRevision === undefined) {
     throw new MatchSheetError("sheet_reload_required", "Rechargez la feuille avant de reprendre la saisie");
   }
   const teams = await loadSheetTeams(ctx);
@@ -2348,6 +2351,7 @@ export async function updatePostMatch(input: {
   pairingId: string;
   userId: string;
   payload: PostMatchPayload;
+  requireVersion?: boolean;
 }) {
   const ctx = await loadPairingContext(input.pairingId);
   const side = coachSide(ctx, input.userId);
@@ -2360,15 +2364,14 @@ export async function updatePostMatch(input: {
     ensureEditable(sheet.status);
 
     const { payload } = input;
-    if (!payload.base && "winningsHomeManual" in payload && "winningsAwayManual" in payload &&
-      "motmPlayerIds" in payload && "firedPlayerIds" in payload) {
-      throw new MatchSheetError("sheet_reload_required", "Rechargez la feuille avant de reprendre la saisie");
-    }
+    requireSheetVersion(payload, input.requireVersion);
+    checkContentRevision(payload.contentRevision, sheet.contentRevision);
     if (payload.base && postMatchPlayerLists.some((list) => payload[list.column] !== undefined)) {
       throw new MatchSheetError("sheet_reload_required", "Rechargez la feuille avant de reprendre la saisie");
     }
     const sides = commissioner ? ["home", "away"] as const : ownedSides(ctx, input.userId);
-    const scoped = expandPostMatchFields(payload, sheet, await postMatchPlayerSides(ctx, sheet, payload));
+    const players = await postMatchPlayerSides(ctx, sheet, payload);
+    const scoped = expandPostMatchFields(payload, sheet, players);
     const p = checkedSheetPatch(payload, scoped.current, sides);
 
     if (
@@ -2475,15 +2478,15 @@ export async function updatePostMatch(input: {
       data.rankingBonusHome = p.rankingBonusHome;
     if (p.rankingBonusAway !== undefined)
       data.rankingBonusAway = p.rankingBonusAway;
-    if (p.sppBonus !== undefined) data.sppBonus = p.sppBonus ?? undefined;
+    if (p.sppBonus !== undefined) data.sppBonus = p.sppBonus ?? [];
     if (p.costlyErrorsHome !== undefined)
-      data.costlyErrorsHome = p.costlyErrorsHome ?? undefined;
+      data.costlyErrorsHome = p.costlyErrorsHome ?? [];
     if (p.costlyErrorsAway !== undefined)
-      data.costlyErrorsAway = p.costlyErrorsAway ?? undefined;
+      data.costlyErrorsAway = p.costlyErrorsAway ?? [];
     if (p.purchasesHome !== undefined)
-      data.purchasesHome = p.purchasesHome ?? undefined;
+      data.purchasesHome = p.purchasesHome ?? [];
     if (p.purchasesAway !== undefined)
-      data.purchasesAway = p.purchasesAway ?? undefined;
+      data.purchasesAway = p.purchasesAway ?? [];
     if (p.motmPlayerIds !== undefined) data.motmPlayerIds = [...p.motmPlayerIds];
     if (p.firedPlayerIds !== undefined)
       data.firedPlayerIds = [...(p.firedPlayerIds ?? [])];
@@ -2493,6 +2496,27 @@ export async function updatePostMatch(input: {
       data.advancementsAway = [...(p.advancementsAway ?? [])];
 
     Object.assign(data, scoped.apply(p));
+    if (!commissioner && payload.contentRevision !== undefined) {
+      for (const { column } of postMatchPlayerLists) {
+        if (p[column] === undefined) continue;
+        const sideOf = (entry: string | { playerId: string }) => {
+          const id = typeof entry === "string" ? entry : entry.playerId;
+          return players.get(id) ?? syntheticSheetPlayerSide(id);
+        };
+        const playerSideIsWritable = (entry: string | { playerId: string }) => {
+          const side = sideOf(entry);
+          return side !== null && side !== undefined && sides.includes(side);
+        };
+        const incoming = parseJsonArray<string | { playerId: string }>(p[column]);
+        if (incoming.some((entry) => !playerSideIsWritable(entry))) {
+          throw new MatchSheetError("forbidden", "Vous ne pouvez modifier que les données de votre équipe");
+        }
+        data[column] = [
+          ...parseJsonArray<string | { playerId: string }>(sheet[column]).filter((entry) => !playerSideIsWritable(entry)),
+          ...incoming,
+        ];
+      }
+    }
     if (Object.keys(data).length === 0) return sheet;
     return prisma.leagueMatchSheet.update({
       where: { id: sheet.id },
@@ -2661,6 +2685,7 @@ export async function submitByCoach(input: {
    */
   side?: CoachSide;
   contentRevision?: number;
+  requireVersion?: boolean;
 }) {
   const ctx = await loadPairingContext(input.pairingId);
   const side = actingSideOrThrow(ctx, input.userId, input.side, {
@@ -2672,6 +2697,7 @@ export async function submitByCoach(input: {
   const { updated, notify } = await withSheetWrite(ctx, async () => {
     const sheet = await loadSheetOrThrow(ctx);
     ensureEditable(sheet.status);
+    requireSheetVersion(input, input.requireVersion);
     checkContentRevision(input.contentRevision, sheet.contentRevision);
     const home = sheet.submittedByHomeAt ?? (side === "home" ? new Date() : null);
     const away = sheet.submittedByAwayAt ?? (side === "away" ? new Date() : null);
@@ -2782,6 +2808,7 @@ export async function unsubmitByCoach(input: {
     ensureEditable(sheet.status);
     const home = side === "home" ? null : sheet.submittedByHomeAt;
     const away = side === "away" ? null : sheet.submittedByAwayAt;
+    if (sheet.status === "invalidated" && !home && !away) return sheet;
     return prisma.leagueMatchSheet.update({
       where: { id: sheet.id },
       data: {
@@ -2839,6 +2866,20 @@ function mapInjurySeverity(
  * (coups de pouce / erreurs couteuses / achats). Accepte array natif (PG)
  * ou string serialisee (sqlite mirror). Ignore les entrees illisibles.
  */
+function assertInducementBudget(
+  spend: { home: number; away: number },
+  budget: Awaited<ReturnType<typeof buildMatchSheetReference>>["budget"],
+): void {
+  for (const side of ["home", "away"] as const) {
+    if (spend[side] > budget[side].maxBudget) {
+      throw new MatchSheetError(
+        "inducement_over_budget",
+        inducementOverBudgetMessage(side === "home" ? "domicile" : "extérieur", spend[side], budget[side]),
+      );
+    }
+  }
+}
+
 function sumGold(raw: unknown): number {
   return sumGoldEntries(raw);
 }
@@ -3422,6 +3463,7 @@ interface ValidateMatchSheetInput {
   pairingId: string;
   userId: string;
   contentRevision?: number;
+  requireVersion?: boolean;
 }
 
 export async function validateByCommissioner(input: ValidateMatchSheetInput) {
@@ -3445,6 +3487,7 @@ async function validateLockedSheet(ctx: PairingContext, input: ValidateMatchShee
   if (sheet.status === "validated") {
     throw new MatchSheetError("already_validated", "Feuille deja validee");
   }
+  requireSheetVersion(input, input.requireVersion);
   checkContentRevision(input.contentRevision, sheet.contentRevision);
   await ensureCoachSubmissions(ctx, sheet as SheetSubmissionState);
 
@@ -3494,6 +3537,53 @@ async function validateLockedSheet(ctx: PairingContext, input: ValidateMatchShee
       summary,
     }),
   };
+
+  // Petty cash par equipe (regles BB) : sert a ne debiter la tresorerie que
+  // de l'excedent de coups de pouce au-dela du petty cash recu. A55 — la
+  // cagnotte de l'underdog inclut la depense adverse. Les CTV/tresoreries
+  // utilisees sont FIGEES au debut du match (snapshot 1re soumission).
+  const sheetSnapForBudget = sheet as {
+    rosterSnapshotHome?: unknown;
+    rosterSnapshotAway?: unknown;
+  };
+  const sheetJourneymenForBudget = sheet as {
+    rosterSnapshotHome?: unknown;
+    rosterSnapshotAway?: unknown;
+    journeymenHome?: unknown;
+    journeymenAway?: unknown;
+  };
+  const teamsForBudget = {
+    home: withJourneymenValue(
+      withFrozenTeamValues(
+        teamsForBudgetLive.home,
+        sheetSnapForBudget.rosterSnapshotHome,
+      ),
+      "home",
+      sheetJourneymenForBudget,
+      journeymanPositions.home,
+    ),
+    away: withJourneymenValue(
+      withFrozenTeamValues(
+        teamsForBudgetLive.away,
+        sheetSnapForBudget.rosterSnapshotAway,
+      ),
+      "away",
+      sheetJourneymenForBudget,
+      journeymanPositions.away,
+    ),
+  };
+  const { budget } = await buildMatchSheetReference(
+    teamsForBudget,
+    null,
+    sheetInducementSpend(sheet as SheetInducementColumns),
+    null,
+    new Set(),
+    { kind: ctx.kind, inducementMode: ctx.rules.inducementMode },
+  );
+
+  if (!forfeitSide && ctx.rules.inducementMode === "match") {
+    assertInducementBudget(sheetInducementSpend(sheet as SheetInducementColumns), budget);
+  }
 
   // Coupe : aucun effet d'apres-match. Le resultat est materialise en match
   // local (le classement d'une coupe en derive), et RIEN n'est ecrit sur les
@@ -3559,6 +3649,9 @@ async function validateLockedSheet(ctx: PairingContext, input: ValidateMatchShee
       pairingId: input.pairingId,
       side: forfeitSide,
     });
+    if ("skipped" in ff) {
+      throw new MatchSheetError("sheet_validation_failed", "La rencontre a déjà un résultat ou ne peut plus être marquée forfait.");
+    }
     const updatedFf = await prisma.leagueMatchSheet.update({
       where: { id: sheet.id },
       data: {
@@ -3573,54 +3666,11 @@ async function validateLockedSheet(ctx: PairingContext, input: ValidateMatchShee
     return {
       sheet: updatedFf,
       summary,
-      effects: { applied: "recorded" in ff && ff.recorded },
+      effects: { applied: true },
       // Un forfait n'a ni sortie ni blessure : aucun jet de Haine.
       hateRolls: [],
     };
   }
-
-  // Petty cash par equipe (regles BB) : sert a ne debiter la tresorerie que
-  // de l'excedent de coups de pouce au-dela du petty cash recu. A55 — la
-  // cagnotte de l'underdog inclut la depense adverse. Les CTV/tresoreries
-  // utilisees sont FIGEES au debut du match (snapshot 1re soumission).
-  const sheetSnapForBudget = sheet as {
-    rosterSnapshotHome?: unknown;
-    rosterSnapshotAway?: unknown;
-  };
-  const sheetJourneymenForBudget = sheet as {
-    rosterSnapshotHome?: unknown;
-    rosterSnapshotAway?: unknown;
-    journeymenHome?: unknown;
-    journeymenAway?: unknown;
-  };
-  const teamsForBudget = {
-    home: withJourneymenValue(
-      withFrozenTeamValues(
-        teamsForBudgetLive.home,
-        sheetSnapForBudget.rosterSnapshotHome,
-      ),
-      "home",
-      sheetJourneymenForBudget,
-      journeymanPositions.home,
-    ),
-    away: withJourneymenValue(
-      withFrozenTeamValues(
-        teamsForBudgetLive.away,
-        sheetSnapForBudget.rosterSnapshotAway,
-      ),
-      "away",
-      sheetJourneymenForBudget,
-      journeymanPositions.away,
-    ),
-  };
-  const { budget } = await buildMatchSheetReference(
-    teamsForBudget,
-    null,
-    sheetInducementSpend(sheet as SheetInducementColumns),
-    null,
-    new Set(),
-    { kind: ctx.kind, inducementMode: ctx.rules.inducementMode },
-  );
 
   // A63 — les gains auto dependent du score final (10k/TD) et du bonus
   // « sans temporisation » (+10k si aucun event stalling pour l'equipe) :
@@ -3928,17 +3978,12 @@ async function validateLockedSheet(ctx: PairingContext, input: ValidateMatchShee
         }),
       );
     }
-  } else if ("skipped" in outcome) {
-    if (outcome.reason !== "match-already-scored" && outcome.reason !== "pairing-not-terminal-eligible") {
-      throw new MatchSheetError("sheet_validation_failed", "Le résultat du match n’a pas pu être enregistré.");
-    }
-    // already-scored / not-terminal-eligible : effets deja en place.
-    effects = { applied: false, reason: outcome.reason };
-    serverLog.info(
-      `[league-match-sheet] validate: offline skipped (${outcome.reason}) pairing=${input.pairingId}`,
-    );
   } else {
-    effects = { applied: false };
+    throw new MatchSheetError(
+      "sheet_validation_failed",
+      "Le résultat du match n’a pas pu être enregistré. Vérifiez si la rencontre a déjà un résultat.",
+      { reason: "skipped" in outcome ? outcome.reason : "unknown" },
+    );
   }
 
   const updated = await prisma.leagueMatchSheet.update({
@@ -4211,9 +4256,9 @@ async function invalidateLockedSheet(ctx: PairingContext, input: InvalidateMatch
     where: { id: sheet.id },
     data: {
       status: "invalidated",
-        contentRevision: { increment: 1 },
-        submittedByHomeAt: null,
-        submittedByAwayAt: null,
+      contentRevision: { increment: 1 },
+      submittedByHomeAt: null,
+      submittedByAwayAt: null,
       invalidatedAt: new Date(),
       invalidationReason: input.reason ?? null,
       ...advData,
@@ -4250,12 +4295,23 @@ export interface PendingValidationItem {
   readonly bothSubmittedAt: Date | null;
 }
 
+const pendingSubmissionFilter = {
+  OR: [
+    { status: "both_submitted" },
+    {
+      status: { in: ["submitted_home", "submitted_away"] },
+      submittedByHomeAt: { not: null },
+      submittedByAwayAt: { not: null },
+    },
+  ],
+};
+
 export async function listPendingValidationsForCommissioner(
   userId: string,
 ): Promise<PendingValidationItem[]> {
   const sheets = (await prisma.leagueMatchSheet.findMany({
     where: {
-      status: "both_submitted",
+      ...pendingSubmissionFilter,
       pairing: {
         round: { season: { league: { creatorId: userId } } },
       },
@@ -4333,7 +4389,7 @@ export async function listPendingValidationsForCommissioner(
 
   const cupSheets = (await prisma.leagueMatchSheet.findMany({
     where: {
-      status: "both_submitted",
+      ...pendingSubmissionFilter,
       cupPairing: { round: { cup: { creatorId: userId } } },
     },
     orderBy: { updatedAt: "asc" },
@@ -5826,6 +5882,8 @@ export async function getMatchSheet(input: {
   return {
     sheet: {
       ...(sheet as Record<string, unknown>),
+      ...((sheet.status === "submitted_home" || sheet.status === "submitted_away") &&
+        sheet.submittedByHomeAt && sheet.submittedByAwayAt && { status: "both_submitted" }),
       winningsHome: autoWinnings.home,
       winningsAway: autoWinnings.away,
     } as typeof sheet,

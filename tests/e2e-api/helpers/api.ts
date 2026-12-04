@@ -118,6 +118,41 @@ export async function rawPatch(
   });
 }
 
+async function sheetVersionedBody(
+  actionPath: string,
+  token: string,
+  body: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  if ("base" in body || "contentRevision" in body) return body;
+  const sheetPath = actionPath.slice(0, actionPath.lastIndexOf("/"));
+  const { data } = await get<{ data: { sheet: { contentRevision: number } } }>(sheetPath, token);
+  return { ...body, contentRevision: data.sheet.contentRevision };
+}
+
+export async function postSheet<T = unknown>(
+  path: string,
+  token: string,
+  body: Record<string, unknown> = {},
+): Promise<T> {
+  return post<T>(path, token, await sheetVersionedBody(path, token, body));
+}
+
+export async function rawPostSheet(
+  path: string,
+  token: string,
+  body: Record<string, unknown> = {},
+): Promise<Response> {
+  return rawPost(path, token, await sheetVersionedBody(path, token, body));
+}
+
+export async function rawPatchSheet(
+  path: string,
+  token: string,
+  body: Record<string, unknown>,
+): Promise<Response> {
+  return rawPatch(path, token, await sheetVersionedBody(path, token, body));
+}
+
 export async function put<TResponse = unknown>(
   path: string,
   token: string | null,

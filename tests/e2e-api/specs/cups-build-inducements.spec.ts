@@ -19,7 +19,16 @@
  */
 
 import { describe, it, expect, beforeEach } from "vitest";
-import { get, post, rawPatch, rawPost, unwrap, resetDb } from "../helpers/api";
+import {
+  get,
+  post,
+  postSheet,
+  rawPatch,
+  rawPatchSheet,
+  rawPost,
+  resetDb,
+  unwrap,
+} from "../helpers/api";
 import { seedAndLogin, type Coach } from "../helpers/factories";
 
 const NAF = "naf_world_cup_2027";
@@ -214,22 +223,22 @@ describe("E2E API — coups de pouce achetés à la création (coupe à règleme
     expect(theirs.registeredInducements ?? []).toEqual([]);
 
     // Rien ne s'achète en avant-match : la sélection est refusée…
-    const refused = await rawPatch(`${base}/pre-match`, homeToken, {
+    const refused = await rawPatchSheet(`${base}/pre-match`, homeToken, {
       inducementsHome: [{ slug: "team_mascot", quantity: 1 }],
     });
     expect(refused.status).toBe(400);
     // …mais un avant-match sans coup de pouce passe.
-    const accepted = await rawPatch(`${base}/pre-match`, homeToken, {
+    const accepted = await rawPatchSheet(`${base}/pre-match`, homeToken, {
       popularityHome: 3,
       inducementsHome: [],
     });
     expect(accepted.status).toBe(200);
 
     // Validation : la coupe n'écrit rien sur les équipes.
-    await post(`${base}/submit`, homeToken, {});
-    await post(`${base}/submit`, awayToken, {});
+    await postSheet(`${base}/submit`, homeToken, {});
+    await postSheet(`${base}/submit`, awayToken, {});
     const validated = unwrap(
-      await post<{ data: { sheet: { status: string } } }>(`${base}/validate`, commish.token, {}),
+      await postSheet<{ data: { sheet: { status: string } } }>(`${base}/validate`, commish.token, {}),
     );
     expect(validated.sheet.status).toBe("validated");
 

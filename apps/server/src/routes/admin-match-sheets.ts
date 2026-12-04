@@ -47,6 +47,7 @@ interface TeamRow {
 interface SheetRow {
   id: string;
   status: string;
+  contentRevision?: number;
   scoreHome: number;
   scoreAway: number;
   forfeitSide: string | null;
@@ -96,6 +97,7 @@ export interface AdminMatchSheetItem {
   /** Id de la rencontre (LeaguePairing ou CupPairing) : clé de l'éditeur. */
   pairingId: string;
   status: string;
+  contentRevision: number;
   scoreHome: number;
   scoreAway: number;
   forfeitSide: string | null;
@@ -128,6 +130,7 @@ export function toAdminMatchSheetItem(row: SheetRow): AdminMatchSheetItem | null
   const base = {
     id: row.id,
     status: row.status,
+    contentRevision: row.contentRevision ?? 0,
     scoreHome: row.scoreHome,
     scoreAway: row.scoreAway,
     forfeitSide: row.forfeitSide,
@@ -223,6 +226,7 @@ export async function handleListAdminMatchSheets(
         select: {
           id: true,
           status: true,
+          contentRevision: true,
           scoreHome: true,
           scoreAway: true,
           forfeitSide: true,

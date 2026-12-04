@@ -10,7 +10,7 @@
  */
 
 import { describe, it, expect, beforeEach } from "vitest";
-import { get, post, unwrap, resetDb } from "../helpers/api";
+import { get, post, postSheet, resetDb, unwrap } from "../helpers/api";
 import { seedAndLogin, createTeam } from "../helpers/factories";
 
 // Barème de départ (`crowns-rewards-rules`, DEFAULT_CROWNS_REWARD_SCHEDULE).
@@ -77,10 +77,10 @@ async function setupLeague() {
 }
 
 async function validateSheet(s: Awaited<ReturnType<typeof setupLeague>>) {
-  await post(`${s.sheetUrl}/submit`, s.homeToken, {});
-  await post(`${s.sheetUrl}/submit`, s.awayToken, {});
+  await postSheet(`${s.sheetUrl}/submit`, s.homeToken, {});
+  await postSheet(`${s.sheetUrl}/submit`, s.awayToken, {});
   const validated = unwrap(
-    await post<{ data: { sheet: { status: string } } }>(`${s.sheetUrl}/validate`, s.commissionerToken, {}),
+    await postSheet<{ data: { sheet: { status: string } } }>(`${s.sheetUrl}/validate`, s.commissionerToken, {}),
   );
   expect(validated.sheet.status).toBe("validated");
 }

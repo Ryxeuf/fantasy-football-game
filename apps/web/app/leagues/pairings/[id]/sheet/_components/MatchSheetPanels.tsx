@@ -1212,7 +1212,7 @@ export function PreMatchPanel({
   awayName,
   homeFans,
   awayFans,
-  disabled,
+  disabled: readOnly,
   onSave,
   reference,
   forfeitOnly = false,
@@ -1265,6 +1265,7 @@ export function PreMatchPanel({
     weatherTable: initial.weatherTable || null,
     weather: initial.weather || null,
   }, [["weatherTable", "weather"], ["tossWinner", "tossChoice"]]);
+  const disabled = readOnly || draft.busy;
   useEffect(() => onDirtyChange?.(draft.dirty), [draft.dirty, onDirtyChange]);
   const weatherTable = draft.values.weatherTable ?? "";
   const weather = draft.values.weather ?? "";
@@ -1670,7 +1671,7 @@ export function PreMatchPanel({
       </div>
 
       <DraftConflict draft={draft} />
-      {!disabled && (
+      {!readOnly && (
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <button
             type="button"
@@ -2485,7 +2486,7 @@ export function PostMatchPanel({
   initial,
   home,
   away,
-  disabled,
+  disabled: readOnly,
   isCommissioner = false,
   onSave,
   onDirtyChange,
@@ -2528,6 +2529,9 @@ export function PostMatchPanel({
   onGoToAdvancements?: () => void;
 }) {
   const playerIn = (team: SheetTeam | null, id: string) => team?.players.some((player) => player.id === id);
+  const matchPlayerIn = (team: SheetTeam | null, id: string) =>
+    playerIn(team, id) || team?.journeymen?.some((player) => player.id === id) ||
+    team?.starPlayersHired?.some((player) => player.id === id) || team?.raisedDead?.id === id;
   const draft = useSheetDraft({
     winningsHomeManual: initial.winningsHomeManual,
     winningsAwayManual: initial.winningsAwayManual,
@@ -2535,8 +2539,8 @@ export function PostMatchPanel({
     dedicatedFansDeltaAway: initial.dedicatedFansDeltaAway,
     rankingBonusHome: initial.rankingBonusHome ?? null,
     rankingBonusAway: initial.rankingBonusAway ?? null,
-    motmHome: initial.motmPlayerIds.find((id) => playerIn(home, id)) ?? null,
-    motmAway: initial.motmPlayerIds.find((id) => playerIn(away, id)) ?? null,
+    motmHome: initial.motmPlayerIds.find((id) => matchPlayerIn(home, id)) ?? null,
+    motmAway: initial.motmPlayerIds.find((id) => matchPlayerIn(away, id)) ?? null,
     costlyErrorsHome: initial.costlyErrorsHome,
     costlyErrorsAway: initial.costlyErrorsAway,
     purchasesHome: initial.purchasesHome,
@@ -2546,6 +2550,7 @@ export function PostMatchPanel({
     sppBonusHome: initial.sppBonus.filter((entry) => playerIn(home, entry.playerId)),
     sppBonusAway: initial.sppBonus.filter((entry) => playerIn(away, entry.playerId)),
   });
+  const disabled = readOnly || draft.busy;
   useEffect(() => onDirtyChange?.(draft.dirty), [draft.dirty, onDirtyChange]);
 
   const winH = draft.values.winningsHomeManual?.toString() ?? "";
@@ -2981,7 +2986,7 @@ export function PostMatchPanel({
       </div>
 
       <DraftConflict draft={draft} />
-      {!disabled && (
+      {!readOnly && (
         <button
           type="button"
           onClick={save}

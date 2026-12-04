@@ -14,7 +14,16 @@
  */
 
 import { describe, it, expect, beforeEach } from "vitest";
-import { get, post, rawPatch, rawPost, unwrap, resetDb } from "../helpers/api";
+import {
+  get,
+  post,
+  postSheet,
+  rawPatch,
+  rawPatchSheet,
+  rawPost,
+  resetDb,
+  unwrap,
+} from "../helpers/api";
 import { seedAndLogin, createTeam } from "../helpers/factories";
 
 interface SheetPlayer {
@@ -206,7 +215,7 @@ describe("E2E API — corrections FDM", () => {
     const sppAvant = receveur.spp;
 
     // La Prière n°11 (D16) est achetée en coup de pouce par le domicile.
-    const pre = await rawPatch(`${url}/pre-match`, ctx.homeToken, {
+    const pre = await rawPatchSheet(`${url}/pre-match`, ctx.homeToken, {
       prayersHome: [{ roll: 11, prayerId: "stunning-catch" }],
     });
     expect(pre.status, await bodyOf(pre)).toBe(200);
@@ -225,9 +234,9 @@ describe("E2E API — corrections FDM", () => {
     expect(withPass.computedSpp[lanceur.id]).toBe(1); // la Réussite
     expect(withPass.computedSpp[receveur.id]).toBe(1); // la Prière
 
-    await post(`${url}/submit`, ctx.homeToken, {});
-    await post(`${url}/submit`, ctx.awayToken, {});
-    await post(`${url}/validate`, ctx.commissionerToken, {});
+    await postSheet(`${url}/submit`, ctx.homeToken, {});
+    await postSheet(`${url}/submit`, ctx.awayToken, {});
+    await postSheet(`${url}/validate`, ctx.commissionerToken, {});
 
     const team = unwrap(
       await get<{ data: TeamDetailDTO }>(
@@ -303,7 +312,7 @@ describe("E2E API — corrections FDM", () => {
     expect(played.status, await bodyOf(played)).toBe(200);
 
     await post(url, ctx.homeToken, {});
-    const pre = await rawPatch(`${url}/pre-match`, ctx.homeToken, {
+    const pre = await rawPatchSheet(`${url}/pre-match`, ctx.homeToken, {
       inducementsHome: [
         {
           slug: "star_player",
@@ -374,9 +383,9 @@ describe("E2E API — corrections FDM", () => {
         });
         expect(res.status, await bodyOf(res)).toBe(201);
       }
-      await post(`${url}/submit`, ctx.homeToken, {});
-      await post(`${url}/submit`, ctx.awayToken, {});
-      await post(`${url}/validate`, ctx.commissionerToken, {});
+      await postSheet(`${url}/submit`, ctx.homeToken, {});
+      await postSheet(`${url}/submit`, ctx.awayToken, {});
+      await postSheet(`${url}/validate`, ctx.commissionerToken, {});
 
       const detail = unwrap(
         await get<{ data: SeasonDetailDTO }>(
@@ -409,7 +418,7 @@ describe("E2E API — corrections FDM", () => {
     }
 
     it("2 absents ⇒ 2 journaliers, dont le poste se choisit par rang (E37)", async () => {
-      const { ctx, nextPairingId, nextHomeToken } = await pairingAfterInjuries(
+      const { ctx, nextPairingId, nextHomeToken, nextAwayToken } = await pairingAfterInjuries(
         "jm-choice",
         2,
       );
@@ -430,7 +439,8 @@ describe("E2E API — corrections FDM", () => {
       expect(options.length).toBeGreaterThan(0);
       const slug = options[0].slug;
 
-      const patched = await rawPatch(`${url}/pre-match`, nextHomeToken, {
+      const ownerToken = side === "home" ? nextHomeToken : nextAwayToken;
+      const patched = await rawPatchSheet(`${url}/pre-match`, ownerToken, {
         [side === "home" ? "journeymenChoicesHome" : "journeymenChoicesAway"]: [
           slug,
           null,
@@ -474,7 +484,8 @@ describe("E2E API — corrections FDM", () => {
       expect(earned).toBeGreaterThan(0);
 
       // Étape EMBAUCHES : le serveur recalcule le prix depuis le poste.
-      const postRes = await rawPatch(`${url}/post-match`, nextHomeToken, {
+      const ownerToken = side === "home" ? nextHomeToken : nextAwayToken;
+      const postRes = await rawPatchSheet(`${url}/post-match`, ownerToken, {
         [side === "home" ? "winningsHomeManual" : "winningsAwayManual"]: 200000,
         [side === "home" ? "purchasesHome" : "purchasesAway"]: [
           {
@@ -487,9 +498,9 @@ describe("E2E API — corrections FDM", () => {
       });
       expect(postRes.status, await bodyOf(postRes)).toBe(200);
 
-      await post(`${url}/submit`, nextHomeToken, {});
-      await post(`${url}/submit`, nextAwayToken, {});
-      await post(`${url}/validate`, ctx.commissionerToken, {});
+      await postSheet(`${url}/submit`, nextHomeToken, {});
+      await postSheet(`${url}/submit`, nextAwayToken, {});
+      await postSheet(`${url}/validate`, ctx.commissionerToken, {});
 
       const teamAfter = unwrap(
         await get<{ data: TeamDetailDTO }>(
@@ -544,9 +555,9 @@ describe("E2E API — état des joueurs servi par GET /team/:id (A157)", () => {
       });
       expect(res.status, await bodyOf(res)).toBe(201);
     }
-    await post(`${url}/submit`, ctx.homeToken, {});
-    await post(`${url}/submit`, ctx.awayToken, {});
-    await post(`${url}/validate`, ctx.commissionerToken, {});
+    await postSheet(`${url}/submit`, ctx.homeToken, {});
+    await postSheet(`${url}/submit`, ctx.awayToken, {});
+    await postSheet(`${url}/validate`, ctx.commissionerToken, {});
 
     const team = unwrap(
       await get<{ data: TeamDetailDTO }>(
@@ -579,9 +590,9 @@ describe("E2E API — état des joueurs servi par GET /team/:id (A157)", () => {
       injurySeverity: "dead",
     });
     expect(res.status, await bodyOf(res)).toBe(201);
-    await post(`${url}/submit`, ctx.homeToken, {});
-    await post(`${url}/submit`, ctx.awayToken, {});
-    await post(`${url}/validate`, ctx.commissionerToken, {});
+    await postSheet(`${url}/submit`, ctx.homeToken, {});
+    await postSheet(`${url}/submit`, ctx.awayToken, {});
+    await postSheet(`${url}/validate`, ctx.commissionerToken, {});
 
     const team = unwrap(
       await get<{ data: TeamDetailDTO }>(

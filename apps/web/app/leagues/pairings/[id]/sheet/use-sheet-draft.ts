@@ -18,7 +18,8 @@ export function useSheetDraft<T extends Fields>(
   const [draft, setDraft] = useState<Draft>({});
   const [conflict, setConflict] = useState<Fields | null>(null);
   const [busy, setBusy] = useState(false);
-  const groupOf = (field: string) => groups.find((group) => group.includes(field)) ?? [field];
+  const groupOf = (field: string) =>
+    groups.find((group) => group.includes(field)) ?? [field];
   const values = { ...server };
   for (const [field, entry] of Object.entries(draft)) {
     (values as Fields)[field] = entry.value;
@@ -55,7 +56,10 @@ export function useSheetDraft<T extends Fields>(
         for (const key of groupOf(field)) {
           if (!current[key]) continue;
           if (keepLocal) {
-            current[key] = { ...current[key], base: Object.hasOwn(saved, key) ? saved[key] : server[key] };
+            current[key] = {
+              ...current[key],
+              base: Object.hasOwn(saved, key) ? saved[key] : server[key],
+            };
           } else {
             delete current[key];
           }
@@ -70,13 +74,20 @@ export function useSheetDraft<T extends Fields>(
     setBusy(true);
     try {
       const result = await save(patch());
-      if (result instanceof ApiClientError && result.code === "sheet_conflict") {
+      if (
+        result instanceof ApiClientError &&
+        result.code === "sheet_conflict"
+      ) {
         const details = result.details as { fields?: Fields } | undefined;
         if (details?.fields) setConflict(details.fields);
       } else if (!(result instanceof Error)) {
-        setDraft((previous) => Object.fromEntries(
-          Object.entries(previous).filter(([field, entry]) => draft[field] !== entry),
-        ));
+        setDraft((previous) =>
+          Object.fromEntries(
+            Object.entries(previous).filter(
+              ([field, entry]) => draft[field] !== entry,
+            ),
+          ),
+        );
       }
     } finally {
       setBusy(false);
@@ -84,7 +95,13 @@ export function useSheetDraft<T extends Fields>(
   }
 
   return {
-    values, set, patch, resolve, submit, busy, conflict,
+    values,
+    set,
+    patch,
+    resolve,
+    submit,
+    busy,
+    conflict,
     dirty: Object.keys(draft).length > 0,
   };
 }

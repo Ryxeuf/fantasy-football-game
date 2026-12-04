@@ -7,7 +7,7 @@
  */
 
 import { describe, it, expect, beforeEach } from "vitest";
-import { get, post, rawGet, unwrap, resetDb } from "../helpers/api";
+import { get, post, postSheet, rawGet, resetDb, unwrap } from "../helpers/api";
 import { seedAndLogin, createTeam } from "../helpers/factories";
 
 interface RosterView {
@@ -106,9 +106,9 @@ describe("E2E API — roster d'un inscrit de coupe", () => {
       causeDetail: "block",
       injurySeverity: "badly_hurt",
     });
-    await post(`${base}/submit`, homeToken, {});
-    await post(`${base}/submit`, awayToken, {});
-    await post(`${base}/validate`, commish.token, {});
+    await postSheet(`${base}/submit`, homeToken, {});
+    await postSheet(`${base}/submit`, awayToken, {});
+    await postSheet(`${base}/validate`, commish.token, {});
 
     const homeTeamId = sheet.teams.home.teamId;
     const played = unwrap(

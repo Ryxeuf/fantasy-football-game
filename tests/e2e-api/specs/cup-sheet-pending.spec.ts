@@ -8,7 +8,7 @@
  */
 
 import { describe, it, expect, beforeEach } from "vitest";
-import { get, post, unwrap, resetDb } from "../helpers/api";
+import { get, post, postSheet, resetDb, unwrap } from "../helpers/api";
 import { seedAndLogin, createTeam } from "../helpers/factories";
 
 interface CupDTO {
@@ -66,14 +66,14 @@ describe("E2E API — feuille de coupe à valider", () => {
     const awayToken = tokenByOwner.get(pairing.awayTeam!.ownerId)!;
     const base = `/cup/pairings/${pairing.id}/sheet`;
     await post(base, homeToken, {});
-    await post(`${base}/submit`, homeToken, {});
+    await postSheet(`${base}/submit`, homeToken, {});
 
     const half = (await get<CupDTO>(`/cup/${cup.id}`, commish.token)).cup;
     expect(half.rounds[0].pairings.find((p) => p.id === pairing.id)!.matchSheet).toEqual({
       status: "submitted_home",
     });
 
-    await post(`${base}/submit`, awayToken, {});
+    await postSheet(`${base}/submit`, awayToken, {});
     const both = (await get<CupDTO>(`/cup/${cup.id}`, commish.token)).cup;
     expect(both.rounds[0].pairings.find((p) => p.id === pairing.id)!.matchSheet).toEqual({
       status: "both_submitted",

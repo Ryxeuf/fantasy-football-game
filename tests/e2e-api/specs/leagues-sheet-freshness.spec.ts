@@ -14,7 +14,7 @@
  */
 
 import { describe, it, expect, beforeEach } from "vitest";
-import { get, post, rawPost, unwrap, resetDb } from "../helpers/api";
+import { get, post, postSheet, rawPost, resetDb, unwrap } from "../helpers/api";
 import { seedAndLogin, createTeam } from "../helpers/factories";
 
 interface PairingDTO {
@@ -135,9 +135,9 @@ async function playPairing(s: Season, p: PairingDTO): Promise<void> {
     team: "home",
     actorPlayerId: sheet.teams.home!.players[0].id,
   });
-  await post(`${url}/submit`, homeToken, {});
-  await post(`${url}/submit`, awayToken, {});
-  await post(`${url}/validate`, s.commissionerToken, {});
+  await postSheet(`${url}/submit`, homeToken, {});
+  await postSheet(`${url}/submit`, awayToken, {});
+  await postSheet(`${url}/validate`, s.commissionerToken, {});
 }
 
 describe("E2E API — feuille de match à jour : garde d'ouverture", () => {
@@ -248,7 +248,7 @@ describe("E2E API — feuille de match à jour : mise à jour d'une feuille pér
     const homeToken = s.tokensByUser.get(first.homeParticipant.team.ownerId)!;
     const url = sheetUrl(first.id);
     await post(url, homeToken, {});
-    await post(`${url}/submit`, homeToken, {});
+    await postSheet(`${url}/submit`, homeToken, {});
 
     const res = await rawPost(`${url}/refresh`, homeToken, {});
     expect(res.status).toBe(409);

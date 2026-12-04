@@ -343,15 +343,13 @@ describe("revertCupMatchSheet", () => {
     expect(mockPrisma.localMatch.delete).not.toHaveBeenCalled();
   });
 
-  it("supprime quand même le match si le détachement échoue", async () => {
+  it("garde le match si le détachement échoue", async () => {
     mockPrisma.localMatch.findUnique.mockResolvedValue({ id: "lm-1" });
     vi.mocked(detachLocalMatchFromCupPairing).mockRejectedValue(
       new Error("boom") as never,
     );
-    await expect(revertCupMatchSheet({ cupPairingId: "cp-1" })).resolves.toEqual(
-      { removed: true },
-    );
-    expect(mockPrisma.localMatch.delete).toHaveBeenCalled();
+    await expect(revertCupMatchSheet({ cupPairingId: "cp-1" })).rejects.toThrow("boom");
+    expect(mockPrisma.localMatch.delete).not.toHaveBeenCalled();
   });
 });
 

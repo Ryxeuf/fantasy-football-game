@@ -2330,6 +2330,7 @@ export async function handleUpdatePreMatch(
       pairingId: req.params.pairingId,
       userId,
       payload: body,
+      requireVersion: true,
     });
     sendSuccess(res, sheet);
   } catch (e: unknown) {
@@ -2375,6 +2376,7 @@ export async function handleUpdatePostMatch(
       pairingId: req.params.pairingId,
       userId,
       payload: body,
+      requireVersion: true,
     });
     sendSuccess(res, sheet);
   } catch (e: unknown) {
@@ -2560,6 +2562,7 @@ export async function handleSubmitMatchSheet(
       userId,
       side: body.side,
       ...(body.contentRevision !== undefined && { contentRevision: body.contentRevision }),
+      requireVersion: true,
     });
     sendSuccess(res, sheet);
   } catch (e: unknown) {
@@ -2600,6 +2603,7 @@ export async function handleValidateMatchSheet(
       pairingId: req.params.pairingId,
       userId,
       contentRevision: body?.contentRevision,
+      requireVersion: true,
     });
     sendSuccess(res, out);
   } catch (e: unknown) {

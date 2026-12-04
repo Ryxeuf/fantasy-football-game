@@ -113,6 +113,7 @@ const journeymenChoicesSchema = z
 export const preMatchSchema = z
   .object({
     base: z.record(z.string(), z.unknown()).optional(),
+    contentRevision: z.number().int().nonnegative().optional(),
     weatherTable: z.string().max(64).optional().nullable(),
     weather: z.string().max(64).optional().nullable(),
     popularityHome: z.number().int().min(0).max(20).optional().nullable(),
@@ -148,7 +149,7 @@ export const preMatchSchema = z
     journeymenChoicesAway: journeymenChoicesSchema,
   })
   .refine(
-    (v) => Object.keys(v).some((key) => key !== "base"),
+    (v) => Object.keys(v).some((key) => key !== "base" && key !== "contentRevision"),
     "Au moins un champ d'avant-match requis",
   );
 export type PreMatchBody = z.infer<typeof preMatchSchema>;
@@ -255,6 +256,7 @@ const stagedAdvancementsSchema = z
 export const postMatchSchema = z
   .object({
     base: z.record(z.string(), z.unknown()).optional(),
+    contentRevision: z.number().int().nonnegative().optional(),
     motmHome: z.string().min(1).nullable().optional(),
     motmAway: z.string().min(1).nullable().optional(),
     sppBonusHome: sheetSppBonus.optional(),
@@ -330,7 +332,7 @@ export const postMatchSchema = z
     advancementsAway: stagedAdvancementsSchema,
   })
   .refine(
-    (v) => Object.keys(v).some((key) => key !== "base"),
+    (v) => Object.keys(v).some((key) => key !== "base" && key !== "contentRevision"),
     "Au moins un champ d'apres-match requis",
   );
 export type PostMatchBody = z.infer<typeof postMatchSchema>;

@@ -633,9 +633,10 @@ export default function MatchSheetPage() {
       return apiRequest(`/leagues/pairings/${pairingId}/sheet/pre-match`, {
         method: "PATCH",
         body: JSON.stringify(
-          side === "home"
-            ? { journeymenChoicesHome: next }
-            : { journeymenChoicesAway: next },
+          {
+          contentRevision: data?.sheet.contentRevision,
+          ...(side === "home" ? { journeymenChoicesHome: next } : { journeymenChoicesAway: next }),
+        },
         ),
       });
     });
@@ -700,9 +701,10 @@ export default function MatchSheetPage() {
       apiRequest(`/leagues/pairings/${pairingId}/sheet/post-match`, {
         method: "PATCH",
         body: JSON.stringify(
-          side === "home"
-            ? { advancementsHome: entries }
-            : { advancementsAway: entries },
+          {
+          contentRevision: data?.sheet.contentRevision,
+          ...(side === "home" ? { advancementsHome: entries } : { advancementsAway: entries }),
+        },
         ),
       }),
     );
@@ -877,6 +879,7 @@ export default function MatchSheetPage() {
             : undefined,
   };
   const formattedEventPayload = JSON.stringify(eventPayload);
+  const duplicateInJournal = events.find((event) => event.id === possibleDuplicate?.id);
 
   const addEvent = async (confirmDuplicateOf?: string) => {
     if (writing.current) return;
@@ -1508,7 +1511,7 @@ export default function MatchSheetPage() {
 
           {/* Bloc de saisie EN PREMIER : éviter de scroller toute la timeline. */}
           {canEdit && (
-            <div className="space-y-2 rounded border bg-slate-50/60 p-3">
+            <fieldset disabled={busy} className="min-w-0 space-y-2 rounded border bg-slate-50/60 p-3">
               <h3 className="text-xs font-semibold text-slate-600">
                 Ajouter un évènement
               </h3>
@@ -1722,6 +1725,19 @@ export default function MatchSheetPage() {
               {possibleDuplicate?.payload === formattedEventPayload && (
                 <div role="alert" className="space-y-2 rounded border border-amber-400 bg-amber-50 p-2 text-sm">
                   <p>Un évènement similaire figure déjà dans le journal. Gardez les deux entrées si elles correspondent à deux actions distinctes.</p>
+                  {duplicateInJournal && (
+                    <p className="font-medium">
+                      {[
+                        profile.eventKinds.find(({ value }) => value === duplicateInJournal.kind)?.label,
+                        duplicateInJournal.team === "home" ? home?.name : away?.name,
+                        duplicateInJournal.actorPlayerId && playerName(
+                          duplicateInJournal.team === "home" ? home : away,
+                          duplicateInJournal.actorPlayerId,
+                        ),
+                        duplicateInJournal.meta?.turn && `tour ${duplicateInJournal.meta.turn}`,
+                      ].filter(Boolean).join(" · ")}
+                    </p>
+                  )}
                   <div className="flex flex-wrap gap-2">
                     <button type="button" className="rounded border px-2 py-1" onClick={() => setPossibleDuplicate(null)}>
                       Annuler l’ajout
@@ -1732,7 +1748,7 @@ export default function MatchSheetPage() {
                   </div>
                 </div>
               )}
-            </div>
+            </fieldset>
           )}
 
           {/* Timeline chronologique (colorée par équipe). */}

@@ -19,10 +19,12 @@ import { describe, it, expect, beforeEach } from "vitest";
 import {
   get,
   post,
+  postSheet,
   rawDelete,
   rawGet,
   rawPatch,
   rawPost,
+  rawPostSheet,
   rawPut,
   resetDb,
   unwrap,
@@ -260,6 +262,8 @@ async function scoreSheet(
       kind: "touchdown",
       team: "home",
       actorPlayerId: sheet.teams.home!.players[0].id,
+      half: 1,
+      turn: i + 1,
     });
   }
   for (let i = 0; i < away; i++) {
@@ -267,6 +271,8 @@ async function scoreSheet(
       kind: "touchdown",
       team: "away",
       actorPlayerId: sheet.teams.away!.players[0].id,
+      half: 1,
+      turn: i + 1,
     });
   }
 }
@@ -276,9 +282,9 @@ async function submitAndValidate(s: Season, pairing: PairingDTO): Promise<void> 
   const url = `/leagues/pairings/${pairing.id}/sheet`;
   const home = s.byUser.get(pairing.homeParticipant.team.ownerId)!;
   const away = s.byUser.get(pairing.awayParticipant.team.ownerId)!;
-  await post(`${url}/submit`, home.token, {});
-  await post(`${url}/submit`, away.token, {});
-  const validated = await rawPost(`${url}/validate`, s.commissioner.token, {});
+  await postSheet(`${url}/submit`, home.token, {});
+  await postSheet(`${url}/submit`, away.token, {});
+  const validated = await rawPostSheet(`${url}/validate`, s.commissioner.token, {});
   expect(validated.status, await bodyOf(validated)).toBe(200);
 }
 

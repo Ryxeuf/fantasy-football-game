@@ -21,7 +21,6 @@
  */
 
 import { prisma } from "../prisma";
-import { serverLog } from "../utils/server-log";
 import {
   detachLocalMatchFromCupPairing,
   settleCupPairingForLocalMatch,
@@ -115,8 +114,7 @@ export async function settleCupMatchSheet(
  * `scheduled` et la ronde se rouvre. Le classement, entièrement dérivé,
  * revient donc de lui-même à son état d'avant validation.
  *
- * Best-effort sur le détachement : la suppression en cascade des actions
- * est portée par la FK, et une rencontre déjà détachée n'est pas une erreur.
+ * La rencontre est rouverte avant la suppression du match matérialisé.
  */
 export async function revertCupMatchSheet(input: {
   readonly cupPairingId: string;
@@ -127,14 +125,7 @@ export async function revertCupMatchSheet(input: {
   })) as { id: string } | null;
   if (!existing) return { removed: false };
 
-  try {
-    await detachLocalMatchFromCupPairing(existing.id);
-  } catch (e: unknown) {
-    const msg = e instanceof Error ? e.message : "unknown";
-    serverLog.error(
-      `[cup-match-sheet] détachement de la rencontre échoué: ${msg}`,
-    );
-  }
+  await detachLocalMatchFromCupPairing(existing.id);
   await prisma.localMatchAction.deleteMany({ where: { matchId: existing.id } });
   await prisma.localMatch.delete({ where: { id: existing.id } });
   return { removed: true };
