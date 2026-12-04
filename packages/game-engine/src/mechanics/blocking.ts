@@ -1251,7 +1251,7 @@ function resolveInteractivePush(
       state = { ...state, pendingFrenzyBlock: { attackerId: attacker.id, targetId: target.id } };
     }
   }
-  return checkTouchdowns(state);
+  return checkTouchdowns(state, state.pendingApothecary ? choices.reactions?.deferredScorer() : undefined);
 }
 
 /**

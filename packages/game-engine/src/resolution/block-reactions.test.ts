@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { GameState, Position, TeamId } from '../core/types';
 import {
+  applyMove,
   resumeBlockResolution,
   resumeLegacyBlockChoice,
   setup,
@@ -127,6 +128,7 @@ describe('Délestage avant les dés', () => {
     expect(pushed.state.isTurnover).toBe(false);
     expect(pushed.state.ball).toEqual({ x: 11, y: 6 });
     expect(diePurposes(pushed.replay.journal)).toEqual(['pass', 'ball-direction', 'block']);
+    expect(pushed.state.gameLog.some(entry => entry.type === 'turnover')).toBe(false);
   });
 
   it('journalise une interception sans arrêter le blocage', () => {
@@ -138,8 +140,10 @@ describe('Délestage avant les dés', () => {
     expect(diePurposes(push.replay.journal)).toEqual(['interception', 'block']);
   });
 
-  it('termine le drive si Délestage marque avant le blocage', () => {
+  it.each([3, 8])('termine le drive si Délestage marque avant le blocage au round %s', turn => {
     const state = origin(['dump-off'], { x: 0, y: 7 });
+    state.turn = turn;
+    state.halfKickingTeam = 'B';
     state.players[0].pos.x = 3;
     state.players[1].pos.x = 2;
     state.ball = { x: 2, y: 7 };
@@ -151,6 +155,12 @@ describe('Délestage avant les dés', () => {
       isTurnover: true,
     });
     expect(diePurposes(result.journal)).toEqual(['pass', 'catch']);
+    const next = applyMove(result.state, { type: 'END_TURN' }, () => 0.5);
+    if (turn === 8) {
+      expect(next).toMatchObject({ gamePhase: 'halftime', half: 2, turn: 1 });
+    } else {
+      expect(next).toMatchObject({ currentPlayer: 'A', turn: turn + 1 });
+    }
   });
 
   it('la Répulsion peut annuler le blocage avant toute réaction', () => {
@@ -248,6 +258,34 @@ describe('Farceur et réactions successives', () => {
     const result = finish(answer(stand, 'stand-firm'));
     expect(result.state).toMatchObject({ gamePhase: 'post-td', score: { teamB: 1 } });
     expect(diePurposes(result.journal)).toEqual(['block']);
+  });
+
+  it('résout le choix d’apothicaire du blocage avant le touchdown de Farceur', () => {
+    const state = origin(['trickster']);
+    state.players[0].pos.x = 1;
+    state.players[1].pos.x = 2;
+    state.ball = { x: 2, y: 7 };
+    state.apothecaryAvailable.teamA = 1;
+    const place = wait(launch(state), 'trickster');
+    const apothecary = wait(
+      answer(place, 'trickster:0,7', rng(0, 0.99, 0.99, 0.99, 0.99, 0.99)),
+      'block-apothecary',
+      'A'
+    );
+    expect(apothecary.state.gamePhase).toBe('playing');
+    expect(apothecary.state.score.teamB).toBe(0);
+    const result = finish(answer(apothecary, 'decline-block-apothecary'));
+    expect(result.state).toMatchObject({ gamePhase: 'post-td', score: { teamB: 1 } });
+    expect(result.state.pendingApothecary).toBeUndefined();
+  });
+
+  it('Farceur rompt aussi les Croquements appliqués par le joueur replacé', () => {
+    const state = origin(['trickster', 'monstrous-mouth', 'block'], { x: 13, y: 7 }, false);
+    state.players[0].skills = ['block'];
+    state.players[0].chompedBy = ['B1'];
+    const place = wait(launch(state), 'trickster');
+    const result = finish(answer(place, 'trickster:10,6', rng(0.2)));
+    expect(result.state.players[0].chompedBy).toBeUndefined();
   });
 
   it('empêche un joueur Distrait de répondre et ignore les receveurs hors du terrain', () => {

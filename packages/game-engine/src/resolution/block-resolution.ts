@@ -1,5 +1,6 @@
 import { applyMove } from '../actions/actions';
 import type { BlockResult, GameState, Move, Position, RNG, TeamId } from '../core/types';
+import { applyApothecaryChoice } from '../mechanics/apothecary';
 import { checkTouchdowns, isInOpponentEndzone } from '../mechanics/ball';
 import { BLOCK_DIE_FACE_INFO } from '../mechanics/block-dice-faces';
 import type { BlockReactionChoices } from '../mechanics/block-reactions';
@@ -303,7 +304,33 @@ function blockRunner(rng: RNG, engineVersion: BlockVersion): ResolutionRunner {
           );
         }
       }
-      if (choices?.reactions?.deferredScorer()) context.state = checkTouchdowns(context.state);
+      const deferredScorer = choices?.reactions?.deferredScorer();
+      const deferredTouchdown =
+        deferredScorer !== undefined &&
+        context.state.players.some(
+          player =>
+            player.id === deferredScorer &&
+            player.hasBall &&
+            !player.stunned &&
+            isInOpponentEndzone(context.state, player)
+        );
+      if (deferredTouchdown) {
+        const apothecary = context.state.pendingApothecary;
+        if (apothecary) {
+          // Une blessure du blocage doit être entièrement résolue avant de valider le touchdown.
+          const option = decide({
+            rule: 'block-apothecary',
+            coach: apothecary.team,
+            required: false,
+            options: [
+              { id: 'use-block-apothecary', kind: 'accept' },
+              { id: 'decline-block-apothecary', kind: 'decline' },
+            ],
+          });
+          context.state = applyApothecaryChoice(context.state, option.kind === 'accept', dice);
+        }
+        context.state = checkTouchdowns(context.state);
+      }
     },
   };
 }

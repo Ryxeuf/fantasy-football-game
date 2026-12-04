@@ -291,7 +291,7 @@ export function handleDumpOffChoose(
   }
 
   // Reprendre le blocage initial en ignorant le nouveau check dump-off
-  if (pendingMove.type === 'BLOCK') {
+  if (pendingMove.type === 'BLOCK' && afterDumpOff.gamePhase === 'playing') {
     return handleBlock(afterDumpOff, pendingMove, rng, { skipDumpOff: true });
   }
   // BLITZ : pour l'instant, non intégré (un follow-up portera l'intégration

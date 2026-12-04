@@ -42,8 +42,8 @@ function applyTrickster(
   rng: RNG,
   choices: BlockReactionChoices
 ): GameState {
-  const { chompedBy: _chompedBy, ...released } = defender;
-  const placed = { ...released, pos: position };
+  const placed = { ...defender, pos: position };
+  delete placed.chompedBy;
   const log = createLogEntry(
     'action',
     `${defender.name} utilise Farceur et se replace en (${position.x}, ${position.y})`,
@@ -53,7 +53,12 @@ function applyTrickster(
   );
   state = {
     ...state,
-    players: state.players.map(player => (player.id === defender.id ? placed : player)),
+    players: state.players.map(player => {
+      if (player.id === defender.id) return placed;
+      if (!player.chompedBy?.includes(defender.id)) return player;
+      const markers = player.chompedBy.filter(marker => marker !== defender.id);
+      return { ...player, chompedBy: markers.length ? markers : undefined };
+    }),
     ball: placed.hasBall ? position : state.ball,
     gameLog: [...state.gameLog, log],
   };
@@ -135,6 +140,5 @@ export function resolveBlockReactions(
       }
     }
   }
-  // Un touchdown termine le drive même quand il vient d'une passe hors activation.
-  return state.gamePhase === 'post-td' ? { ...state, isTurnover: true } : state;
+  return state;
 }

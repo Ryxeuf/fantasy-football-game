@@ -995,7 +995,8 @@ export function handlePostTouchdown(state: GameState, rng: RNG): GameState {
   // trouvé par les invariants du lot 1). S'il jouait en premier, l'autre
   // équipe joue encore son tour du round en cours.
   const bumpingTeam: TeamId = state.halfKickingTeam ?? state.kickingTeam ?? 'B';
-  const roundComplete = state.currentPlayer === bumpingTeam;
+  // Un touchdown défensif met fin au tour actif et fait sauter le prochain tour du marqueur.
+  const roundComplete = state.currentPlayer === bumpingTeam || resolvedScorer !== state.currentPlayer;
   const resultState = {
     ...clearedState,
     turn: roundComplete ? state.turn + 1 : state.turn,
