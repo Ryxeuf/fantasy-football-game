@@ -1,3 +1,10 @@
+## [1.266.3](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.266.2...v1.266.3) (2026-12-04)
+
+
+### 🐛 Bug Fixes
+
+* **match-sheet:** fiabiliser la saisie simultanée ([#1098](https://github.com/Ryxeuf/fantasy-football-game/issues/1098)) ([b605954](https://github.com/Ryxeuf/fantasy-football-game/commit/b605954d718678d7b66fc342525f0bb22f4d000b))
+
 ## [1.266.2](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.266.1...v1.266.2) (2026-11-28)
 
 
