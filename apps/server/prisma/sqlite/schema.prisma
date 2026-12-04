@@ -1578,6 +1578,8 @@ model LeagueMatchSheet {
   cupPairing             CupPairing?    @relation(fields: [cupPairingId], references: [id], onDelete: Cascade)
   cupPairingId           String?        @unique
   status                 String         @default("draft")
+  revision               Int            @default(0)
+  contentRevision        Int            @default(0)
   submittedByHomeAt      DateTime?
   submittedByAwayAt      DateTime?
   validatedAt            DateTime?
@@ -1633,7 +1635,8 @@ model LeagueMatchSheet {
   createdAt              DateTime      @default(now())
   updatedAt              DateTime      @updatedAt
 
-  events LeagueMatchEvent[]
+  events        LeagueMatchEvent[]
+  eventRequests LeagueMatchEventRequest[]
 
   @@index([status])
 }
@@ -1656,6 +1659,16 @@ model LeagueMatchEvent {
   occurredAt     DateTime         @default(now())
 
   @@index([matchSheetId, kind])
+}
+
+model LeagueMatchEventRequest {
+  matchSheet   LeagueMatchSheet @relation(fields: [matchSheetId], references: [id], onDelete: Cascade)
+  matchSheetId String
+  userId       String
+  mutationId   String
+  eventId      String
+
+  @@id([matchSheetId, userId, mutationId])
 }
 
 /// Catalogue des Règles Spéciales d'équipe (S3 — OCR officielle).

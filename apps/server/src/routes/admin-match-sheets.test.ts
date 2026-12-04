@@ -14,7 +14,7 @@ vi.mock("../prisma", () => ({
       count: vi.fn(),
       groupBy: vi.fn(),
       findUnique: vi.fn(),
-      delete: vi.fn(),
+      deleteMany: vi.fn(),
     },
   },
 }));
@@ -40,7 +40,7 @@ import { prisma } from "../prisma";
 
 const mockedPrisma = prisma as unknown as {
   leagueMatchSheet: Record<
-    "findMany" | "count" | "groupBy" | "findUnique" | "delete",
+    "findMany" | "count" | "groupBy" | "findUnique" | "deleteMany",
     ReturnType<typeof vi.fn>
   >;
 };
@@ -240,13 +240,13 @@ describe("DELETE /admin/match-sheets/:id", () => {
       pairingId: "lp1",
       cupPairingId: null,
     });
-    mockedPrisma.leagueMatchSheet.delete.mockResolvedValue({});
+    mockedPrisma.leagueMatchSheet.deleteMany.mockResolvedValue({ count: 1 });
 
     const res = await call("DELETE", "/admin/match-sheets/ms-l");
 
     expect(res.status).toBe(200);
-    expect(mockedPrisma.leagueMatchSheet.delete).toHaveBeenCalledWith({
-      where: { id: "ms-l" },
+    expect(mockedPrisma.leagueMatchSheet.deleteMany).toHaveBeenCalledWith({
+      where: { id: "ms-l", status: { not: "validated" } },
     });
   });
 
@@ -261,7 +261,16 @@ describe("DELETE /admin/match-sheets/:id", () => {
     const res = await call("DELETE", "/admin/match-sheets/ms-c");
 
     expect(res.status).toBe(409);
-    expect(mockedPrisma.leagueMatchSheet.delete).not.toHaveBeenCalled();
+    expect(mockedPrisma.leagueMatchSheet.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("409 si le commissaire a validé entre la lecture et la suppression", async () => {
+    mockedPrisma.leagueMatchSheet.findUnique
+      .mockResolvedValueOnce({ id: "ms-l", status: "draft", pairingId: "lp1", cupPairingId: null })
+      .mockResolvedValueOnce({ status: "validated" });
+    mockedPrisma.leagueMatchSheet.deleteMany.mockResolvedValue({ count: 0 });
+
+    expect((await call("DELETE", "/admin/match-sheets/ms-l")).status).toBe(409);
   });
 
   it("404 sur une feuille inconnue", async () => {

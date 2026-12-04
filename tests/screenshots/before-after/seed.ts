@@ -10,7 +10,17 @@
  * NAF (`naf-sheet.json`) que `capture.mjs` et le PDF consomment.
  */
 import { writeFileSync } from "node:fs";
-import { get, post, rawPatch, rawPost, rawPut, resetDb, unwrap } from "../../e2e-api/helpers/api";
+import {
+  get,
+  post,
+  postSheet,
+  rawPatch,
+  rawPatchSheet,
+  rawPost,
+  rawPut,
+  resetDb,
+  unwrap,
+} from "../../e2e-api/helpers/api";
 import { seedAndLogin, createTeam } from "../../e2e-api/helpers/factories";
 
 const OUT = process.env.SHOTS_OUT ?? ".";
@@ -106,9 +116,9 @@ async function main(): Promise<void> {
         causeDetail: "block",
         injurySeverity: "badly_hurt",
       });
-      await post(`${base}/submit`, homeToken, {});
-      await post(`${base}/submit`, awayToken, {});
-      if (validate) await post(`${base}/validate`, commish.token, {});
+      await postSheet(`${base}/submit`, homeToken, {});
+      await postSheet(`${base}/submit`, awayToken, {});
+      if (validate) await postSheet(`${base}/validate`, commish.token, {});
       return sheet;
     }
     await play(p1, 2, 1, true);
@@ -182,7 +192,7 @@ async function main(): Promise<void> {
       .pairings[0];
     const nafHome = tokenOf.get(nafPairing.homeTeam.ownerId)!;
     await post(`/cup/pairings/${nafPairing.id}/sheet`, nafHome, {});
-    await rawPatch(`/cup/pairings/${nafPairing.id}/sheet/pre-match`, nafHome, {
+    await rawPatchSheet(`/cup/pairings/${nafPairing.id}/sheet/pre-match`, nafHome, {
       popularityHome: 3,
       inducementsHome: [],
     });
@@ -248,7 +258,7 @@ async function main(): Promise<void> {
         };
       }>(leagueSheetPath, leagueHome),
     );
-    await rawPatch(`${leagueSheetPath}/pre-match`, leagueHome, {
+    await rawPatchSheet(`${leagueSheetPath}/pre-match`, leagueHome, {
       inducementsHome: [
         {
           slug: "star_player",

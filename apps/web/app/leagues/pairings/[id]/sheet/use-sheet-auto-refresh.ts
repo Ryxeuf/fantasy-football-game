@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-/** Relecture périodique de l'avant-match (~15 s). */
+/** Relecture périodique de la feuille (~15 s). */
 export const SHEET_AUTO_REFRESH_MS = 15_000;
 
 /**

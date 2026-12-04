@@ -174,6 +174,7 @@ describe("soumission / retrait par côté", () => {
   ] as const)("%s …/%s transmet le côté demandé", async (prefix, action) => {
     const out = await request(`${prefix}/pairings/p1/sheet/${action}`, {
       side: "away",
+      contentRevision: 7,
     });
     expect(out.status).toBe(200);
     const mock = action === "submit" ? mockSubmit : mockUnsubmit;
@@ -181,14 +182,16 @@ describe("soumission / retrait par côté", () => {
       pairingId: "p1",
       userId: "coach-1",
       side: "away",
+      ...(action === "submit" && { contentRevision: 7, requireVersion: true }),
     });
   });
 
-  it("corps vide : côté déduit par le service", async () => {
+  it("fait refuser une soumission qui ne porte pas la version consultée", async () => {
+    mockSubmit.mockRejectedValueOnce(new MatchSheetError("sheet_reload_required", "Rechargez la feuille"));
     const out = await request("/leagues/pairings/p1/sheet/submit", undefined);
-    expect(out.status).toBe(200);
+    expect(out.status).toBe(409);
     expect(mockSubmit).toHaveBeenCalledWith(
-      expect.objectContaining({ side: undefined }),
+      expect.objectContaining({ side: undefined, requireVersion: true }),
     );
   });
 

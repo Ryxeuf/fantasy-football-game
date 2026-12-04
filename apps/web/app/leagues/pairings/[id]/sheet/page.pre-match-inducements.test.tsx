@@ -116,6 +116,7 @@ describe("avant-match — coups de pouce par côté", () => {
     serve(sheetResponse("home"));
     render(<MatchSheetPage />);
     fireEvent.click(await screen.findByTestId("tab-before"));
+    fireEvent.change(screen.getByTestId("inducements-home-add"), { target: { value: "wizard" } });
     fireEvent.click(screen.getByTestId("save-pre-match"));
     await waitFor(() => expect(preMatchBody()).toBeTruthy());
     expect(preMatchBody()).toHaveProperty("inducementsHome");
@@ -126,6 +127,8 @@ describe("avant-match — coups de pouce par côté", () => {
     serve(sheetResponse("commissioner"));
     render(<MatchSheetPage />);
     fireEvent.click(await screen.findByTestId("tab-before"));
+    fireEvent.change(screen.getByTestId("inducements-home-add"), { target: { value: "wizard" } });
+    fireEvent.change(screen.getByTestId("inducements-away-add"), { target: { value: "bribe" } });
     fireEvent.click(screen.getByTestId("save-pre-match"));
     await waitFor(() => expect(preMatchBody()).toBeTruthy());
     expect(preMatchBody()).toHaveProperty("inducementsHome");
@@ -167,6 +170,39 @@ describe("avant-match — relecture de fond", () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it("ignore une relecture lancée avant la sauvegarde et reçue après", async () => {
+    const old = sheetResponse("home");
+    const saved = { ...old, sheet: { ...old.sheet, popularityHome: 4 } };
+    let finishOldRead!: (value: typeof old) => void;
+    const oldRead = new Promise<typeof old>((resolve) => { finishOldRead = resolve; });
+    let holdRead = false;
+    let didHoldRead = false;
+    let currentSheet = old;
+    apiRequest.mockReset();
+    apiRequest.mockImplementation((path: string, init?: { method?: string }) => {
+      if (init?.method === "PATCH") {
+        currentSheet = saved;
+        return Promise.resolve({});
+      }
+      if (holdRead && !didHoldRead && path.endsWith("/sheet")) {
+        didHoldRead = true;
+        return oldRead;
+      }
+      return Promise.resolve(currentSheet);
+    });
+    render(<MatchSheetPage />);
+    fireEvent.click(await screen.findByTestId("tab-before"));
+    holdRead = true;
+    fireEvent.focus(window);
+    expect(didHoldRead).toBe(true);
+    const popularity = screen.getByTestId("popularity-home") as HTMLInputElement;
+    fireEvent.change(popularity, { target: { value: "4" } });
+    fireEvent.click(screen.getByTestId("save-pre-match"));
+    await waitFor(() => expect(currentSheet).toBe(saved));
+    await act(async () => finishOldRead(old));
+    expect(popularity.value).toBe("4");
   });
 
   it("toutes les ~15 s, l'outsider voit les achats du favori sans perdre la page", async () => {

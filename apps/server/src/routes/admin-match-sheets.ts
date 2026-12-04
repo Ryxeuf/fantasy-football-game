@@ -47,6 +47,7 @@ interface TeamRow {
 interface SheetRow {
   id: string;
   status: string;
+  contentRevision?: number;
   scoreHome: number;
   scoreAway: number;
   forfeitSide: string | null;
@@ -96,6 +97,7 @@ export interface AdminMatchSheetItem {
   /** Id de la rencontre (LeaguePairing ou CupPairing) : clé de l'éditeur. */
   pairingId: string;
   status: string;
+  contentRevision: number;
   scoreHome: number;
   scoreAway: number;
   forfeitSide: string | null;
@@ -128,6 +130,7 @@ export function toAdminMatchSheetItem(row: SheetRow): AdminMatchSheetItem | null
   const base = {
     id: row.id,
     status: row.status,
+    contentRevision: row.contentRevision ?? 0,
     scoreHome: row.scoreHome,
     scoreAway: row.scoreAway,
     forfeitSide: row.forfeitSide,
@@ -223,6 +226,7 @@ export async function handleListAdminMatchSheets(
         select: {
           id: true,
           status: true,
+          contentRevision: true,
           scoreHome: true,
           scoreAway: true,
           forfeitSide: true,
@@ -335,7 +339,21 @@ export async function handleDeleteAdminMatchSheet(
       );
       return;
     }
-    await prisma.leagueMatchSheet.delete({ where: { id } });
+    const deleted = await prisma.leagueMatchSheet.deleteMany({
+      where: { id, status: { not: "validated" } },
+    });
+    if (deleted.count === 0) {
+      const current = await prisma.leagueMatchSheet.findUnique({
+        where: { id },
+        select: { status: true },
+      });
+      if (current?.status === "validated") {
+        sendError(res, "Feuille validee : invalidez-la d'abord pour reverser ses effets", 409);
+      } else {
+        sendError(res, "Feuille introuvable", 404);
+      }
+      return;
+    }
     serverLog.info(
       `[admin-match-sheets] deleted: sheet=${id} status=${sheet.status} pairing=${sheet.pairingId ?? sheet.cupPairingId} by admin=${req.user?.id}`,
     );

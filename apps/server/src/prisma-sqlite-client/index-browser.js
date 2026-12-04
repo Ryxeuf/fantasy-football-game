@@ -969,6 +969,8 @@ exports.Prisma.LeagueMatchSheetScalarFieldEnum = {
   pairingId: 'pairingId',
   cupPairingId: 'cupPairingId',
   status: 'status',
+  revision: 'revision',
+  contentRevision: 'contentRevision',
   submittedByHomeAt: 'submittedByHomeAt',
   submittedByAwayAt: 'submittedByAwayAt',
   validatedAt: 'validatedAt',
@@ -1030,6 +1032,13 @@ exports.Prisma.LeagueMatchEventScalarFieldEnum = {
   injurySeverity: 'injurySeverity',
   meta: 'meta',
   occurredAt: 'occurredAt'
+};
+
+exports.Prisma.LeagueMatchEventRequestScalarFieldEnum = {
+  matchSheetId: 'matchSheetId',
+  userId: 'userId',
+  mutationId: 'mutationId',
+  eventId: 'eventId'
 };
 
 exports.Prisma.TeamSpecialRuleScalarFieldEnum = {
@@ -1708,6 +1717,7 @@ exports.Prisma.ModelName = {
   CompetitionPrediction: 'CompetitionPrediction',
   LeagueMatchSheet: 'LeagueMatchSheet',
   LeagueMatchEvent: 'LeagueMatchEvent',
+  LeagueMatchEventRequest: 'LeagueMatchEventRequest',
   TeamSpecialRule: 'TeamSpecialRule',
   RegionalLeague: 'RegionalLeague',
   LeaguePostMatchSequence: 'LeaguePostMatchSequence',

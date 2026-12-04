@@ -15,7 +15,7 @@
  */
 
 import { describe, it, expect, beforeEach } from "vitest";
-import { get, post, rawPatch, rawPost, unwrap, resetDb } from "../helpers/api";
+import { get, post, postSheet, rawPatch, rawPost, resetDb, unwrap } from "../helpers/api";
 import { seedAndLogin, createTeam } from "../helpers/factories";
 
 interface SheetPlayer {
@@ -166,15 +166,25 @@ describe("E2E API — feuille de match de coupe", () => {
     // Deux touchdowns et une sortie : de quoi remplir un score et des PSP.
     // (Sans `half`/`turn` : la valeur par défaut mi-temps 1 / tour 1 est
     // couverte en test unitaire.)
-    await post(`${base}/events`, ctx.homeToken, {
+    const goal = {
       kind: "touchdown",
       team: "home",
       actorPlayerId: scorer.id,
+    };
+    const first = unwrap(await post<{ data: { id: string } }>(`${base}/events`, ctx.homeToken, {
+      ...goal,
+      mutationId: "first-goal",
+    }));
+    const duplicate = await rawPost(`${base}/events`, ctx.awayToken, { ...goal, mutationId: "second-goal" });
+    expect(duplicate.status).toBe(409);
+    expect(await duplicate.json()).toMatchObject({
+      code: "sheet_event_duplicate",
+      details: { event: { id: first.id } },
     });
-    await post(`${base}/events`, ctx.homeToken, {
-      kind: "touchdown",
-      team: "home",
-      actorPlayerId: scorer.id,
+    await post(`${base}/events`, ctx.awayToken, {
+      ...goal,
+      mutationId: "second-goal",
+      confirmDuplicateOf: first.id,
     });
     await post(`${base}/events`, ctx.homeToken, {
       kind: "casualty",
@@ -186,10 +196,10 @@ describe("E2E API — feuille de match de coupe", () => {
     });
 
     // Soumission des deux coachs, puis validation du commissaire.
-    await post(`${base}/submit`, ctx.homeToken, {});
-    await post(`${base}/submit`, ctx.awayToken, {});
+    await postSheet(`${base}/submit`, ctx.homeToken, {});
+    await postSheet(`${base}/submit`, ctx.awayToken, {});
     const validated = unwrap(
-      await post<{
+      await postSheet<{
         data: { sheet: { status: string }; effects: { applied: boolean } };
       }>(`${base}/validate`, ctx.commish.token, {}),
     );
@@ -259,9 +269,9 @@ describe("E2E API — feuille de match de coupe", () => {
       team: "home",
       actorPlayerId: sheet.teams.home!.players[0].id,
     });
-    await post(`${base}/submit`, ctx.homeToken, {});
-    await post(`${base}/submit`, ctx.awayToken, {});
-    await post(`${base}/validate`, ctx.commish.token, {});
+    await postSheet(`${base}/submit`, ctx.homeToken, {});
+    await postSheet(`${base}/submit`, ctx.awayToken, {});
+    await postSheet(`${base}/validate`, ctx.commish.token, {});
 
     const window = unwrap(
       await get<{ data: { ok: boolean } }>(
@@ -304,9 +314,9 @@ describe("E2E API — feuille de match de coupe", () => {
       targetPlayerId: victim.id,
       meta: { eliminated: true },
     });
-    await post(`${base}/submit`, ctx.homeToken, {});
-    await post(`${base}/submit`, ctx.awayToken, {});
-    await post(`${base}/validate`, ctx.commish.token, {});
+    await postSheet(`${base}/submit`, ctx.homeToken, {});
+    await postSheet(`${base}/submit`, ctx.awayToken, {});
+    await postSheet(`${base}/validate`, ctx.commish.token, {});
 
     const cup = (await get<CupDTO>(`/cup/${ctx.cupId}`, ctx.commish.token)).cup;
     const homeRow = cup.standings.find((s) => s.teamId === sheet.teams.home!.teamId)!;
@@ -331,9 +341,9 @@ describe("E2E API — feuille de match de coupe", () => {
       team: "home",
       actorPlayerId: sheet.teams.home!.players[0].id,
     });
-    await post(`${base}/submit`, ctx.homeToken, {});
-    await post(`${base}/submit`, ctx.awayToken, {});
-    await post(`${base}/validate`, ctx.commish.token, {});
+    await postSheet(`${base}/submit`, ctx.homeToken, {});
+    await postSheet(`${base}/submit`, ctx.awayToken, {});
+    await postSheet(`${base}/validate`, ctx.commish.token, {});
     const before = (await get<CupDTO>(`/cup/${ctx.cupId}`, ctx.commish.token)).cup;
 
     const res = await rawPatch(`/cup/${ctx.cupId}`, ctx.commish.token, {
@@ -352,10 +362,10 @@ describe("E2E API — feuille de match de coupe", () => {
     const ctx = await setupCupPairing("cs3");
     const base = `/cup/pairings/${ctx.pairing.id}/sheet`;
     await post(base, ctx.homeToken, {});
-    await post(`${base}/submit`, ctx.homeToken, {});
-    await post(`${base}/submit`, ctx.awayToken, {});
+    await postSheet(`${base}/submit`, ctx.homeToken, {});
+    await postSheet(`${base}/submit`, ctx.awayToken, {});
 
-    const res = await rawPost(`${base}/validate`, ctx.rival.token, {});
+    const res = await rawPost(`${base}/validate`, ctx.rival.token, { contentRevision: 0 });
     expect(res.status).toBe(403);
   });
 

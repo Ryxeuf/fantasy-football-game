@@ -16,7 +16,17 @@
  */
 
 import { describe, it, expect, beforeEach } from "vitest";
-import { get, post, rawPatch, rawPost, unwrap, resetDb } from "../helpers/api";
+import {
+  get,
+  post,
+  postSheet,
+  rawPatch,
+  rawPatchSheet,
+  rawPost,
+  rawPostSheet,
+  resetDb,
+  unwrap,
+} from "../helpers/api";
 import { seedAndLogin, createTeam } from "../helpers/factories";
 
 interface SheetPlayer {
@@ -28,7 +38,12 @@ interface SheetPlayer {
   spp: number;
 }
 interface SheetResponse {
-  sheet: { status: string };
+  sheet: {
+    status: string;
+    contentRevision: number;
+    winningsHomeManual?: number | null;
+    winningsAwayManual?: number | null;
+  };
   summary: { scoreHome: number; scoreAway: number };
   teams: {
     home: { teamId: string; roster: string; players: SheetPlayer[] } | null;
@@ -160,6 +175,40 @@ describe("E2E API — feuille de match : saisie 2 coachs -> validation -> revers
     await resetDb();
   });
 
+  it("conserve les deux saisies et signale un conflit sur un champ commun", async () => {
+    const { creatorToken, tokensByUser, detail } = await setupLeagueWithPairing("collab", 2);
+    const pairing = detail.season.rounds[0].pairings[0];
+    const home = tokensByUser.get(pairing.homeParticipant.team.ownerId)!;
+    const away = tokensByUser.get(pairing.awayParticipant.team.ownerId)!;
+    const url = `/leagues/pairings/${pairing.id}/sheet`;
+    await post(url, home, {});
+    const oldClient = await rawPatch(`${url}/post-match`, home, { winningsAwayManual: 99_000 });
+    expect(oldClient.status).toBe(409);
+    expect(await oldClient.json()).toMatchObject({ code: "sheet_reload_required" });
+    const ordinaryCoach = home === creatorToken ? away : home;
+    const opponentWinnings = ordinaryCoach === away ? "winningsHomeManual" : "winningsAwayManual";
+    const wrongSide = await rawPatchSheet(`${url}/post-match`, ordinaryCoach, {
+      [opponentWinnings]: 99_000, base: { [opponentWinnings]: null },
+    });
+    expect(wrongSide.status).toBe(403);
+    const edits = await Promise.all([
+      rawPatchSheet(`${url}/post-match`, home, { winningsHomeManual: 40_000, base: { winningsHomeManual: null } }),
+      rawPatchSheet(`${url}/post-match`, away, { winningsAwayManual: 50_000, base: { winningsAwayManual: null } }),
+    ]);
+    expect(edits.map((res) => res.status)).toEqual([200, 200]);
+    const current = unwrap(await get<{ data: SheetResponse }>(url, home)).sheet;
+    expect(current).toMatchObject({ winningsHomeManual: 40_000, winningsAwayManual: 50_000 });
+
+    const base = { weatherTable: null, weather: null };
+    expect((await rawPatchSheet(`${url}/pre-match`, home, { weatherTable: "classic", weather: "rain", base })).status).toBe(200);
+    const conflict = await rawPatchSheet(`${url}/pre-match`, away, { weatherTable: "classic", weather: "sun", base });
+    expect(conflict.status).toBe(409);
+    expect(await conflict.json()).toMatchObject({ code: "sheet_conflict", details: { fields: { weather: "rain" } } });
+    const stale = await rawPostSheet(`${url}/submit`, away, { contentRevision: current.contentRevision });
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({ code: "sheet_content_changed" });
+  });
+
   it("happy path : effets standings/tresorerie/SPP/roster + invalidation reversible", async () => {
     // 4 equipes : valider 1 pairing de round 1 laisse la saison `in_progress`
     // (donc l'invalidation reste autorisee — pas de `season-completed`).
@@ -188,11 +237,15 @@ describe("E2E API — feuille de match : saisie 2 coachs -> validation -> revers
       kind: "touchdown",
       team: "home",
       actorPlayerId: tdScorer,
+      half: 1,
+      turn: 3,
     });
     await post(`${sheetUrl}/events`, homeToken, {
       kind: "touchdown",
       team: "home",
       actorPlayerId: tdScorer,
+      half: 1,
+      turn: 7,
     });
     await post(`${sheetUrl}/events`, awayToken, {
       kind: "touchdown",
@@ -201,7 +254,7 @@ describe("E2E API — feuille de match : saisie 2 coachs -> validation -> revers
     });
 
     // Avant-match.
-    const pre = await rawPatch(`${sheetUrl}/pre-match`, homeToken, {
+    const pre = await rawPatchSheet(`${sheetUrl}/pre-match`, homeToken, {
       weatherTable: "classique",
       popularityHome: 5,
       popularityAway: 3,
@@ -209,7 +262,7 @@ describe("E2E API — feuille de match : saisie 2 coachs -> validation -> revers
     expect(pre.ok).toBe(true);
 
     // Apres-match : gains (override), MVP, achats (relance + joueur), licenciement.
-    const postRes = await rawPatch(`${sheetUrl}/post-match`, homeToken, {
+    const postRes = await rawPatchSheet(`${sheetUrl}/post-match`, homeToken, {
       winningsHomeManual: 150000,
       motmPlayerIds: [mvp],
       purchasesHome: [
@@ -226,10 +279,10 @@ describe("E2E API — feuille de match : saisie 2 coachs -> validation -> revers
     expect(postRes.ok).toBe(true);
 
     // Submit des 2 coachs -> both_submitted, puis validation commissaire.
-    await post(`${sheetUrl}/submit`, homeToken, {});
-    await post(`${sheetUrl}/submit`, awayToken, {});
+    await postSheet(`${sheetUrl}/submit`, homeToken, {});
+    await postSheet(`${sheetUrl}/submit`, awayToken, {});
     const validated = unwrap(
-      await post<{ data: ValidateDTO }>(`${sheetUrl}/validate`, creatorToken, {}),
+      await postSheet<{ data: ValidateDTO }>(`${sheetUrl}/validate`, creatorToken, {}),
     );
     expect(validated.sheet.status).toBe("validated");
     expect(validated.effects.applied).toBe(true);
@@ -353,10 +406,10 @@ describe("E2E API — feuille de match : saisie 2 coachs -> validation -> revers
 
     // Feuille minimale (0-0) validee.
     await post(sheetUrl, xToken, {});
-    await post(`${sheetUrl}/submit`, xToken, {});
-    await post(`${sheetUrl}/submit`, yToken, {});
+    await postSheet(`${sheetUrl}/submit`, xToken, {});
+    await postSheet(`${sheetUrl}/submit`, yToken, {});
     const validated = unwrap(
-      await post<{ data: ValidateDTO }>(`${sheetUrl}/validate`, creatorToken, {}),
+      await postSheet<{ data: ValidateDTO }>(`${sheetUrl}/validate`, creatorToken, {}),
     );
     expect(validated.sheet.status).toBe("validated");
 

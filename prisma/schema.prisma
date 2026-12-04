@@ -2193,6 +2193,9 @@ model LeagueMatchSheet {
   cupPairingId String?        @unique
   status       String         @default("draft")
 
+  revision        Int @default(0)
+  contentRevision Int @default(0)
+
   submittedByHomeAt  DateTime?
   submittedByAwayAt  DateTime?
   validatedAt        DateTime?
@@ -2304,7 +2307,8 @@ model LeagueMatchSheet {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  events LeagueMatchEvent[]
+  events        LeagueMatchEvent[]
+  eventRequests LeagueMatchEventRequest[]
 
   @@index([status])
 }
@@ -2338,6 +2342,17 @@ model LeagueMatchEvent {
   occurredAt     DateTime         @default(now())
 
   @@index([matchSheetId, kind])
+}
+
+model LeagueMatchEventRequest {
+  matchSheet   LeagueMatchSheet @relation(fields: [matchSheetId], references: [id], onDelete: Cascade)
+  matchSheetId String
+  userId       String
+  mutationId   String
+  /// La référence est conservée après retrait de l'évènement pour absorber les retries.
+  eventId      String
+
+  @@id([matchSheetId, userId, mutationId])
 }
 
 /// Catalogue des Règles Spéciales d'équipe (Bagarreurs Brutaux, Chantage et

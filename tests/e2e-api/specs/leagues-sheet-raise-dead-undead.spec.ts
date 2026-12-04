@@ -25,7 +25,17 @@
  */
 
 import { describe, it, expect, beforeAll } from "vitest";
-import { get, post, rawPatch, rawPost, unwrap, resetDb } from "../helpers/api";
+import {
+  get,
+  post,
+  postSheet,
+  rawPatch,
+  rawPatchSheet,
+  rawPost,
+  rawPostSheet,
+  resetDb,
+  unwrap,
+} from "../helpers/api";
 import { seedAndLogin, createTeam } from "../helpers/factories";
 
 const ZOMBIE = "undead_trois_quart_zombie";
@@ -336,7 +346,7 @@ describe("E2E API — Maîtres de la Non-vie : Relever le Mort, du décès au re
       category: "G",
       skillSlug: candidates[0],
     };
-    const res = await rawPatch(`${s.url}/post-match`, s.necroToken, {
+    const res = await rawPatchSheet(`${s.url}/post-match`, s.necroToken, {
       [sideKey(s.side, "advancements")]: [staged],
     });
     expect(res.status, await bodyOf(res)).toBe(200);
@@ -350,7 +360,7 @@ describe("E2E API — Maîtres de la Non-vie : Relever le Mort, du décès au re
 
   it("recruté GRATUITEMENT à l'étape EMBAUCHES : Zombie au roster, compétence tirée, rien de débité, le mort reste mort", async () => {
     // Le coach saisit un montant : le serveur l'ignore, le relevé est gratuit.
-    const purchase = await rawPatch(`${s.url}/post-match`, s.necroToken, {
+    const purchase = await rawPatchSheet(`${s.url}/post-match`, s.necroToken, {
       [sideKey(s.side, "winnings") + "Manual"]: 100_000,
       [sideKey(s.side, "purchases")]: [
         { kind: "raised_dead", name: "", cost: 40_000 },
@@ -367,9 +377,9 @@ describe("E2E API — Maîtres de la Non-vie : Relever le Mort, du décès au re
     rosterSizeBefore = before.players.length;
     treasuryBefore = before.treasury;
 
-    await post(`${s.url}/submit`, s.necroToken, {});
-    await post(`${s.url}/submit`, s.humanToken, {});
-    await post(`${s.url}/validate`, s.necroToken, {});
+    await postSheet(`${s.url}/submit`, s.necroToken, {});
+    await postSheet(`${s.url}/submit`, s.humanToken, {});
+    await postSheet(`${s.url}/validate`, s.necroToken, {});
 
     const team = unwrap(
       await get<{ data: TeamDetailDTO }>(
@@ -467,9 +477,9 @@ describe("E2E API — Maîtres de la Non-vie : Relever le Mort, du décès au re
   });
 
   it("… et une nouvelle validation recrute à nouveau le relevé : le cycle « annuler puis re-saisir » tient", async () => {
-    await post(`${s.url}/submit`, s.necroToken, {});
-    await post(`${s.url}/submit`, s.humanToken, {});
-    const validate = await rawPost(`${s.url}/validate`, s.necroToken, {});
+    await postSheet(`${s.url}/submit`, s.necroToken, {});
+    await postSheet(`${s.url}/submit`, s.humanToken, {});
+    const validate = await rawPostSheet(`${s.url}/validate`, s.necroToken, {});
     expect(validate.status, await bodyOf(validate)).toBe(200);
 
     const team = unwrap(

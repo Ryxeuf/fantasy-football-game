@@ -5,7 +5,7 @@
  */
 
 import { describe, it, expect, beforeEach } from "vitest";
-import { get, post, rawGet, unwrap, resetDb } from "../helpers/api";
+import { get, post, postSheet, rawGet, resetDb, unwrap } from "../helpers/api";
 import { seedAndLogin, createTeam } from "../helpers/factories";
 
 interface LeaderboardsView {
@@ -66,11 +66,11 @@ describe("E2E API — statistiques de coupe", () => {
     );
     const scorer = sheet.teams.home.players[0].id;
     for (let i = 0; i < 2; i++) {
-      await post(`${base}/events`, homeToken, { kind: "touchdown", team: "home", actorPlayerId: scorer });
+      await post(`${base}/events`, homeToken, { kind: "touchdown", team: "home", actorPlayerId: scorer, half: 1, turn: i + 1 });
     }
-    await post(`${base}/submit`, homeToken, {});
-    await post(`${base}/submit`, awayToken, {});
-    await post(`${base}/validate`, a.token, {});
+    await postSheet(`${base}/submit`, homeToken, {});
+    await postSheet(`${base}/submit`, awayToken, {});
+    await postSheet(`${base}/validate`, a.token, {});
 
     const view = unwrap(
       await get<{ data: LeaderboardsView }>(`/cup/${cup.id}/leaderboards?topN=3`, b.token),

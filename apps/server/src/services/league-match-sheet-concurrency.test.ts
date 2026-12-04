@@ -1,0 +1,458 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, describe, expect, it, vi } from "vitest";
+import { prisma } from "../prisma";
+import {
+  addEvent,
+  createMatchSheet,
+  invalidateMatchSheet,
+  removeEvent,
+  submitByCoach,
+  unsubmitByCoach,
+  updatePostMatch,
+  updatePreMatch,
+  validateByCommissioner,
+} from "./league-match-sheet";
+
+const fault = vi.hoisted(() => ({
+  afterOfflineResult: undefined as (() => Promise<void>) | undefined,
+}));
+vi.mock("./league-offline-result", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("./league-offline-result")>();
+  return {
+    ...actual,
+    async recordOfflineLeagueResult(
+      input: Parameters<typeof actual.recordOfflineLeagueResult>[0],
+    ) {
+      const result = await actual.recordOfflineLeagueResult(input);
+      if ("recorded" in result) await fault.afterOfflineResult?.();
+      return result;
+    },
+  };
+});
+
+async function fixture(kind: "league" | "cup") {
+  const user = (coachName: string) =>
+    prisma.user.create({
+      data: {
+        coachName,
+        email: `${randomUUID()}@sheet.test`,
+        passwordHash: "fixture",
+      },
+    });
+  const [commish, home, away] = await Promise.all([
+    user("Commissaire"),
+    user("Domicile"),
+    user("Extérieur"),
+  ]);
+  const team = (ownerId: string, name: string) =>
+    prisma.team.create({
+      data: { name, ownerId, roster: "human", treasury: 100_000 },
+    });
+  const [homeTeam, awayTeam] = await Promise.all([
+    team(home.id, "Domicile"),
+    team(away.id, "Extérieur"),
+  ]);
+  const homePlayer = await prisma.teamPlayer.create({
+    data: {
+      teamId: homeTeam.id,
+      name: "Marqueur",
+      position: "human_lineman",
+      number: 1,
+      ma: 6,
+      st: 3,
+      ag: 3,
+      pa: 4,
+      av: 9,
+      skills: "",
+    },
+  });
+  const createPairing = async () => {
+    if (kind === "cup") {
+      const cup = await prisma.cup.create({
+        data: {
+          name: "Coupe",
+          creatorId: commish.id,
+          sheetEntryMode: "simplified",
+          sheetDoubleValidation: true,
+          status: "en_cours",
+        },
+      });
+      const round = await prisma.cupRound.create({
+        data: { cupId: cup.id, roundNumber: 1 },
+      });
+      return prisma.cupPairing.create({
+        data: {
+          roundId: round.id,
+          homeTeamId: homeTeam.id,
+          awayTeamId: awayTeam.id,
+        },
+      });
+    }
+    const league = await prisma.league.create({
+      data: { name: "Ligue", creatorId: commish.id },
+    });
+    const season = await prisma.leagueSeason.create({
+      data: {
+        leagueId: league.id,
+        name: "S1",
+        seasonNumber: 1,
+        status: "in_progress",
+      },
+    });
+    const round = await prisma.leagueRound.create({
+      data: { seasonId: season.id, roundNumber: 1 },
+    });
+    const participant = (teamId: string) =>
+      prisma.leagueParticipant.create({
+        data: { teamId, seasonId: season.id },
+      });
+    const [homeParticipant, awayParticipant] = await Promise.all([
+      participant(homeTeam.id),
+      participant(awayTeam.id),
+    ]);
+    return prisma.leaguePairing.create({
+      data: {
+        roundId: round.id,
+        homeParticipantId: homeParticipant.id,
+        awayParticipantId: awayParticipant.id,
+      },
+    });
+  };
+  const pairing = await createPairing();
+  const homeInput = { pairingId: pairing.id, userId: home.id };
+  const awayInput = { pairingId: pairing.id, userId: away.id };
+  const commishInput = { pairingId: pairing.id, userId: commish.id };
+  const sheet = () =>
+    prisma.leagueMatchSheet.findUniqueOrThrow({
+      where:
+        kind === "league"
+          ? { pairingId: pairing.id }
+          : { cupPairingId: pairing.id },
+      include: { events: true },
+    });
+  return {
+    pairing,
+    homeInput,
+    awayInput,
+    commishInput,
+    homeTeam,
+    homePlayer,
+    sheet,
+  };
+}
+
+// Une base jetable initialisée d'après prisma/schema.prisma est fournie
+// explicitement par le lanceur. La suite ordinaire ne touche pas à la base.
+describe.runIf(process.env.MATCH_SHEET_DB_TEST === "1")(
+  "match sheet with a real database",
+  () => {
+    afterAll(() => prisma.$disconnect());
+
+    it("serializes simultaneous opening and submission in a league", async () => {
+      const match = await fixture("league");
+      const [home, away] = await Promise.all([
+        createMatchSheet(match.homeInput),
+        createMatchSheet(match.awayInput),
+      ]);
+      expect(home.id).toBe(away.id);
+
+      await Promise.all([
+        submitByCoach({ ...match.homeInput, contentRevision: 0 }),
+        submitByCoach({ ...match.awayInput, contentRevision: 0 }),
+      ]);
+      const approved = await match.sheet();
+      expect(approved).toMatchObject({
+        status: "both_submitted",
+        submittedByHomeAt: expect.any(Date),
+        submittedByAwayAt: expect.any(Date),
+      });
+      await Promise.all([
+        unsubmitByCoach(match.homeInput),
+        submitByCoach(match.awayInput),
+      ]);
+      expect(await match.sheet()).toMatchObject({
+        status: "submitted_away",
+        submittedByHomeAt: null,
+        submittedByAwayAt: approved.submittedByAwayAt,
+      });
+    });
+
+    it("merges the two teams' edits and rejects competing edits to the weather", async () => {
+      const match = await fixture("league");
+      await createMatchSheet(match.homeInput);
+      await Promise.all([
+        updatePostMatch({
+          ...match.homeInput,
+          payload: {
+            winningsHomeManual: 40_000,
+            base: { winningsHomeManual: null },
+          },
+        }),
+        updatePostMatch({
+          ...match.awayInput,
+          payload: {
+            winningsAwayManual: 50_000,
+            base: { winningsAwayManual: null },
+          },
+        }),
+      ]);
+      expect(await match.sheet()).toMatchObject({
+        winningsHomeManual: 40_000,
+        winningsAwayManual: 50_000,
+      });
+
+      const base = { weatherTable: null, weather: null };
+      const weather = await Promise.allSettled([
+        updatePreMatch({
+          ...match.homeInput,
+          payload: { weatherTable: "classic", weather: "rain", base },
+        }),
+        updatePreMatch({
+          ...match.awayInput,
+          payload: { weatherTable: "classic", weather: "sun", base },
+        }),
+      ]);
+      expect(
+        weather.filter((result) => result.status === "fulfilled"),
+      ).toHaveLength(1);
+      expect(
+        weather.find((result) => result.status === "rejected"),
+      ).toMatchObject({
+        reason: { code: "sheet_conflict" },
+      });
+    });
+
+    it("asks the second coach to confirm a matching action in a simplified cup", async () => {
+      const match = await fixture("cup");
+      await createMatchSheet(match.homeInput);
+      const event = {
+        kind: "touchdown",
+        team: "home",
+        actorPlayerId: match.homePlayer.id,
+      } as const;
+      const [first, second] = await Promise.allSettled([
+        addEvent({
+          ...match.homeInput,
+          event: { ...event, mutationId: "home-action" },
+        }),
+        addEvent({
+          ...match.awayInput,
+          event: { ...event, mutationId: "away-action" },
+        }),
+      ]);
+      const stored = [first, second].find(
+        (result) => result.status === "fulfilled",
+      );
+      expect(
+        [first, second].find((result) => result.status === "rejected"),
+      ).toMatchObject({
+        reason: { code: "sheet_event_duplicate" },
+      });
+      expect((await match.sheet()).events).toHaveLength(1);
+      const winner =
+        first.status === "fulfilled" ? match.homeInput : match.awayInput;
+      await expect(
+        addEvent({
+          ...winner,
+          event: {
+            ...event,
+            mutationId:
+              first.status === "fulfilled" ? "home-action" : "away-action",
+          },
+        }),
+      ).resolves.toEqual(stored?.value);
+
+      let sheet = await match.sheet();
+      await Promise.all([
+        submitByCoach({
+          ...match.homeInput,
+          contentRevision: sheet.contentRevision,
+        }),
+        submitByCoach({
+          ...match.awayInput,
+          contentRevision: sheet.contentRevision,
+        }),
+      ]);
+      const concurrent = await Promise.allSettled([
+        validateByCommissioner({
+          ...match.commishInput,
+          contentRevision: sheet.contentRevision,
+        }),
+        validateByCommissioner({
+          ...match.commishInput,
+          contentRevision: sheet.contentRevision,
+        }),
+      ]);
+      expect(
+        concurrent.filter((result) => result.status === "fulfilled"),
+      ).toHaveLength(1);
+      expect(
+        await prisma.localMatch.count({
+          where: { cupPairingId: match.pairing.id },
+        }),
+      ).toBe(1);
+      await invalidateMatchSheet(match.commishInput);
+      sheet = await match.sheet();
+      expect(sheet).toMatchObject({
+        status: "invalidated",
+        submittedByHomeAt: null,
+        submittedByAwayAt: null,
+      });
+    });
+
+    it("rolls back league points, SPP and treasury with a failed validation, then applies them once", async () => {
+      const match = await fixture("league");
+      await createMatchSheet(match.homeInput);
+      await addEvent({
+        ...match.homeInput,
+        event: {
+          kind: "touchdown",
+          team: "home",
+          actorPlayerId: match.homePlayer.id,
+          mutationId: "league-action",
+        },
+      });
+      const before = await match.sheet();
+      fault.afterOfflineResult = async () => {
+        throw new Error("forced commit failure");
+      };
+      try {
+        await expect(
+          validateByCommissioner({
+            ...match.commishInput,
+            contentRevision: before.contentRevision,
+          }),
+        ).rejects.toThrow("forced commit failure");
+      } finally {
+        fault.afterOfflineResult = undefined;
+      }
+
+      const participant = () =>
+        prisma.leagueParticipant.findUniqueOrThrow({
+          where: { id: match.pairing.homeParticipantId },
+        });
+      const player = () =>
+        prisma.teamPlayer.findUniqueOrThrow({
+          where: { id: match.homePlayer.id },
+        });
+      const team = () =>
+        prisma.team.findUniqueOrThrow({ where: { id: match.homeTeam.id } });
+      expect(await match.sheet()).toMatchObject({
+        status: "draft",
+        scoreHome: 0,
+      });
+      expect(await participant()).toMatchObject({ points: 0, wins: 0 });
+      expect(await player()).toMatchObject({ spp: 0 });
+      expect(await team()).toMatchObject({ treasury: 100_000 });
+      expect(
+        await prisma.match.count({
+          where: { leaguePairingId: match.pairing.id },
+        }),
+      ).toBe(0);
+
+      await expect(
+        validateByCommissioner({
+          ...match.commishInput,
+          contentRevision: before.contentRevision,
+        }),
+      ).resolves.toMatchObject({
+        sheet: { status: "validated", scoreHome: 1 },
+      });
+      await expect(
+        validateByCommissioner(match.commishInput),
+      ).rejects.toMatchObject({ code: "already_validated" });
+      expect(await participant()).toMatchObject({ points: 3, wins: 1 });
+      expect(await player()).toMatchObject({ spp: 3 });
+      expect(
+        await prisma.match.count({
+          where: { leaguePairingId: match.pairing.id },
+        }),
+      ).toBe(1);
+    });
+
+    it.runIf(process.env.TEST_SQLITE !== "1")(
+      "keeps late journal and form writes outside the committed result",
+      async () => {
+        const match = await fixture("league");
+        await createMatchSheet(match.homeInput);
+        const event = await addEvent({
+          ...match.homeInput,
+          event: {
+            kind: "touchdown",
+            team: "home",
+            mutationId: "before-validation",
+          },
+        });
+        let release!: () => void;
+        let signalEffectsWritten!: () => void;
+        const held = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        const effectsWritten = new Promise<void>((resolve) => {
+          signalEffectsWritten = resolve;
+        });
+        fault.afterOfflineResult = async () => {
+          signalEffectsWritten();
+          await held;
+        };
+        const validation = validateByCommissioner(match.commishInput);
+        const validationOutcome = Promise.allSettled([validation]);
+        try {
+          await Promise.race([
+            effectsWritten,
+            validation.then(() => {
+              throw new Error("validation committed before the barrier");
+            }),
+          ]);
+          const late = Promise.allSettled([
+            addEvent({
+              ...match.awayInput,
+              event: {
+                kind: "touchdown",
+                team: "away",
+                mutationId: "late-touchdown",
+              },
+            }),
+            removeEvent({ ...match.homeInput, eventId: event.id }),
+            updatePostMatch({
+              ...match.awayInput,
+              payload: { winningsAwayManual: 99_000 },
+            }),
+          ]);
+          await expect
+            .poll(async () => {
+              const [row] = await prisma.$queryRaw`
+            SELECT COUNT(*)::INTEGER AS waiting
+            FROM pg_stat_activity
+            WHERE datname = current_database()
+              AND wait_event_type = 'Lock'
+              AND query LIKE 'UPDATE%"LeagueMatchSheet"%'
+          `;
+              return row.waiting as number;
+            })
+            .toBeGreaterThan(0);
+          release();
+          await expect(validation).resolves.toMatchObject({
+            sheet: { scoreHome: 1, scoreAway: 0 },
+          });
+          for (const result of await late) {
+            expect(result).toMatchObject({
+              status: "rejected",
+              reason: { code: "already_validated" },
+            });
+          }
+          expect(
+            (await match.sheet()).events.map(
+              (entry: { id: string }) => entry.id,
+            ),
+          ).toEqual([event.id]);
+        } finally {
+          release();
+          await validationOutcome;
+          fault.afterOfflineResult = undefined;
+        }
+      },
+    );
+  },
+);

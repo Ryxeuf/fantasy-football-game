@@ -29,7 +29,7 @@
  */
 
 import { describe, it, expect, beforeAll } from "vitest";
-import { get, post, rawPatch, rawPost, unwrap, resetDb } from "../helpers/api";
+import { get, post, postSheet, rawPatchSheet, rawPost, resetDb, unwrap } from "../helpers/api";
 import { seedAndLogin, createTeam } from "../helpers/factories";
 
 const ORC_LINEMAN = "orc_trois_quart_orque";
@@ -212,9 +212,9 @@ async function setupOrcJourneymen(prefix: string): Promise<Scenario> {
     });
     expect(res.status, await bodyOf(res)).toBe(201);
   }
-  await post(`${url1}/submit`, victimToken, {});
-  await post(`${url1}/submit`, firstAwayToken, {});
-  await post(`${url1}/validate`, alice.token, {});
+  await postSheet(`${url1}/submit`, victimToken, {});
+  await postSheet(`${url1}/submit`, firstAwayToken, {});
+  await postSheet(`${url1}/validate`, alice.token, {});
 
   // Round suivant de l'équipe blessée.
   const after = unwrap(
@@ -293,7 +293,7 @@ describe("E2E API — journalier orque : poste, PSP, tirage « Hasard », évolu
     expect(ctvBefore).toBeGreaterThan(0);
 
     // Un client qui pose quand même le Gobelin (rang 0) n'obtient rien.
-    const patched = await rawPatch(`${s.url}/pre-match`, s.coachToken, {
+    const patched = await rawPatchSheet(`${s.url}/pre-match`, s.coachToken, {
       [sideKey(s.side, "journeymenChoices")]: [GOBLIN_LINEMAN, null],
     });
     expect(patched.status, await bodyOf(patched)).toBe(200);
@@ -384,7 +384,7 @@ describe("E2E API — journalier orque : poste, PSP, tirage « Hasard », évolu
       category: "G",
       skillSlug: picked,
     };
-    const res = await rawPatch(`${s.url}/post-match`, s.coachToken, {
+    const res = await rawPatchSheet(`${s.url}/post-match`, s.coachToken, {
       [sideKey(s.side, "advancements")]: [staged],
     });
     expect(res.status, await bodyOf(res)).toBe(200);
@@ -396,7 +396,7 @@ describe("E2E API — journalier orque : poste, PSP, tirage « Hasard », évolu
     expect(entries[0]).toMatchObject(staged);
 
     // Un journalier de l'AUTRE côté reste refusé.
-    const foreign = await rawPatch(`${s.url}/post-match`, s.coachToken, {
+    const foreign = await rawPatchSheet(`${s.url}/post-match`, s.coachToken, {
       [sideKey(s.side, "advancements")]: [
         { ...staged, playerId: `journeyman-${s.otherSide}-1` },
       ],
@@ -406,7 +406,7 @@ describe("E2E API — journalier orque : poste, PSP, tirage « Hasard », évolu
 
   it("A138 — recruté à l'étape EMBAUCHES : Trois-quart Orque, compétence tirée, sans Solitaire, au prix poste + évolution débité de la trésorerie", async () => {
     // Le coach laisse le montant à 0 : c'est le serveur qui fixe le prix.
-    const purchase = await rawPatch(`${s.url}/post-match`, s.coachToken, {
+    const purchase = await rawPatchSheet(`${s.url}/post-match`, s.coachToken, {
       [sideKey(s.side, "winnings") + "Manual"]: 200_000,
       [sideKey(s.side, "purchases")]: [
         { kind: "journeyman", name: jm.name, cost: 0, journeymanId: jm.id },
@@ -420,9 +420,9 @@ describe("E2E API — journalier orque : poste, PSP, tirage « Hasard », évolu
     rosterSizeBefore = before.players.length;
     treasuryBefore = before.treasury;
 
-    await post(`${s.url}/submit`, s.coachToken, {});
-    await post(`${s.url}/submit`, s.opponentToken, {});
-    await post(`${s.url}/validate`, s.commissionerToken, {});
+    await postSheet(`${s.url}/submit`, s.coachToken, {});
+    await postSheet(`${s.url}/submit`, s.opponentToken, {});
+    await postSheet(`${s.url}/validate`, s.commissionerToken, {});
 
     const team = unwrap(
       await get<{ data: TeamDetailDTO }>(`/team/${s.teamId}`, s.coachToken),

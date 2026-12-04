@@ -35,6 +35,8 @@
  */
 
 import { prisma } from "../prisma";
+import { afterPrismaCommit, isPrismaTransactionActive } from "../lib/prisma-transaction-context";
+import { runResultMutation, withCompetitionResultLock } from "./competition-result-lock";
 import {
   startPlayoffs,
   advancePlayoffsWithWinner,
@@ -143,6 +145,11 @@ async function loadSeasonBareme(seasonId: string): Promise<SeasonBareme | null> 
 export async function recordForfeit(
   input: RecordForfeitInput,
 ): Promise<RecordForfeitOutcome> {
+  if (isPrismaTransactionActive(prisma)) return applyForfeit(input);
+  return withCompetitionResultLock("league", input.pairingId, () => applyForfeit(input));
+}
+
+async function applyForfeit(input: RecordForfeitInput): Promise<RecordForfeitOutcome> {
   const pairing = await loadPairing(input.pairingId);
   if (!pairing) {
     return { skipped: true, reason: "pairing-missing" };
@@ -235,7 +242,7 @@ export async function recordForfeit(
   // playoff. winner est `away` quand side="home" (le home a forfait,
   // c'est l'away qui passe). Echec non-bloquant.
   const winnerSide: "home" | "away" = side === "home" ? "away" : "home";
-  advancePlayoffsWithWinner(pairing.id, winnerSide).catch((e: unknown) => {
+  await runResultMutation(() => advancePlayoffsWithWinner(pairing.id, winnerSide), (e) => {
     const msg = e instanceof Error ? e.message : "unknown";
     serverLog.error(`[league-playoffs] advance failed: ${msg}`);
   });
@@ -280,7 +287,7 @@ export async function maybeCompleteRoundAndSeason(
     data: { status: "completed" },
   });
   // Bilan des pronostics de la journee (au plus une fois, ne leve jamais).
-  await notifyRoundPredictionResults(roundId);
+  await afterPrismaCommit(prisma, () => notifyRoundPredictionResults(roundId));
 
   const remaining = await prisma.leagueRound.findMany({
     where: { seasonId, status: { not: "completed" } },
@@ -299,7 +306,7 @@ export async function maybeCompleteRoundAndSeason(
       where: { seasonId, kind: "playoff" },
     });
     if (playoffSize > 0 && playoffRoundsExisting === 0) {
-      startPlayoffs(seasonId).catch((e: unknown) => {
+      await runResultMutation(() => startPlayoffs(seasonId), (e) => {
         const msg = e instanceof Error ? e.message : "unknown";
         serverLog.error(
           `[league-forfeit] startPlayoffs failed: ${msg}`,

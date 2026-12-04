@@ -19,6 +19,7 @@ export interface AdminMatchSheet {
   kind: SheetKind;
   pairingId: string;
   status: string;
+  contentRevision?: number;
   scoreHome: number;
   scoreAway: number;
   forfeitSide: string | null;

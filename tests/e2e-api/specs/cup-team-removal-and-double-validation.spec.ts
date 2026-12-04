@@ -10,7 +10,16 @@
  */
 
 import { describe, it, expect, beforeEach } from "vitest";
-import { get, post, rawPatch, rawPost, unwrap, resetDb } from "../helpers/api";
+import {
+  get,
+  post,
+  postSheet,
+  rawPatchSheet,
+  rawPost,
+  rawPostSheet,
+  resetDb,
+  unwrap,
+} from "../helpers/api";
 import { seedAndLogin, createTeam } from "../helpers/factories";
 
 interface PairingDTO {
@@ -144,7 +153,7 @@ describe("E2E API — retrait d'une équipe par le commissaire", () => {
       team: "home",
       actorPlayerId: sheet.teams.home!.players[0].id,
     });
-    await post(`${base}/validate`, commish.token, {});
+    await postSheet(`${base}/validate`, commish.token, {});
     await post(`/cup/pairings/${other.id}/cancel`, commish.token, {});
 
     // Retrait en cours de coupe : accepté, le coach n'a plus de rencontre.
@@ -195,18 +204,18 @@ describe("E2E API — double validation des feuilles de coupe", () => {
     const sheet = unwrap(await get<{ data: SheetDTO }>(ctx.base, ctx.homeToken));
     expect(sheet.competitionRules?.doubleValidation).toBe(true);
 
-    expect((await rawPost(`${ctx.base}/validate`, ctx.commish.token, {})).status).toBe(409);
+    expect((await rawPostSheet(`${ctx.base}/validate`, ctx.commish.token, {})).status).toBe(409);
 
-    await post(`${ctx.base}/submit`, ctx.homeToken, {});
-    const halfway = await rawPost(`${ctx.base}/validate`, ctx.commish.token, {});
+    await postSheet(`${ctx.base}/submit`, ctx.homeToken, {});
+    const halfway = await rawPostSheet(`${ctx.base}/validate`, ctx.commish.token, {});
     expect(halfway.status).toBe(409);
     expect(((await halfway.json()) as { error: string }).error).toContain(
       "Double validation",
     );
 
-    await post(`${ctx.base}/submit`, ctx.awayToken, {});
+    await postSheet(`${ctx.base}/submit`, ctx.awayToken, {});
     const validated = unwrap(
-      await post<{ data: { sheet: { status: string } } }>(
+      await postSheet<{ data: { sheet: { status: string } } }>(
         `${ctx.base}/validate`,
         ctx.commish.token,
         {},
@@ -218,14 +227,14 @@ describe("E2E API — double validation des feuilles de coupe", () => {
   it("n'attend pas le coach forfaitaire", async () => {
     const ctx = await setup("dv2");
     await post(ctx.base, ctx.homeToken, {});
-    const forfeit = await rawPatch(`${ctx.base}/pre-match`, ctx.commish.token, {
+    const forfeit = await rawPatchSheet(`${ctx.base}/pre-match`, ctx.commish.token, {
       forfeitSide: "away",
     });
     expect(forfeit.status).toBe(200);
-    await post(`${ctx.base}/submit`, ctx.homeToken, {});
+    await postSheet(`${ctx.base}/submit`, ctx.homeToken, {});
 
     const validated = unwrap(
-      await post<{ data: { sheet: { status: string } } }>(
+      await postSheet<{ data: { sheet: { status: string } } }>(
         `${ctx.base}/validate`,
         ctx.commish.token,
         {},

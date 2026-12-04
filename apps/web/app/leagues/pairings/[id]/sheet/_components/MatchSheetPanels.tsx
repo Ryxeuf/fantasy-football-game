@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   EXPENSIVE_MISTAKE_LABELS_FR,
   EXPENSIVE_MISTAKES_THRESHOLD,
@@ -12,8 +12,34 @@ import {
 import {
   budgetDetailLabel,
   effectiveSideBudget,
-  mergeServerValue,
 } from "../inducement-budget";
+import { useSheetDraft, type SheetSave } from "../use-sheet-draft";
+
+function DraftConflict({ draft }: {
+  draft: {
+    conflict: Record<string, unknown> | null;
+    values: Record<string, unknown>;
+    resolve: (fields: Record<string, unknown>, keepLocal: boolean) => void;
+  };
+}) {
+  const { conflict, values, resolve } = draft;
+  if (!conflict) return null;
+  const display = (value: unknown) => value == null ? "Vide" : (typeof value === "object" ? JSON.stringify(value) : String(value));
+  return (
+    <div role="alert" className="mt-3 space-y-2 rounded border border-amber-400 bg-amber-50 p-3 text-sm">
+      <p>La feuille a changé pendant votre saisie.</p>
+      <ul>
+        {Object.entries(conflict).map(([field, saved]) => (
+          <li key={field}>{field} · votre saisie {display(values[field])} · enregistré {display(saved)}</li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="rounded border px-2 py-1" onClick={() => resolve(conflict, true)}>Garder ma saisie</button>
+        <button type="button" className="rounded border px-2 py-1" onClick={() => resolve(conflict, false)}>Utiliser la version enregistrée</button>
+      </div>
+    </div>
+  );
+}
 
 // Refonte mobile-first — panneaux de saisie d'une feuille de match de
 // ligue physique. Sections AVANT-MATCH / FIN DU MATCH calquees sur la
@@ -1186,13 +1212,14 @@ export function PreMatchPanel({
   awayName,
   homeFans,
   awayFans,
-  disabled,
+  disabled: readOnly,
   onSave,
   reference,
   forfeitOnly = false,
   cupBudget = false,
   inducementsLocked = false,
   editableInducementSides = ["home", "away"],
+  onDirtyChange,
   inducementOrder = null,
   onInducementsDone,
 }: {
@@ -1203,7 +1230,8 @@ export function PreMatchPanel({
   homeFans?: number | null;
   awayFans?: number | null;
   disabled?: boolean;
-  onSave: (v: PreMatchValues) => Promise<void>;
+  onSave: SheetSave;
+  onDirtyChange?: (dirty: boolean) => void;
   reference: MatchSheetReference;
   /**
    * Saisie SIMPLIFIÉE d'une coupe : le même panneau, réduit au forfait (seul
@@ -1232,61 +1260,36 @@ export function PreMatchPanel({
   /** « J'ai fini mes achats » (ou son retrait) pour un côté. */
   onInducementsDone?: (side: "home" | "away", done: boolean) => Promise<void>;
 }) {
-  const [weatherTable, setWeatherTable] = useState(initial.weatherTable);
-  const [weather, setWeather] = useState(initial.weather);
-  const [forfeitSide, setForfeitSide] = useState<"home" | "away" | "">(
-    initial.forfeitSide ?? "",
-  );
-  const [tossWinner, setTossWinner] = useState<"home" | "away" | "">(
-    initial.tossWinner ?? "",
-  );
-  const [tossChoice, setTossChoice] = useState<"kick" | "receive" | "">(
-    initial.tossChoice ?? "",
-  );
-  const [popH, setPopH] = useState<string>(
-    initial.popularityHome?.toString() ?? "",
-  );
-  const [popA, setPopA] = useState<string>(
-    initial.popularityAway?.toString() ?? "",
-  );
-  const [indH, setIndH] = useState<Inducement[]>(initial.inducementsHome);
-  const [indA, setIndA] = useState<Inducement[]>(initial.inducementsAway);
-  const [prH, setPrH] = useState<PrayerEntry[]>(initial.prayersHome);
-  const [prA, setPrA] = useState<PrayerEntry[]>(initial.prayersAway);
-  const [busy, setBusy] = useState(false);
+  const draft = useSheetDraft({
+    ...initial,
+    weatherTable: initial.weatherTable || null,
+    weather: initial.weather || null,
+  }, [["weatherTable", "weather"], ["tossWinner", "tossChoice"]]);
+  const disabled = readOnly || draft.busy;
+  useEffect(() => onDirtyChange?.(draft.dirty), [draft.dirty, onDirtyChange]);
+  const weatherTable = draft.values.weatherTable ?? "";
+  const weather = draft.values.weather ?? "";
+  const forfeitSide = draft.values.forfeitSide ?? "";
+  const tossWinner = draft.values.tossWinner ?? "";
+  const tossChoice = draft.values.tossChoice ?? "";
+  const popH = draft.values.popularityHome?.toString() ?? "";
+  const popA = draft.values.popularityAway?.toString() ?? "";
+  const indH = draft.values.inducementsHome;
+  const indA = draft.values.inducementsAway;
+  const prH = draft.values.prayersHome;
+  const prA = draft.values.prayersAway;
 
-  // Resynchronisation après chaque relecture de la feuille (enregistrement,
-  // retour sur l'onglet, relecture périodique) : un champ que l'utilisateur
-  // n'a pas modifié suit le serveur — les achats du favori apparaissent chez
-  // l'outsider — et une saisie locale non enregistrée est conservée.
-  const lastInitial = useRef(initial);
-  const initialKey = JSON.stringify(initial);
-  useEffect(() => {
-    const prev = lastInitial.current;
-    const next = initial;
-    lastInitial.current = next;
-    if (prev === next) return;
-    const str = (n: number | null) => n?.toString() ?? "";
-    setWeatherTable((l) => mergeServerValue(l, prev.weatherTable, next.weatherTable));
-    setWeather((l) => mergeServerValue(l, prev.weather, next.weather));
-    setForfeitSide((l) =>
-      mergeServerValue(l, prev.forfeitSide ?? "", next.forfeitSide ?? ""),
-    );
-    setTossWinner((l) =>
-      mergeServerValue(l, prev.tossWinner ?? "", next.tossWinner ?? ""),
-    );
-    setTossChoice((l) =>
-      mergeServerValue(l, prev.tossChoice ?? "", next.tossChoice ?? ""),
-    );
-    setPopH((l) => mergeServerValue(l, str(prev.popularityHome), str(next.popularityHome)));
-    setPopA((l) => mergeServerValue(l, str(prev.popularityAway), str(next.popularityAway)));
-    setIndH((l) => mergeServerValue(l, prev.inducementsHome, next.inducementsHome));
-    setIndA((l) => mergeServerValue(l, prev.inducementsAway, next.inducementsAway));
-    setPrH((l) => mergeServerValue(l, prev.prayersHome, next.prayersHome));
-    setPrA((l) => mergeServerValue(l, prev.prayersAway, next.prayersAway));
-    // `initialKey` porte le contenu : un nouvel objet identique ne relance rien.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialKey]);
+  const setWeatherTable = (value: string) => draft.set("weatherTable", value || null);
+  const setWeather = (value: string) => draft.set("weather", value || null);
+  const setForfeitSide = (value: "home" | "away" | "") => draft.set("forfeitSide", value || null);
+  const setTossWinner = (value: "home" | "away" | "") => draft.set("tossWinner", value || null);
+  const setTossChoice = (value: "kick" | "receive" | "") => draft.set("tossChoice", value || null);
+  const setPopH = (value: string) => draft.set("popularityHome", value === "" ? null : Number(value));
+  const setPopA = (value: string) => draft.set("popularityAway", value === "" ? null : Number(value));
+  const setIndH = (value: Inducement[]) => draft.set("inducementsHome", value);
+  const setIndA = (value: Inducement[]) => draft.set("inducementsAway", value);
+  const setPrH = (value: PrayerEntry[]) => draft.set("prayersHome", value);
+  const setPrA = (value: PrayerEntry[]) => draft.set("prayersAway", value);
 
   // A63 — formule officielle : chaque équipe reçoit la moyenne des deux
   // facteurs de popularité × 10k ; les +10k/TD s'ajoutent en cours de
@@ -1342,27 +1345,6 @@ export function PreMatchPanel({
       await onInducementsDone(side, done);
     } finally {
       setDoneBusy(false);
-    }
-  };
-
-  const save = async () => {
-    setBusy(true);
-    try {
-      await onSave({
-        weatherTable,
-        weather,
-        forfeitSide: forfeitSide === "" ? null : forfeitSide,
-        tossWinner: tossWinner === "" ? null : tossWinner,
-        tossChoice: tossWinner === "" || tossChoice === "" ? null : tossChoice,
-        popularityHome: popH === "" ? null : Number(popH),
-        popularityAway: popA === "" ? null : Number(popA),
-        inducementsHome: indH,
-        inducementsAway: indA,
-        prayersHome: prH,
-        prayersAway: prA,
-      });
-    } finally {
-      setBusy(false);
     }
   };
 
@@ -1603,7 +1585,7 @@ export function PreMatchPanel({
                     max={20}
                     value={c.pop}
                     onChange={(e) => c.setPop(e.target.value)}
-                    disabled={disabled}
+                    disabled={disabled || !c.canEditInducements}
                     data-testid={`popularity-${c.side}`}
                     className="mt-1 block w-24 rounded border px-2 py-2 text-sm"
                   />
@@ -1679,7 +1661,7 @@ export function PreMatchPanel({
                 <PrayersEditor
                   list={c.prayers}
                   onChange={c.setPrayers}
-                  disabled={disabled}
+                  disabled={disabled || !c.canEditInducements}
                   testId={`prayers-${c.side}`}
                 />
               </>
@@ -1688,12 +1670,13 @@ export function PreMatchPanel({
         ))}
       </div>
 
-      {!disabled && (
+      <DraftConflict draft={draft} />
+      {!readOnly && (
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <button
             type="button"
-            onClick={save}
-            disabled={busy || (overBudget && !forfeitOnly)}
+            onClick={() => void draft.submit(onSave)}
+            disabled={draft.busy || !draft.dirty || !!draft.conflict || (overBudget && !forfeitOnly)}
             data-testid="save-pre-match"
             className="rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
           >
@@ -2503,9 +2486,11 @@ export function PostMatchPanel({
   initial,
   home,
   away,
-  disabled,
+  disabled: readOnly,
   isCommissioner = false,
   onSave,
+  onDirtyChange,
+  editableSides = ["home", "away"],
   computedSpp = {},
   autoWinnings,
   journeymanHireCost,
@@ -2517,7 +2502,9 @@ export function PostMatchPanel({
   away: SheetTeam | null;
   disabled?: boolean;
   isCommissioner?: boolean;
-  onSave: (v: PostMatchValues) => Promise<void>;
+  onSave: SheetSave;
+  onDirtyChange?: (dirty: boolean) => void;
+  editableSides?: readonly ("home" | "away")[];
   /** SPP autoritaire par teamPlayerId (calcul officiel serveur). */
   computedSpp?: Record<string, number>;
   /** Gains auto-calculés (depuis la popularité) par côté, en po. */
@@ -2541,85 +2528,75 @@ export function PostMatchPanel({
    */
   onGoToAdvancements?: () => void;
 }) {
-  const [winH, setWinH] = useState<string>(
-    initial.winningsHomeManual?.toString() ?? "",
-  );
-  const [winA, setWinA] = useState<string>(
-    initial.winningsAwayManual?.toString() ?? "",
-  );
-  const [fansH, setFansH] = useState(initial.dedicatedFansDeltaHome);
-  const [fansA, setFansA] = useState(initial.dedicatedFansDeltaAway);
-  const [motm, setMotm] = useState<string[]>(initial.motmPlayerIds);
-  const [ceH, setCeH] = useState<CostlyError[]>(initial.costlyErrorsHome);
-  const [ceA, setCeA] = useState<CostlyError[]>(initial.costlyErrorsAway);
-  const [buyH, setBuyH] = useState<Purchase[]>(initial.purchasesHome);
-  const [buyA, setBuyA] = useState<Purchase[]>(initial.purchasesAway);
-  // Licenciements : un sous-etat par equipe (filtre par appartenance), fusionne
-  // au save (API = liste plate des teamPlayerId).
-  const [firedH, setFiredH] = useState<string[]>(
-    initial.firedPlayerIds.filter((id) =>
-      home?.players.some((p) => p.id === id),
-    ),
-  );
-  const [firedA, setFiredA] = useState<string[]>(
-    initial.firedPlayerIds.filter((id) =>
-      away?.players.some((p) => p.id === id),
-    ),
-  );
-  const [rbH, setRbH] = useState<string>(
-    initial.rankingBonusHome?.toString() ?? "",
-  );
-  const [rbA, setRbA] = useState<string>(
-    initial.rankingBonusAway?.toString() ?? "",
-  );
-  // SPP bonus : un sous-etat par equipe, fusionne au save (API = liste plate).
-  const [sppH, setSppH] = useState<SppBonusEntry[]>(
-    initial.sppBonus.filter((b) =>
-      home?.players.some((p) => p.id === b.playerId),
-    ),
-  );
-  const [sppA, setSppA] = useState<SppBonusEntry[]>(
-    initial.sppBonus.filter((b) =>
-      away?.players.some((p) => p.id === b.playerId),
-    ),
-  );
-  const [busy, setBusy] = useState(false);
+  const playerIn = (team: SheetTeam | null, id: string) => team?.players.some((player) => player.id === id);
+  const matchPlayerIn = (team: SheetTeam | null, id: string) =>
+    playerIn(team, id) || team?.journeymen?.some((player) => player.id === id) ||
+    team?.starPlayersHired?.some((player) => player.id === id) || team?.raisedDead?.id === id;
+  const draft = useSheetDraft({
+    winningsHomeManual: initial.winningsHomeManual,
+    winningsAwayManual: initial.winningsAwayManual,
+    dedicatedFansDeltaHome: initial.dedicatedFansDeltaHome,
+    dedicatedFansDeltaAway: initial.dedicatedFansDeltaAway,
+    rankingBonusHome: initial.rankingBonusHome ?? null,
+    rankingBonusAway: initial.rankingBonusAway ?? null,
+    motmHome: initial.motmPlayerIds.find((id) => matchPlayerIn(home, id)) ?? null,
+    motmAway: initial.motmPlayerIds.find((id) => matchPlayerIn(away, id)) ?? null,
+    costlyErrorsHome: initial.costlyErrorsHome,
+    costlyErrorsAway: initial.costlyErrorsAway,
+    purchasesHome: initial.purchasesHome,
+    purchasesAway: initial.purchasesAway,
+    firedPlayerIdsHome: initial.firedPlayerIds.filter((id) => playerIn(home, id)),
+    firedPlayerIdsAway: initial.firedPlayerIds.filter((id) => playerIn(away, id)),
+    sppBonusHome: initial.sppBonus.filter((entry) => playerIn(home, entry.playerId)),
+    sppBonusAway: initial.sppBonus.filter((entry) => playerIn(away, entry.playerId)),
+  });
+  const disabled = readOnly || draft.busy;
+  useEffect(() => onDirtyChange?.(draft.dirty), [draft.dirty, onDirtyChange]);
 
-  // MVP : 1 joueur par equipe (les ids des 2 cotes coexistent dans motm).
-  const motmHome = home?.players.find((p) => motm.includes(p.id))?.id ?? "";
-  const motmAway = away?.players.find((p) => motm.includes(p.id))?.id ?? "";
-  const setMotmSide = (side: "home" | "away", id: string) => {
-    const otherSide = side === "home" ? away : home;
-    const keepOther = motm.filter((m) =>
-      otherSide?.players.some((p) => p.id === m),
-    );
-    setMotm(id ? [...keepOther, id] : keepOther);
-  };
+  const winH = draft.values.winningsHomeManual?.toString() ?? "";
+  const setWinH = (value: string) => draft.set("winningsHomeManual", value === "" ? null : Number(value));
+  const winA = draft.values.winningsAwayManual?.toString() ?? "";
+  const setWinA = (value: string) => draft.set("winningsAwayManual", value === "" ? null : Number(value));
+  const fansH = draft.values.dedicatedFansDeltaHome;
+  const setFansH = (value: number) => draft.set("dedicatedFansDeltaHome", value);
+  const fansA = draft.values.dedicatedFansDeltaAway;
+  const setFansA = (value: number) => draft.set("dedicatedFansDeltaAway", value);
+  const ceH = draft.values.costlyErrorsHome;
+  const setCeH = (value: CostlyError[]) => draft.set("costlyErrorsHome", value);
+  const ceA = draft.values.costlyErrorsAway;
+  const setCeA = (value: CostlyError[]) => draft.set("costlyErrorsAway", value);
+  const buyH = draft.values.purchasesHome;
+  const setBuyH = (value: Purchase[]) => draft.set("purchasesHome", value);
+  const buyA = draft.values.purchasesAway;
+  const setBuyA = (value: Purchase[]) => draft.set("purchasesAway", value);
+  const firedH = draft.values.firedPlayerIdsHome;
+  const setFiredH = (value: string[]) => draft.set("firedPlayerIdsHome", value);
+  const firedA = draft.values.firedPlayerIdsAway;
+  const setFiredA = (value: string[]) => draft.set("firedPlayerIdsAway", value);
+  const rbH = draft.values.rankingBonusHome?.toString() ?? "";
+  const setRbH = (value: string) => draft.set("rankingBonusHome", value === "" ? null : Number(value));
+  const rbA = draft.values.rankingBonusAway?.toString() ?? "";
+  const setRbA = (value: string) => draft.set("rankingBonusAway", value === "" ? null : Number(value));
+  const sppH = draft.values.sppBonusHome;
+  const setSppH = (value: SppBonusEntry[]) => draft.set("sppBonusHome", value);
+  const sppA = draft.values.sppBonusAway;
+  const setSppA = (value: SppBonusEntry[]) => draft.set("sppBonusAway", value);
+  const motmHome = draft.values.motmHome ?? "";
+  const motmAway = draft.values.motmAway ?? "";
+  const setMotmSide = (side: "home" | "away", id: string) =>
+    draft.set(side === "home" ? "motmHome" : "motmAway", id || null);
 
-  const save = async () => {
-    setBusy(true);
-    try {
-      await onSave({
-        winningsHomeManual: winH === "" ? null : Number(winH),
-        winningsAwayManual: winA === "" ? null : Number(winA),
-        dedicatedFansDeltaHome: fansH,
-        dedicatedFansDeltaAway: fansA,
-        ...(isCommissioner && {
-          rankingBonusHome: rbH === "" ? null : Number(rbH),
-          rankingBonusAway: rbA === "" ? null : Number(rbA),
-        }),
-        sppBonus: [...sppH, ...sppA].filter((b) => b.playerId && b.spp),
-        motmPlayerIds: motm,
-        costlyErrorsHome: ceH,
-        costlyErrorsAway: ceA,
-        purchasesHome: buyH,
-        purchasesAway: buyA,
-        firedPlayerIds: [...firedH, ...firedA].filter((id) => id),
-      });
-    } finally {
-      setBusy(false);
+  const save = () => draft.submit((patch) => {
+    for (const key of ["sppBonusHome", "sppBonusAway"] as const) {
+      const entries = patch[key] as SppBonusEntry[] | undefined;
+      if (entries) patch[key] = entries.filter((entry) => entry.playerId && entry.spp);
     }
-  };
+    for (const key of ["firedPlayerIdsHome", "firedPlayerIdsAway"] as const) {
+      const entries = patch[key] as string[] | undefined;
+      if (entries) patch[key] = entries.filter(Boolean);
+    }
+    return onSave(patch);
+  });
 
   /**
    * Trésorerie disponible à l'étape 4 de la séquence de fin de match
@@ -2730,7 +2707,7 @@ export function PostMatchPanel({
                   team={c.team}
                   value={c.motmVal}
                   onChange={(id) => setMotmSide(c.side, id)}
-                  disabled={disabled}
+                  disabled={disabled || !editableSides.includes(c.side)}
                   testId={`motm-${c.side}`}
                 />
               </label>
@@ -2742,7 +2719,7 @@ export function PostMatchPanel({
                   min={0}
                   value={c.win}
                   onChange={(e) => c.setWin(e.target.value)}
-                  disabled={disabled}
+                  disabled={disabled || !editableSides.includes(c.side)}
                   placeholder="auto"
                   data-testid={`winnings-${c.side}`}
                   className="mt-1 block w-full rounded border px-2 py-2 text-sm"
@@ -2766,7 +2743,7 @@ export function PostMatchPanel({
                     type="number"
                     value={c.rb}
                     onChange={(e) => c.setRb(e.target.value)}
-                    disabled={disabled}
+                    disabled={disabled || !editableSides.includes(c.side)}
                     placeholder="0"
                     data-testid={`ranking-bonus-${c.side}`}
                     className="mt-1 block w-full rounded border px-2 py-2 text-sm"
@@ -2789,7 +2766,7 @@ export function PostMatchPanel({
                 <select
                   value={c.fans}
                   onChange={(e) => c.setFans(Number(e.target.value))}
-                  disabled={disabled}
+                  disabled={disabled || !editableSides.includes(c.side)}
                   data-testid={`fans-${c.side}`}
                   className="mt-1 block w-full rounded border px-2 py-2 text-sm"
                 >
@@ -2865,7 +2842,7 @@ export function PostMatchPanel({
                   team={c.team}
                   entries={c.spp}
                   onChange={c.setSpp}
-                  disabled={disabled}
+                  disabled={disabled || !editableSides.includes(c.side)}
                   testId={`spp-bonus-${c.side}`}
                 />
               </div>
@@ -2906,7 +2883,7 @@ export function PostMatchPanel({
                 <PurchaseEditor
                   list={c.buy}
                   onChange={c.setBuy}
-                  disabled={disabled}
+                  disabled={disabled || !editableSides.includes(c.side)}
                   testId={`purchases-${c.side}`}
                   team={c.team}
                   treasuryBefore={c.treasuryBeforePurchases}
@@ -2975,7 +2952,7 @@ export function PostMatchPanel({
                   team={c.team}
                   ids={c.fired}
                   onChange={c.setFired}
-                  disabled={disabled}
+                  disabled={disabled || !editableSides.includes(c.side)}
                   testId={`fired-${c.side}`}
                 />
                 <p className="mt-1 text-[10px] text-slate-500">
@@ -2993,13 +2970,13 @@ export function PostMatchPanel({
                     c.buy.reduce((sum, p) => sum + (p.cost || 0), 0)
                   }
                   onAdd={(entry) => c.setCe([...c.ce, entry])}
-                  disabled={disabled}
+                  disabled={disabled || !editableSides.includes(c.side)}
                   testId={`expensive-mistake-${c.side}`}
                 />
                 <CostlyErrorEditor
                   list={c.ce}
                   onChange={c.setCe}
-                  disabled={disabled}
+                  disabled={disabled || !editableSides.includes(c.side)}
                   testId={`costly-${c.side}`}
                 />
               </div>
@@ -3008,11 +2985,12 @@ export function PostMatchPanel({
         ))}
       </div>
 
-      {!disabled && (
+      <DraftConflict draft={draft} />
+      {!readOnly && (
         <button
           type="button"
           onClick={save}
-          disabled={busy}
+          disabled={draft.busy || !draft.dirty || !!draft.conflict}
           data-testid="save-post-match"
           className="mt-3 rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
         >

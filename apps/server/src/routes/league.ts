@@ -196,6 +196,8 @@ import {
   type InducementsDoneBody,
   sheetSideSchema,
   type SheetSideBody,
+  validateMatchSheetSchema,
+  type ValidateMatchSheetBody,
   sheetViewQuerySchema,
   type SheetViewQuery,
 } from "../schemas/league-match-sheet.schemas";
@@ -403,6 +405,11 @@ function domainError(res: Response, e: unknown): void {
           : e.code === "already_validated" ||
               e.code === "not_validated" ||
               e.code === "invalid_status" ||
+              e.code === "sheet_conflict" ||
+              e.code === "sheet_reload_required" ||
+              e.code === "sheet_content_changed" ||
+              e.code === "sheet_event_duplicate" ||
+              e.code === "sheet_validation_failed" ||
               e.code === "invalidation_window_closed" ||
               e.code === "invalidation_failed" ||
               e.code === "raise_dead_not_allowed" ||
@@ -415,7 +422,7 @@ function domainError(res: Response, e: unknown): void {
             : 400;
     // Un refus qui porte des données (ex. les rencontres qui bloquent
     // l'ouverture) les sert avec son code : l'UI en a besoin pour agir.
-    if (e.details) {
+    if (e.details || e.code === "sheet_reload_required") {
       res.status(status).json({
         ...apiError(e.message),
         code: e.code,
@@ -2323,6 +2330,7 @@ export async function handleUpdatePreMatch(
       pairingId: req.params.pairingId,
       userId,
       payload: body,
+      requireVersion: true,
     });
     sendSuccess(res, sheet);
   } catch (e: unknown) {
@@ -2368,6 +2376,7 @@ export async function handleUpdatePostMatch(
       pairingId: req.params.pairingId,
       userId,
       payload: body,
+      requireVersion: true,
     });
     sendSuccess(res, sheet);
   } catch (e: unknown) {
@@ -2552,6 +2561,8 @@ export async function handleSubmitMatchSheet(
       pairingId: req.params.pairingId,
       userId,
       side: body.side,
+      ...(body.contentRevision !== undefined && { contentRevision: body.contentRevision }),
+      requireVersion: true,
     });
     sendSuccess(res, sheet);
   } catch (e: unknown) {
@@ -2586,10 +2597,13 @@ export async function handleValidateMatchSheet(
 ): Promise<void> {
   const userId = requireUserId(req, res);
   if (!userId) return;
+  const body: ValidateMatchSheetBody = req.body;
   try {
     const out = await validateByCommissioner({
       pairingId: req.params.pairingId,
       userId,
+      contentRevision: body?.contentRevision,
+      requireVersion: true,
     });
     sendSuccess(res, out);
   } catch (e: unknown) {
@@ -3466,6 +3480,7 @@ router.post(
 router.post(
   "/pairings/:pairingId/sheet/validate",
   authUser,
+  validate(validateMatchSheetSchema),
   handleValidateMatchSheet,
 );
 // Polish — invalidation post-validation (fenetre de correction) +

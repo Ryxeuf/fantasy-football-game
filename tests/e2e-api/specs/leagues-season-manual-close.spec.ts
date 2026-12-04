@@ -13,7 +13,7 @@
  */
 
 import { describe, it, expect, beforeEach } from "vitest";
-import { get, post, rawPost, unwrap, resetDb } from "../helpers/api";
+import { get, post, postSheet, rawPost, resetDb, unwrap } from "../helpers/api";
 import { seedAndLogin, createTeam } from "../helpers/factories";
 
 interface PairingDTO {
@@ -105,11 +105,13 @@ async function playPairing(
       kind: "touchdown",
       team: "home",
       actorPlayerId: scorer,
+      half: 1,
+      turn: i + 1,
     });
   }
-  await post(`${url}/submit`, homeToken, {});
-  await post(`${url}/submit`, awayToken, {});
-  await post(`${url}/validate`, commissionerToken, {});
+  await postSheet(`${url}/submit`, homeToken, {});
+  await postSheet(`${url}/submit`, awayToken, {});
+  await postSheet(`${url}/validate`, commissionerToken, {});
 }
 
 describe("E2E API — cloture manuelle de la saison", () => {

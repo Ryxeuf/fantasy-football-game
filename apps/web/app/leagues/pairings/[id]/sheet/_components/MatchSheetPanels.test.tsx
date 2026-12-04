@@ -1609,7 +1609,7 @@ describe("PreMatchPanel — Prières à Nuffle (D16)", () => {
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({
         prayersHome: [{ roll: 3, prayerId: "stiletto" }],
-        prayersAway: [],
+        base: { prayersHome: [] },
       }),
     );
   });
@@ -2013,6 +2013,7 @@ describe("PostMatchPanel — séquence d'après-match (E41)", () => {
     expect(screen.queryByTestId("ranking-bonus-home")).toBeNull();
     expect(screen.queryByTestId("ranking-bonus-away")).toBeNull();
     await act(async () => {
+      fireEvent.change(screen.getByTestId("winnings-home"), { target: { value: "40000" } });
       fireEvent.click(screen.getByTestId("save-post-match"));
     });
     const [payload] = onSave.mock.calls[0];

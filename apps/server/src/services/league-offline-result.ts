@@ -27,6 +27,8 @@
  */
 
 import { prisma } from "../prisma";
+import { isPrismaTransactionActive } from "../lib/prisma-transaction-context";
+import { withCompetitionResultLock } from "./competition-result-lock";
 import {
   applyCharacteristicReduction,
   isAtCharacteristicReductionFloor,
@@ -812,6 +814,11 @@ async function applyRankingBonus(
 export async function recordOfflineLeagueResult(
   input: RecordOfflineResultInput,
 ): Promise<RecordOfflineResultOutcome> {
+  if (isPrismaTransactionActive(prisma)) return applyOfflineLeagueResult(input);
+  return withCompetitionResultLock("league", input.pairingId, () => applyOfflineLeagueResult(input));
+}
+
+async function applyOfflineLeagueResult(input: RecordOfflineResultInput): Promise<RecordOfflineResultOutcome> {
   const pairing = (await prisma.leaguePairing.findUnique({
     where: { id: input.pairingId },
     include: {
@@ -998,6 +1005,7 @@ export async function recordOfflineLeagueResult(
       // recapitulatif d'affichage.
       hateRolls = out.rolls ?? [];
     } catch (e: unknown) {
+      if (isPrismaTransactionActive(prisma)) throw e;
       const msg = e instanceof Error ? e.message : "unknown";
       serverLog.error(
         `[league-offline-result] acquisition Haine echouee match=${match.id}: ${msg}`,
@@ -1013,6 +1021,7 @@ export async function recordOfflineLeagueResult(
     try {
       await input.applyAdvancements();
     } catch (e: unknown) {
+      if (isPrismaTransactionActive(prisma)) throw e;
       const msg = e instanceof Error ? e.message : "unknown";
       serverLog.error(
         `[league-offline-result] applyAdvancements failed match=${match.id}: ${msg}`,

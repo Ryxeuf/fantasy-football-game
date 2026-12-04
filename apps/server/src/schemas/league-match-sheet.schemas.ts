@@ -6,6 +6,8 @@ import { z } from "zod";
 
 export const addEventSchema = z
   .object({
+    mutationId: z.string().min(8).max(64).optional(),
+    confirmDuplicateOf: z.string().min(1).max(96).optional(),
     kind: z.enum([
       "kickoff",
       "touchdown",
@@ -110,6 +112,8 @@ const journeymenChoicesSchema = z
 
 export const preMatchSchema = z
   .object({
+    base: z.record(z.string(), z.unknown()).optional(),
+    contentRevision: z.number().int().nonnegative().optional(),
     weatherTable: z.string().max(64).optional().nullable(),
     weather: z.string().max(64).optional().nullable(),
     popularityHome: z.number().int().min(0).max(20).optional().nullable(),
@@ -145,7 +149,7 @@ export const preMatchSchema = z
     journeymenChoicesAway: journeymenChoicesSchema,
   })
   .refine(
-    (v) => Object.keys(v).length > 0,
+    (v) => Object.keys(v).some((key) => key !== "base" && key !== "contentRevision"),
     "Au moins un champ d'avant-match requis",
   );
 export type PreMatchBody = z.infer<typeof preMatchSchema>;
@@ -153,6 +157,10 @@ export type PreMatchBody = z.infer<typeof preMatchSchema>;
 // Polish — apres-match : override tresorerie, fans, erreurs couteuses,
 // achats, MVP.
 const MAX_GOLD = 10_000_000;
+const sheetSppBonus = z.array(z.object({
+  playerId: z.string().min(1),
+  spp: z.number().int().min(0).max(20),
+})).max(32);
 
 /**
  * Achat post-match. `position` (slug roster) et `staff` (sous-type)
@@ -247,6 +255,14 @@ const stagedAdvancementsSchema = z
 
 export const postMatchSchema = z
   .object({
+    base: z.record(z.string(), z.unknown()).optional(),
+    contentRevision: z.number().int().nonnegative().optional(),
+    motmHome: z.string().min(1).nullable().optional(),
+    motmAway: z.string().min(1).nullable().optional(),
+    sppBonusHome: sheetSppBonus.optional(),
+    sppBonusAway: sheetSppBonus.optional(),
+    firedPlayerIdsHome: z.array(z.string().min(1)).max(32).optional(),
+    firedPlayerIdsAway: z.array(z.string().min(1)).max(32).optional(),
     winningsHomeManual: z
       .number()
       .int()
@@ -316,7 +332,7 @@ export const postMatchSchema = z
     advancementsAway: stagedAdvancementsSchema,
   })
   .refine(
-    (v) => Object.keys(v).length > 0,
+    (v) => Object.keys(v).some((key) => key !== "base" && key !== "contentRevision"),
     "Au moins un champ d'apres-match requis",
   );
 export type PostMatchBody = z.infer<typeof postMatchSchema>;
@@ -366,9 +382,18 @@ export type HateChoicesBody = z.infer<typeof hateChoicesSchema>;
  */
 export const sheetSideSchema = z.preprocess(
   (v) => v ?? {},
-  z.object({ side: z.enum(["home", "away"]).optional() }),
+  z.object({
+    side: z.enum(["home", "away"]).optional(),
+    contentRevision: z.number().int().nonnegative().optional(),
+  }),
 );
 export type SheetSideBody = z.infer<typeof sheetSideSchema>;
+
+export const validateMatchSheetSchema = z.preprocess(
+  (value) => value ?? {},
+  z.object({ contentRevision: z.number().int().nonnegative().optional() }),
+);
+export type ValidateMatchSheetBody = z.infer<typeof validateMatchSheetSchema>;
 
 /** `GET /pairings/:pairingId/sheet?side=` — côté présenté au double propriétaire. */
 export const sheetViewQuerySchema = z

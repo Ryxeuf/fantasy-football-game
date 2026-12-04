@@ -39,6 +39,7 @@ import {
   inducementsDoneSchema,
   invalidateSheetSchema,
   sheetSideSchema,
+  validateMatchSheetSchema,
   sheetViewQuerySchema,
   postMatchSchema,
   preMatchSchema,
@@ -109,6 +110,7 @@ router.post(
 router.post(
   "/pairings/:pairingId/sheet/validate",
   authUser,
+  validate(validateMatchSheetSchema),
   handleValidateMatchSheet,
 );
 router.get(

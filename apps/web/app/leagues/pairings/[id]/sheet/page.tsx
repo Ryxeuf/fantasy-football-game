@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { apiRequest, ApiClientError } from "../../../../lib/api-client";
@@ -34,8 +34,6 @@ import {
   TeamIdentityBadges,
   RegisteredInducementsStrip,
   TeamValueStrip,
-  type PreMatchValues,
-  type PostMatchValues,
   type SheetTeam,
   type SheetJourneyman,
   type Inducement,
@@ -82,6 +80,7 @@ import {
 } from "./double-validation";
 import { RosterSection } from "./_components/RosterSection";
 import { useSheetAutoRefresh } from "./use-sheet-auto-refresh";
+import type { SheetDraftPatch } from "./use-sheet-draft";
 import {
   ownsBothSides,
   parseSideParam,
@@ -196,6 +195,7 @@ interface SheetResponse {
     id: string;
     status: string;
     /** Soumissions des coachs (ISO). Lues par la double validation. */
+    contentRevision?: number;
     submittedByHomeAt?: string | null;
     submittedByAwayAt?: string | null;
     events?: MatchEvent[];
@@ -458,6 +458,10 @@ export default function MatchSheetPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [preDirty, setPreDirty] = useState(false);
+  const [postDirty, setPostDirty] = useState(false);
+  const requestSequence = useRef(0);
+  const writing = useRef(false);
 
   // Formulaire d'ajout d'event.
   const [kind, setKind] = useState<EventKind>("touchdown");
@@ -471,6 +475,8 @@ export default function MatchSheetPage() {
   const [kickoffEvent, setKickoffEvent] = useState("");
   const [eventHalf, setEventHalf] = useState<1 | 2>(1);
   const [eventTurn, setEventTurn] = useState<string>("");
+  const eventAttempt = useRef<{ payload: string; id: string } | null>(null);
+  const [possibleDuplicate, setPossibleDuplicate] = useState<{ id: string; payload: string } | null>(null);
 
   // Double propriétaire : côté pour lequel il saisit, persistant dans l'URL
   // (`?side=`). Lu à l'initialisation (pas de `useSearchParams` : la page
@@ -491,35 +497,20 @@ export default function MatchSheetPage() {
     "before" | "during" | "after" | "advancements"
   >("before");
 
-  // `silent` : relecture de fond (retour sur l'onglet, minuteur) — ni écran
-  // de chargement (il démonterait la saisie en cours), ni message d'erreur.
   const load = useCallback(
-    async (opts: { silent?: boolean } = {}) => {
-      const path = `/leagues/pairings/${pairingId}/sheet${
-        selectedSide ? `?side=${selectedSide}` : ""
-      }`;
-      if (opts.silent) {
-        try {
-          const res = await apiRequest<SheetResponse>(path);
-          setData(res);
-        } catch {
-          // Best-effort : la prochaine relecture réessaiera.
-        }
-        return;
-      }
-      setLoading(true);
-      setError(null);
+    async ({ silent = false }: { silent?: boolean } = {}) => {
+      const sequence = ++requestSequence.current;
+      const path = `/leagues/pairings/${pairingId}/sheet${selectedSide ? `?side=${selectedSide}` : ""}`;
+      if (!silent) setError(null);
       try {
         const res = await apiRequest<SheetResponse>(path);
-        setData(res);
+        if (sequence === requestSequence.current) setData(res);
       } catch (e: unknown) {
-        if (e instanceof ApiClientError && e.status === 404) {
-          setData(null);
-        } else {
-          setError(e instanceof Error ? e.message : "Erreur");
-        }
+        if (sequence !== requestSequence.current || silent) return;
+        if (e instanceof ApiClientError && e.status === 404) setData(null);
+        else setError(e instanceof Error ? e.message : "Erreur");
       } finally {
-        setLoading(false);
+        if (sequence === requestSequence.current) setLoading(false);
       }
     },
     [pairingId, selectedSide],
@@ -529,21 +520,35 @@ export default function MatchSheetPage() {
     void load();
   }, [load]);
 
-  const run = useCallback(
+  const performWrite = useCallback(
     async (fn: () => Promise<unknown>) => {
+      if (writing.current) return new Error("Un enregistrement est déjà en cours.");
+      writing.current = true;
+      requestSequence.current += 1;
       setBusy(true);
       setError(null);
       try {
         await fn();
-        await load();
-      } catch (e: unknown) {
-        setError(e instanceof Error ? e.message : "Erreur");
+        await load({ silent: true });
+        return undefined;
+      } catch (cause: unknown) {
+        const error = cause instanceof Error ? cause : new Error("Erreur");
+        if (error instanceof ApiClientError && error.status === 409) {
+          await load({ silent: true });
+        }
+        setError(error.message);
+        return error;
       } finally {
+        writing.current = false;
         setBusy(false);
       }
     },
     [load],
   );
+
+  const run = useCallback(async (fn: () => Promise<unknown>) => {
+    await performWrite(fn);
+  }, [performWrite]);
 
   // Refus d'ouverture (rencontre antérieure non close) : montré à part, avec
   // les rencontres à valider d'abord et, pour le commissaire, « forcer ».
@@ -576,54 +581,6 @@ export default function MatchSheetPage() {
       }),
     );
 
-  const addEvent = () =>
-    run(() =>
-      apiRequest(`/leagues/pairings/${pairingId}/sheet/events`, {
-        method: "POST",
-        body: JSON.stringify({
-          kind,
-          team,
-          actorPlayerId: actorPlayerId || undefined,
-          // A62 — pas de cible pour les évènements qui n'en portent pas.
-          // FDM — sur une passe réussie, ce champ porte le réceptionneur
-          // (coéquipier) au lieu d'une cible adverse — sauf en saisie
-          // simplifiée, qui ne le demande pas.
-          targetPlayerId:
-            hasTargetField(kind) &&
-            (profile.passReceiver || !RECEIVER_BEARING_KINDS.has(kind))
-              ? targetPlayerId || undefined
-              : undefined,
-          injurySeverity:
-            profile.injuryDetails && INJURY_BEARING_KINDS.has(kind)
-              ? injurySeverity || undefined
-              : undefined,
-          half: profile.halfAndTurn ? eventHalf : undefined,
-          turn:
-            profile.halfAndTurn && eventTurn ? Number(eventTurn) : undefined,
-          // A68 — la Séquelle porte la caractéristique affectée.
-          // A56 — le coup d'envoi porte le résultat de la table 2D6.
-          // Saisie simplifiée : une agression n'est retenue que si elle SORT
-          // sa cible, marquée faute de gravité à saisir.
-          meta:
-            profile.markAggressionEliminated && kind === "aggression"
-              ? { eliminated: true }
-              : profile.injuryDetails &&
-                  injurySeverity === "stat_loss" &&
-                  injuryStat
-                ? { stat: injuryStat }
-                : kind === "kickoff" && kickoffEvent
-                  ? { kickoffEvent }
-                  : undefined,
-        }),
-      }),
-    ).then(() => {
-      setActorPlayerId("");
-      setTargetPlayerId("");
-      setInjurySeverity("");
-      setInjuryStat("");
-      setKickoffEvent("");
-    });
-
   const removeEvent = (eventId: string) =>
     run(() =>
       apiRequest(`/leagues/pairings/${pairingId}/sheet/events/${eventId}`, {
@@ -637,7 +594,10 @@ export default function MatchSheetPage() {
     run(() =>
       apiRequest(`/leagues/pairings/${pairingId}/sheet/submit`, {
         method: "POST",
-        body: JSON.stringify(mySide ? { side: mySide } : {}),
+        body: JSON.stringify({
+          ...(mySide && { side: mySide }),
+          contentRevision: data?.sheet.contentRevision,
+        }),
       }),
     );
   const unsubmit = () =>
@@ -651,6 +611,7 @@ export default function MatchSheetPage() {
     run(() =>
       apiRequest(`/leagues/pairings/${pairingId}/sheet/validate`, {
         method: "POST",
+        body: JSON.stringify({ contentRevision: data?.sheet.contentRevision }),
       }),
     );
 
@@ -672,9 +633,10 @@ export default function MatchSheetPage() {
       return apiRequest(`/leagues/pairings/${pairingId}/sheet/pre-match`, {
         method: "PATCH",
         body: JSON.stringify(
-          side === "home"
-            ? { journeymenChoicesHome: next }
-            : { journeymenChoicesAway: next },
+          {
+          contentRevision: data?.sheet.contentRevision,
+          ...(side === "home" ? { journeymenChoicesHome: next } : { journeymenChoicesAway: next }),
+        },
         ),
       });
     });
@@ -705,78 +667,27 @@ export default function MatchSheetPage() {
       }),
     );
 
-  const savePreMatch = (v: PreMatchValues) =>
-    run(() =>
+  const savePreMatch = (patch: SheetDraftPatch) =>
+    performWrite(() =>
       apiRequest(`/leagues/pairings/${pairingId}/sheet/pre-match`, {
         method: "PATCH",
-        // Saisie simplifiée : le panneau ne montre que le forfait, il
-        // n'envoie que lui — le serveur fusionne, rien d'autre ne bouge.
-        body: JSON.stringify(
-          profile.preMatch === "forfeit-only"
-            ? { forfeitSide: v.forfeitSide }
-            : {
-                weatherTable: v.weatherTable || null,
-                weather: v.weather || null,
-                forfeitSide: v.forfeitSide,
-                tossWinner: v.tossWinner,
-                tossChoice: v.tossChoice,
-                popularityHome: v.popularityHome,
-                popularityAway: v.popularityAway,
-                // Coupe en `build` / `none` : l'avant-match ne vend rien, on
-                // n'envoie donc aucune sélection (le serveur la refuserait).
-                // Sinon, seulement les côtés que le viewer saisit : renvoyer
-                // la liste adverse l'écraserait avec une copie périmée.
-                ...(preMatchInducementsLocked(data)
-                  ? {}
-                  : {
-                      ...(inducementSides.includes("home")
-                        ? { inducementsHome: v.inducementsHome }
-                        : {}),
-                      ...(inducementSides.includes("away")
-                        ? { inducementsAway: v.inducementsAway }
-                        : {}),
-                    }),
-                prayersHome: v.prayersHome,
-                prayersAway: v.prayersAway,
-              },
-        ),
+        body: JSON.stringify(patch),
       }),
     );
 
   // Ordre d'achat : « J'ai fini mes achats » du favori (ou son retrait).
   // Relecture SILENCIEUSE : une saisie d'avant-match en cours reste à l'écran.
-  const saveInducementsDone = async (side: "home" | "away", done: boolean) => {
-    setError(null);
-    try {
-      await apiRequest(`/leagues/pairings/${pairingId}/sheet/inducements-done`, {
-        method: "POST",
-        body: JSON.stringify({ side, done }),
-      });
-      await load({ silent: true });
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Erreur");
-    }
-  };
+  const saveInducementsDone = (side: "home" | "away", done: boolean) =>
+    run(() => apiRequest(`/leagues/pairings/${pairingId}/sheet/inducements-done`, {
+      method: "POST",
+      body: JSON.stringify({ side, done }),
+    }));
 
-  const savePostMatch = (v: PostMatchValues) =>
-    run(() =>
+  const savePostMatch = (patch: SheetDraftPatch) =>
+    performWrite(() =>
       apiRequest(`/leagues/pairings/${pairingId}/sheet/post-match`, {
         method: "PATCH",
-        body: JSON.stringify({
-          winningsHomeManual: v.winningsHomeManual,
-          winningsAwayManual: v.winningsAwayManual,
-          dedicatedFansDeltaHome: v.dedicatedFansDeltaHome,
-          dedicatedFansDeltaAway: v.dedicatedFansDeltaAway,
-          rankingBonusHome: v.rankingBonusHome,
-          rankingBonusAway: v.rankingBonusAway,
-          sppBonus: v.sppBonus,
-          motmPlayerIds: v.motmPlayerIds,
-          costlyErrorsHome: v.costlyErrorsHome,
-          costlyErrorsAway: v.costlyErrorsAway,
-          purchasesHome: v.purchasesHome,
-          purchasesAway: v.purchasesAway,
-          firedPlayerIds: v.firedPlayerIds,
-        }),
+        body: JSON.stringify(patch),
       }),
     );
 
@@ -790,9 +701,10 @@ export default function MatchSheetPage() {
       apiRequest(`/leagues/pairings/${pairingId}/sheet/post-match`, {
         method: "PATCH",
         body: JSON.stringify(
-          side === "home"
-            ? { advancementsHome: entries }
-            : { advancementsAway: entries },
+          {
+          contentRevision: data?.sheet.contentRevision,
+          ...(side === "home" ? { advancementsHome: entries } : { advancementsAway: entries }),
+        },
         ),
       }),
     );
@@ -931,6 +843,73 @@ export default function MatchSheetPage() {
   const hateTeamNames: Record<string, string> = {};
   if (home?.teamId) hateTeamNames[home.teamId] = home.name ?? "Domicile";
   if (away?.teamId) hateTeamNames[away.teamId] = away.name ?? "Extérieur";
+  const eventPayload = {
+    kind,
+    team,
+    actorPlayerId: actorPlayerId || undefined,
+    // A62 — pas de cible pour les évènements qui n'en portent pas.
+    // FDM — sur une passe réussie, ce champ porte le réceptionneur
+    // (coéquipier) au lieu d'une cible adverse — sauf en saisie
+    // simplifiée, qui ne le demande pas.
+    targetPlayerId:
+      hasTargetField(kind) &&
+      (profile.passReceiver || !RECEIVER_BEARING_KINDS.has(kind))
+        ? targetPlayerId || undefined
+        : undefined,
+    injurySeverity:
+      profile.injuryDetails && INJURY_BEARING_KINDS.has(kind)
+        ? injurySeverity || undefined
+        : undefined,
+    half: profile.halfAndTurn ? eventHalf : undefined,
+    turn:
+      profile.halfAndTurn && eventTurn ? Number(eventTurn) : undefined,
+    // A68 — la Séquelle porte la caractéristique affectée.
+    // A56 — le coup d'envoi porte le résultat de la table 2D6.
+    // Saisie simplifiée : une agression n'est retenue que si elle SORT
+    // sa cible, marquée faute de gravité à saisir.
+    meta:
+      profile.markAggressionEliminated && kind === "aggression"
+        ? { eliminated: true }
+        : profile.injuryDetails &&
+            injurySeverity === "stat_loss" &&
+            injuryStat
+          ? { stat: injuryStat }
+          : kind === "kickoff" && kickoffEvent
+            ? { kickoffEvent }
+            : undefined,
+  };
+  const formattedEventPayload = JSON.stringify(eventPayload);
+  const duplicateInJournal = events.find((event) => event.id === possibleDuplicate?.id);
+
+  const addEvent = async (confirmDuplicateOf?: string) => {
+    if (writing.current) return;
+    if (eventAttempt.current?.payload !== formattedEventPayload) {
+      eventAttempt.current = { payload: formattedEventPayload, id: crypto.randomUUID() };
+    }
+    const mutationId = eventAttempt.current.id;
+    setPossibleDuplicate(null);
+    const error = await performWrite(() =>
+      apiRequest(`/leagues/pairings/${pairingId}/sheet/events`, {
+        method: "POST",
+        body: JSON.stringify({ ...eventPayload, mutationId, confirmDuplicateOf }),
+      }),
+    );
+    if (error instanceof ApiClientError && error.code === "sheet_event_duplicate") {
+      const details = error.details as { event?: { id?: string } } | undefined;
+      if (details?.event?.id) {
+        setPossibleDuplicate({ id: details.event.id, payload: formattedEventPayload });
+      }
+    }
+    if (!error) {
+      eventAttempt.current = null;
+      setActorPlayerId("");
+      setTargetPlayerId("");
+      setInjurySeverity("");
+      setInjuryStat("");
+      setKickoffEvent("");
+    }
+  };
+
   const role = data?.viewerRole ?? "none";
   // `myTeamId` doit refléter l'équipe possédée par le viewer, y compris quand
   // il est commissaire ET participant (viewerRole="commissioner"). On lit
@@ -1017,12 +996,10 @@ export default function MatchSheetPage() {
       : mySide
         ? [mySide]
         : [];
-  // Avant-match ouvert : relecture au retour sur l'onglet et toutes les ~15 s
-  // (les achats du favori changent le budget de l'outsider).
   useSheetAutoRefresh(
-    tab === "before" && data !== null && editable && (isCoach || isCommissioner),
+    data !== null && editable && (isCoach || isCommissioner),
     () => {
-      if (!busy) void load({ silent: true });
+      if (!writing.current) void load({ silent: true });
     },
   );
 
@@ -1459,8 +1436,9 @@ export default function MatchSheetPage() {
       </nav>
 
       {/* AVANT-MATCH */}
-      {tab === "before" &&
+      {(tab === "before" || preDirty) &&
         (isCoach || isCommissioner ? (
+          <div hidden={tab !== "before"}>
           <PreMatchPanel
             initial={{
               weatherTable: data.sheet.weatherTable ?? "",
@@ -1481,6 +1459,7 @@ export default function MatchSheetPage() {
             awayFans={away?.dedicatedFans ?? null}
             disabled={!editable}
             onSave={savePreMatch}
+            onDirtyChange={setPreDirty}
             reference={data.reference}
             forfeitOnly={profile.preMatch === "forfeit-only"}
             cupBudget={isCup}
@@ -1489,6 +1468,7 @@ export default function MatchSheetPage() {
             inducementOrder={data.inducementOrder ?? null}
             onInducementsDone={saveInducementsDone}
           />
+          </div>
         ) : (
           <p className="rounded-lg border bg-white p-4 text-sm text-slate-500">
             L&apos;avant-match est réservé aux coachs et au commissaire.
@@ -1531,7 +1511,7 @@ export default function MatchSheetPage() {
 
           {/* Bloc de saisie EN PREMIER : éviter de scroller toute la timeline. */}
           {canEdit && (
-            <div className="space-y-2 rounded border bg-slate-50/60 p-3">
+            <fieldset disabled={busy} className="min-w-0 space-y-2 rounded border bg-slate-50/60 p-3">
               <h3 className="text-xs font-semibold text-slate-600">
                 Ajouter un évènement
               </h3>
@@ -1731,7 +1711,7 @@ export default function MatchSheetPage() {
               <button
                 type="button"
                 className="rounded bg-blue-600 px-3 py-2 text-sm text-white disabled:opacity-50"
-                onClick={addEvent}
+                onClick={() => void addEvent()}
                 disabled={
                   busy ||
                   (profile.injuryDetails &&
@@ -1742,7 +1722,33 @@ export default function MatchSheetPage() {
               >
                 Ajouter l&apos;évènement
               </button>
-            </div>
+              {possibleDuplicate?.payload === formattedEventPayload && (
+                <div role="alert" className="space-y-2 rounded border border-amber-400 bg-amber-50 p-2 text-sm">
+                  <p>Un évènement similaire figure déjà dans le journal. Gardez les deux entrées si elles correspondent à deux actions distinctes.</p>
+                  {duplicateInJournal && (
+                    <p className="font-medium">
+                      {[
+                        profile.eventKinds.find(({ value }) => value === duplicateInJournal.kind)?.label,
+                        duplicateInJournal.team === "home" ? home?.name : away?.name,
+                        duplicateInJournal.actorPlayerId && playerName(
+                          duplicateInJournal.team === "home" ? home : away,
+                          duplicateInJournal.actorPlayerId,
+                        ),
+                        duplicateInJournal.meta?.turn && `tour ${duplicateInJournal.meta.turn}`,
+                      ].filter(Boolean).join(" · ")}
+                    </p>
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" className="rounded border px-2 py-1" onClick={() => setPossibleDuplicate(null)}>
+                      Annuler l’ajout
+                    </button>
+                    <button type="button" className="rounded border px-2 py-1" disabled={busy} onClick={() => void addEvent(possibleDuplicate.id)}>
+                      Ajouter une action distincte
+                    </button>
+                  </div>
+                </div>
+              )}
+            </fieldset>
           )}
 
           {/* Timeline chronologique (colorée par équipe). */}
@@ -1889,9 +1895,9 @@ export default function MatchSheetPage() {
 
       {/* FIN DU MATCH — hors coupe (aucun effet d'après-match). */}
       {!isCup &&
-        tab === "after" &&
+        (tab === "after" || postDirty) &&
         (isCoach || isCommissioner ? (
-          <div className="space-y-3">
+          <div hidden={tab !== "after"} className="space-y-3">
             {/* Haine (X) : le D6 est lancé SERVEUR à la validation. Sans ce
             panneau, le trait apparaîtrait sur la fiche du joueur sans
             explication — et un jet raté ne laisserait aucune trace. Il vit
@@ -1948,6 +1954,8 @@ export default function MatchSheetPage() {
               away={away}
               disabled={!editable}
               onSave={savePostMatch}
+              editableSides={inducementSides}
+              onDirtyChange={setPostDirty}
               computedSpp={computedSpp}
               autoWinnings={{
                 home: data.sheet.winningsHome ?? 0,
@@ -2148,7 +2156,7 @@ export default function MatchSheetPage() {
               type="button"
               className="rounded bg-green-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
               onClick={submit}
-              disabled={busy}
+              disabled={busy || preDirty || postDirty}
               data-testid="submit-sheet"
             >
               {bothSidesOwned && mySide
@@ -2175,7 +2183,7 @@ export default function MatchSheetPage() {
               type="button"
               className="rounded bg-amber-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
               onClick={validate}
-              disabled={busy || pendingSides.length > 0}
+              disabled={busy || preDirty || postDirty || pendingSides.length > 0}
               title={pendingLabel || undefined}
               data-testid="validate-sheet"
             >
