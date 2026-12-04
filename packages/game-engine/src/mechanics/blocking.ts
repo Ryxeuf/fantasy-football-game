@@ -24,7 +24,8 @@ import { createLogEntry } from '../utils/logging';
 import { canTeamBlitz } from '../core/game-state';
 import { performInjuryRoll, handleSentOff, handleInjuryByCrowd } from './injury';
 import { shouldConvertBothDownToPushBack, isJuggernautActiveForBlock } from './juggernaut';
-import { bounceBall, checkTouchdowns } from './ball';
+import { bounceBall, checkTouchdowns, settleLooseBall, throwInBall } from './ball';
+import { applyApothecaryChoice } from './apothecary';
 import {
   isStandFirmActiveForBlock,
   isStandFirmActiveForChainPush,
@@ -42,9 +43,21 @@ export interface BlockPushChoices {
     standFirm: boolean,
     sidestepSquares: Position[],
   ): PushSkillChoice | undefined;
-  chooseDirection(state: GameState, pending: NonNullable<GameState['pendingPushChoice']>): Position;
+  chooseDirection(
+    state: GameState, pending: NonNullable<GameState['pendingPushChoice']>, chained: boolean,
+  ): Position;
   chooseFend(state: GameState, player: Player): boolean;
+  chooseCrowdApothecary(state: GameState, team: TeamId): boolean;
   chooseFollowUp(state: GameState, pending: NonNullable<GameState['pendingFollowUpChoice']>): boolean;
+}
+
+interface InteractiveChainPush {
+  choices: BlockPushChoices;
+  attacker: Player;
+  block: BlockDiceResult;
+  pusher?: Player;
+  ancestors?: ReadonlySet<string>;
+  recordBallOut(player: Player, outside: Position): void;
 }
 
 function choosePushSkill(
@@ -83,16 +96,16 @@ export function applyChainPush(
   pushedPlayerId: string,
   direction: Position,
   rng: RNG,
-  choices?: BlockPushChoices,
-  directAttacker?: Player,
+  interactive?: InteractiveChainPush,
 ): GameState {
   const pushed = state.players.find(p => p.id === pushedPlayerId);
   if (!pushed) return state;
 
   // Stand Firm : un joueur debout avec Stand Firm peut refuser d'etre pousse
   // en chaine. Le chain stoppe ici, personne ne bouge.
-  const skill = choices && !directAttacker ? choosePushSkill(state, pushed, choices) : undefined;
-  if (skill?.kind === 'stand-firm' || (!choices && isStandFirmActiveForChainPush(pushed))) {
+  const directAttacker = interactive && !interactive.pusher ? interactive.attacker : undefined;
+  const skill = interactive?.pusher ? choosePushSkill(state, pushed, interactive.choices) : undefined;
+  if (skill?.kind === 'stand-firm' || (!interactive && isStandFirmActiveForChainPush(pushed))) {
     const standFirmLog = createLogEntry(
       'action',
       `${pushed.name} utilise Stand Firm : refuse d'etre pousse en chaine`,
@@ -103,6 +116,12 @@ export function applyChainPush(
     return { ...state, gameLog: [...state.gameLog, standFirmLog] };
   }
 
+  if (interactive?.pusher && !skill) {
+    const standard = chooseStandardPush(state, interactive.pusher, pushed, interactive, true);
+    if (!standard.direction) return standard.state;
+    state = standard.state;
+    direction = standard.direction;
+  }
   const newPos = skill?.kind === 'sidestep' ? skill.square : {
     x: pushed.pos.x + direction.x,
     y: pushed.pos.y + direction.y,
@@ -120,6 +139,7 @@ export function applyChainPush(
     );
     const newState = { ...state, gameLog: [...state.gameLog, surfLog] };
     if (pushed.hasBall) {
+      interactive?.recordBallOut(pushed, newPos);
       newState.players = newState.players.map(p =>
         p.id === pushedPlayerId ? { ...p, hasBall: false } : p
       );
@@ -141,7 +161,13 @@ export function applyChainPush(
       pushed.team === 'A' ? 'B' : 'A'
     );
     newState = { ...newState, gameLog: [...newState.gameLog, chainLog] };
-    newState = applyChainPush(newState, occupant.id, direction, rng, choices);
+    newState = applyChainPush(
+      newState, occupant.id, direction, rng, interactive && {
+        ...interactive,
+        pusher: pushed,
+        ancestors: new Set([...(interactive.ancestors ?? []), pushed.id]),
+      },
+    );
 
     // Si la case de destination est toujours occupee (p.ex. Stand Firm du
     // chain target qui refuse de bouger), on ne peut pas pousser le joueur
@@ -1035,7 +1061,6 @@ function stripBallOnPushBack(
   state: GameState,
   attacker: Player,
   target: Player,
-  rng: RNG,
 ): GameState {
   const attackerHasStripBall =
     attacker.skills.includes('strip-ball') ||
@@ -1051,7 +1076,7 @@ function stripBallOnPushBack(
       attacker.team,
       { skill: 'strip-ball' },
     );
-    state = {
+    return {
       ...state,
       players: state.players.map(p =>
         p.id === target.id ? { ...p, hasBall: false } : p,
@@ -1059,9 +1084,45 @@ function stripBallOnPushBack(
       ball: { ...target.pos },
       gameLog: [...state.gameLog, stripLog],
     };
-    return bounceBall(state, rng);
   }
   return state;
+}
+
+function chooseStandardPush(
+  state: GameState,
+  pusher: Player,
+  target: Player,
+  { attacker, block, choices, ancestors }: InteractiveChainPush,
+  chained: boolean,
+): { state: GameState; direction?: Position } {
+  const square = (dir: Position) => ({ x: target.pos.x + dir.x, y: target.pos.y + dir.y });
+  const directions = getPushDirections(pusher.pos, target.pos).filter(dir =>
+    !state.players.some(player => ancestors?.has(player.id) && samePos(player.pos, square(dir))),
+  );
+  if (!directions.length) return { state };
+  const onPitch = (dir: Position) => inBounds(state, square(dir));
+  const playable = directions.filter(onPitch);
+  const free = playable.filter(dir => !isPositionOccupied(state, square(dir)));
+  const crowd = directions.find(dir => !onPitch(dir));
+  if (!free.length && playable.length < 2 && crowd) return { state, direction: crowd };
+  const availableDirections = free.length ? free : playable;
+  if (availableDirections.length === 1) return { state, direction: availableDirections[0] };
+  const log = createLogEntry(
+    'action', `${attacker.name} doit choisir la direction de poussée pour ${target.name}`,
+    attacker.id, attacker.team,
+  );
+  state = { ...state, gameLog: [...state.gameLog, log] };
+  const direction = choices.chooseDirection(state, {
+    attackerId: attacker.id,
+    targetId: target.id,
+    availableDirections,
+    blockResult: block.result,
+    offensiveAssists: block.offensiveAssists,
+    defensiveAssists: block.defensiveAssists,
+    totalStrength: block.totalStrength,
+    targetStrength: block.targetStrength,
+  }, chained);
+  return { state, direction };
 }
 
 function resolveInteractivePush(
@@ -1076,10 +1137,16 @@ function resolveInteractivePush(
     (block.result === 'STUMBLE' && !checkDodgeNegatesStumble(target, attacker, state));
   const skill = choosePushSkill(state, target, choices, attacker);
   const standFirm = skill?.kind === 'stand-firm';
-  const positionFrom = (direction: Position) => ({
-    x: target.pos.x + direction.x,
-    y: target.pos.y + direction.y,
-  });
+  let ballOut: Position | undefined;
+  let ballCarrierSurfTurnover = false;
+  const interactive: InteractiveChainPush = {
+    attacker, block, choices,
+    ancestors: new Set([attacker.id]),
+    recordBallOut(player, outside) {
+      ballOut = outside;
+      ballCarrierSurfTurnover = player.team === state.currentPlayer;
+    },
+  };
   const log = (...args: Parameters<typeof createLogEntry>) => {
     state = { ...state, gameLog: [...state.gameLog, createLogEntry(...args)] };
   };
@@ -1091,56 +1158,41 @@ function resolveInteractivePush(
     if (skill?.kind === 'sidestep') {
       destination = skill.square;
     } else {
-      const directions = getPushDirections(attacker.pos, target.pos);
-      const onPitch = directions.filter(dir => inBounds(state, positionFrom(dir)));
-      const free = onPitch.filter(dir => !isPositionOccupied(state, positionFrom(dir)));
-      const availableDirections = free.length > 0 ? free : onPitch;
-      let direction = availableDirections[0] ?? directions[0];
-      if (availableDirections.length > 1) {
-        log('action', `${attacker.name} doit choisir la direction de poussée pour ${target.name}`,
-          attacker.id, attacker.team);
-        direction = choices.chooseDirection(state, {
-          attackerId: attacker.id,
-          targetId: target.id,
-          availableDirections,
-          blockResult: block.result,
-          offensiveAssists: block.offensiveAssists,
-          defensiveAssists: block.defensiveAssists,
-          totalStrength: block.totalStrength,
-          targetStrength: block.targetStrength,
-        });
-      }
-      destination = positionFrom(direction);
+      const standard = chooseStandardPush(state, attacker, target, interactive, false);
+      state = standard.state;
+      if (!standard.direction) return state;
+      destination = { x: target.pos.x + standard.direction.x, y: target.pos.y + standard.direction.y };
     }
     state = applyChainPush(state, target.id, {
       x: destination.x - target.pos.x, y: destination.y - target.pos.y,
-    }, rng, choices, attacker);
+    }, rng, interactive);
   }
 
   const pushed = state.players.find(player => player.id === target.id && inBounds(state, player.pos));
   const moved = !pushed || !samePos(pushed.pos, target.pos);
+  const victim = knockdown && pushed ? { ...pushed, stunned: true } : undefined;
+  let strippedBall = false;
   if (moved && pushed) {
     log('action', `${target.name} repoussé vers (${destination.x}, ${destination.y}) par ${attacker.name}`,
       attacker.id, attacker.team);
   }
-  if (pushed && knockdown) {
-    const victim = { ...pushed, stunned: true };
+  if (victim) {
     state = { ...state, players: state.players.map(player => player.id === victim.id ? victim : player) };
     const detail = block.result === 'POW' ? ' (Défenseur Plaqué)' : '';
     log('action', `${target.name} est mis au sol par ${attacker.name}${detail}`, attacker.id, attacker.team);
     state = dropBallFromCurrentSquare(state, victim.id);
-    state = armorAndInjuryWithMightyBlow(state, victim, attacker, rng);
-    if (victim.hasBall) state = bounceBall(state, rng);
   } else if (pushed && (moved || (standFirm && isSeason2Rules(state.ruleset))) &&
     !hasSkill(pushed, 'sure-hands')) {
-    state = stripBallOnPushBack(state, attacker, pushed, rng);
+    const stripped = stripBallOnPushBack(state, attacker, pushed);
+    strippedBall = stripped !== state;
+    state = stripped;
   }
 
   state = checkTouchdowns(state);
   if (state.gamePhase !== 'playing') return state;
 
   const frenzy = hasFrenzy(attacker);
-  const fend = moved && !knockdown && !state.hypnotizedPlayers?.includes(target.id) &&
+  const fend = moved && !state.hypnotizedPlayers?.includes(target.id) &&
     isFendActiveForFollowUp(state, attacker, target) && choices.chooseFend(state, target);
   if (fend) {
     log('action', `${target.name} utilise Fend : ${attacker.name} ne peut pas suivre`, target.id, target.team,
@@ -1165,8 +1217,25 @@ function resolveInteractivePush(
       log('action', `${attacker.name} ne suit pas ${target.name}`, attacker.id, attacker.team);
     }
   }
-  if (frenzy && !fend && !knockdown && pushed && !state.frenzySecondBlockTriggered?.includes(attacker.id)) {
-    state = { ...state, pendingFrenzyBlock: { attackerId: attacker.id, targetId: target.id } };
+  const secondBlock = frenzy && !fend && !knockdown && pushed && !ballCarrierSurfTurnover &&
+    !state.frenzySecondBlockTriggered?.includes(attacker.id);
+  // Une blessure dans la chaîne peut précéder un plaquage ou un second blocage.
+  if (state.pendingApothecary && (victim || secondBlock)) {
+    const useApothecary = choices.chooseCrowdApothecary(state, state.pendingApothecary.team);
+    state = applyApothecaryChoice(state, useApothecary, rng);
+  }
+  // La poursuite fixe les positions avant le jet d'armure et un éventuel rebond.
+  if (victim) {
+    state = armorAndInjuryWithMightyBlow(state, victim, attacker, rng);
+  }
+  if (victim?.hasBall || strippedBall) state = bounceBall(state, rng);
+  if (ballOut) state = throwInBall(state, ballOut, rng);
+  if (ballCarrierSurfTurnover) state = { ...state, isTurnover: true };
+  if (secondBlock) {
+    state = settleLooseBall(state, rng);
+    if (state.gamePhase === 'playing') {
+      state = { ...state, pendingFrenzyBlock: { attackerId: attacker.id, targetId: target.id } };
+    }
   }
   return checkTouchdowns(state);
 }
@@ -1175,11 +1244,11 @@ function resolveInteractivePush(
  * Gère le résultat PUSH_BACK
  */
 function handlePushBack(state: GameState, attacker: Player, target: Player, rng: RNG): GameState {
-  const stripped = stripBallOnPushBack(state, attacker, target, rng);
+  const stripped = stripBallOnPushBack(state, attacker, target);
   if (stripped !== state) {
     // Le dispatcher historique fait rebondir la balle depuis la case de départ.
     target = { ...target, hasBall: false };
-    state = stripped;
+    state = bounceBall(stripped, rng);
   }
 
   // Stand Firm : la cible peut refuser d'etre poussee. Elle reste sur sa case,

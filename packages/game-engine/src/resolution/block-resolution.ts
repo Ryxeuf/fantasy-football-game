@@ -5,6 +5,7 @@ import type { BlockPushChoices } from '../mechanics/blocking';
 import { canDumpOff, getDumpOffReceivers } from '../mechanics/dump-off';
 import { hasFrenzy } from '../mechanics/frenzy';
 import { needsActivationRoll } from '../mechanics/negative-traits';
+import { hasSkill } from '../skills/skill-effects';
 import { blockResultFromRoll } from '../utils/dice';
 import { validateMove } from '../utils/referee';
 import { resumeResolution, startResolution } from './command-runner';
@@ -61,22 +62,24 @@ function bindPushChoices(
       if (selected.kind === 'accept') return { kind: 'stand-firm' };
       if (selected.kind === 'square') return { kind: 'sidestep', square: selected.position };
     },
-    chooseDirection(state, pending) {
+    chooseDirection(state, pending, chained) {
       const target = state.players.find(player => player.id === pending.targetId);
       if (!target) throw new ResolutionIntegrityError('trace-divergence', 'Missing push target');
-      context.state = { ...state, pendingPushChoice: pending };
+      context.state = chained ? state : { ...state, pendingPushChoice: pending };
+      const optionId = (direction: Position) =>
+        chained ? `chain-${pushOptionId(direction)}` : pushOptionId(direction);
       const selected = decide({
-        rule: 'push-direction',
+        rule: chained ? 'chain-push-direction' : 'push-direction',
         coach: coachFor(state, pending.attackerId),
         required: true,
         options: pending.availableDirections.map(direction => ({
-          id: pushOptionId(direction),
+          id: optionId(direction),
           kind: 'square',
           position: { x: target.pos.x + direction.x, y: target.pos.y + direction.y },
         })),
       });
       const direction = pending.availableDirections.find(
-        option => pushOptionId(option) === selected.id
+        option => optionId(option) === selected.id
       );
       if (!direction)
         throw new ResolutionIntegrityError('trace-divergence', 'Missing push direction');
@@ -91,6 +94,20 @@ function bindPushChoices(
           required: false,
           options: [
             { id: 'fend', kind: 'accept' },
+            { id: 'decline', kind: 'decline' },
+          ],
+        }).kind === 'accept'
+      );
+    },
+    chooseCrowdApothecary(state, team) {
+      context.state = state;
+      return (
+        decide({
+          rule: 'crowd-apothecary',
+          coach: team,
+          required: false,
+          options: [
+            { id: 'use-apothecary', kind: 'accept' },
             { id: 'decline', kind: 'decline' },
           ],
         }).kind === 'accept'
@@ -235,7 +252,7 @@ function startBlock(
             state.pendingFrenzyBlock ||
             state.pendingMultipleBlock
         ) ||
-        (!interactivePush && hasFrenzy(attacker)) ||
+        (hasFrenzy(attacker) && (!interactivePush || hasSkill(target, 'dump-off'))) ||
         needsActivationRoll(state, attacker) ||
         (canDumpOff(state, target) && getDumpOffReceivers(state, target).length > 0);
       return !unsupported;
@@ -254,7 +271,7 @@ export function resumeBlockResolution(
   return resumeResolution(saved, actor, answer, blockRunner(rng, interactivePush));
 }
 
-/** Adapt a legacy BLOCK_CHOOSE, which identifies the face rather than the die. */
+/** Adapt legacy block moves to the distinct option IDs of each decision. */
 export function resumeLegacyBlockChoice(
   saved: unknown,
   actor: TeamId,
@@ -263,20 +280,16 @@ export function resumeLegacyBlockChoice(
   rng: RNG
 ): ResolutionResult {
   if (!isRecord(move)) return { status: 'rejected', code: 'invalid-option' };
-  let rule: string;
   let optionId: string;
   if (
     move.type === 'BLOCK_CHOOSE' &&
     typeof move.result === 'string' &&
     Object.hasOwn(BLOCK_DIE_FACE_INFO, move.result)
   ) {
-    rule = 'block-die-choice';
     optionId = move.result;
   } else if (move.type === 'PUSH_CHOOSE' && isPosition(move.direction)) {
-    rule = 'push-direction';
     optionId = pushOptionId(move.direction);
   } else if (move.type === 'FOLLOW_UP_CHOOSE' && typeof move.followUp === 'boolean') {
-    rule = 'follow-up';
     optionId = move.followUp ? 'follow' : 'stay';
   } else {
     return { status: 'rejected', code: 'invalid-option' };
@@ -291,17 +304,7 @@ export function resumeLegacyBlockChoice(
   if (move.playerId !== saved.command.playerId || move.targetId !== saved.command.targetId) {
     return { status: 'rejected', code: 'invalid-option' };
   }
-  if (saved.engineVersion === PUSH_RESOLUTION_VERSION && Array.isArray(saved.journal)) {
-    const pending = saved.journal.at(-1);
-    if (
-      isRecord(pending) &&
-      pending.kind === 'decision' &&
-      isRecord(pending.spec) &&
-      pending.spec.rule !== rule
-    ) {
-      return { status: 'rejected', code: 'invalid-option' };
-    }
-  } else if (rule !== 'block-die-choice') {
+  if (saved.engineVersion === BLOCK_RESOLUTION_VERSION && move.type !== 'BLOCK_CHOOSE') {
     return { status: 'rejected', code: 'invalid-option' };
   }
   return resumeBlockResolution(saved, actor, { ...token, optionId }, rng);

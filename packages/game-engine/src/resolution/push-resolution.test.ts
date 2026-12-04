@@ -147,9 +147,12 @@ describe('blocage, poussée et poursuite dans un même rejeu', () => {
 
   it('déplace une chaîne sans superposer de joueurs', () => {
     const initial = waiting(start(fixtureChain(false), rng(0.35)));
-    const afterPush = waiting(legacy(initial, push({ x: 1, y: 0 })));
+    const chained = waiting(legacy(initial, push({ x: 1, y: 0 })));
+    expect(chained.decision).toMatchObject({ rule: 'chain-push-direction', coach: 'A' });
+    const destination = { x: 13, y: 6 };
+    const afterPush = waiting(answer(chained, freeSquare(chained, destination), 'A'));
     const result = completed(legacy(afterPush, follow(true)));
-    expect(result.state.players.find(p => p.id === 'wall-7')?.pos).toEqual({ x: 13, y: 7 });
+    expect(result.state.players.find(p => p.id === 'wall-7')?.pos).toEqual(destination);
     expect(new Set(result.state.players.map(p => `${p.pos.x},${p.pos.y}`)).size).toBe(
       result.state.players.length
     );
@@ -226,10 +229,12 @@ describe('Frénésie, Stabilité et Glissade Contrôlée', () => {
     state.players[1].pos.x = 25;
     const initial = waiting(start(state, rng(0.75)));
     const square = freeSquare(initial, { x: 25, y: 8 });
-    const after = waiting(answer(initial, square, 'B', rng(0, 0)));
+    const after = waiting(answer(initial, square, 'B'));
     expect(after.state.players[1]).toMatchObject({ pos: { x: 25, y: 8 }, stunned: true });
+    expect(after.decision.rule).toBe('follow-up');
+    const result = completed(legacy(after, follow(true), rng(0, 0)));
     expect(
-      after.replay.journal.filter(entry => entry.kind === 'die').map(entry => entry.spec.purpose)
+      result.journal.filter(entry => entry.kind === 'die').map(entry => entry.spec.purpose)
     ).toEqual(['block', 'armour', 'armour']);
   });
 
@@ -244,6 +249,69 @@ describe('Frénésie, Stabilité et Glissade Contrôlée', () => {
     ).toEqual(['block', 'crowd-injury', 'crowd-injury']);
     const result = completed(legacy(paused, follow(true)));
     expect(result.state.players[0].pos).toEqual({ x: 25, y: 7 });
+  });
+
+  it('le public remet en jeu le ballon du porteur sorti même sans poursuite', () => {
+    const state = origin();
+    state.players[0].pos.x = 24;
+    state.players[1].pos.x = 25;
+    state.players[1].hasBall = true;
+    state.ball = { ...state.players[1].pos };
+    const paused = waiting(start(state, rng(0.35, 0, 0)));
+    const result = completed(legacy(paused, follow(false), rng(0.5, 0, 0)));
+    expect(result.state.ball).toEqual({ x: 23, y: 7 });
+    const purposes = result.journal.flatMap(entry =>
+      entry.kind === 'die' ? [entry.spec.purpose] : []
+    );
+    expect(purposes.slice(-3)).toEqual([
+      'throw-in-direction',
+      'throw-in-distance',
+      'throw-in-distance',
+    ]);
+  });
+
+  it('la sortie en chaîne du porteur de l’équipe active entraîne un turnover après la remise en jeu', () => {
+    const state = fixtureChain(false);
+    state.players[0].skills = ['frenzy'];
+    state.players.forEach(player => {
+      player.pos.x += 13;
+    });
+    const carrier = state.players.find(player => player.id === 'wall-7');
+    if (!carrier) throw new Error('Missing chain fixture');
+    carrier.team = 'A';
+    carrier.hasBall = true;
+    state.ball = { ...carrier.pos };
+    const initial = waiting(start(state, rng(0.35)));
+    const result = completed(legacy(initial, push({ x: 1, y: 0 }), rng(0, 0, 0.5, 0, 0)));
+    expect(result.state).toMatchObject({ isTurnover: true, ball: { x: 23, y: 7 } });
+    expect(result.state.pendingFrenzyBlock).toBeUndefined();
+  });
+
+  it('résout l’apothicaire d’une poussée en chaîne avant le second bloc de Frénésie', () => {
+    const state = fixtureChain(false);
+    state.players[0].skills = ['frenzy'];
+    state.apothecaryAvailable.teamB = 1;
+    state.players.forEach(player => {
+      player.pos.x += 13;
+    });
+    const paused = waiting(start(state, rng(0.35)));
+    const casualty = waiting(legacy(paused, push({ x: 1, y: 0 }), rng(0.99, 0.99, 0)));
+    expect(casualty.decision).toMatchObject({ rule: 'crowd-apothecary', coach: 'B' });
+    const second = waiting(answer(casualty, 'use-apothecary', 'B', rng(0, 0.35, 0.35)));
+    expect(second.decision.rule).toBe('block-die-choice');
+    expect(second.state.pendingApothecary).toBeUndefined();
+    expect(second.state.dugouts.teamB.zones.reserves.players).toContain('wall-7');
+    expect(
+      second.replay.journal.some(
+        entry => entry.kind === 'die' && entry.spec.purpose === 'apothecary-casualty'
+      )
+    ).toBe(true);
+  });
+
+  it('réserve au parcours historique une Frénésie qui pourrait ouvrir un Délestage au second bloc', () => {
+    const random = rng();
+    expect(start(origin(['frenzy'], ['dump-off']), random)).toEqual({ status: 'unsupported' });
+    expect(random).toHaveBeenCalledTimes(0);
   });
 
   it('un porteur repoussé dans son en-but adverse termine le drive avant la poursuite', () => {
@@ -278,7 +346,7 @@ describe('Frénésie, Stabilité et Glissade Contrôlée', () => {
     const initial = waiting(start(origin(['frenzy'], ['fend']), rng(0.35)));
     const reaction = waiting(legacy(initial, push({ x: 1, y: 0 })));
     expect(reaction.decision).toMatchObject({ rule: 'push-fend', coach: 'B', required: false });
-    expect(legacy(reaction, follow(false))).toMatchObject({ code: 'invalid-option' });
+    expect(legacy(reaction, follow(false), rng(), 'B')).toMatchObject({ code: 'invalid-option' });
     const result = completed(answer(reaction, 'fend', 'B'));
     expect(result.state.players.map(player => player.pos.x)).toEqual([10, 12]);
     expect(result.journal.filter(entry => entry.kind === 'die')).toHaveLength(1);

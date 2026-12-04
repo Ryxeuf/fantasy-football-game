@@ -144,11 +144,20 @@ export function getRandomDirection(rng: RNG): Position {
 const MAX_BOUNCES = 32;
 
 export function bounceBall(state: GameState, rng: RNG): GameState {
+  return resolveBallBounces(state, rng);
+}
+
+/** Reuse the crowd throw-in and landing rules when a ball carrier leaves the pitch. */
+export function throwInBall(state: GameState, outside: Position, rng: RNG): GameState {
+  return resolveBallBounces(state, rng, outside);
+}
+
+function resolveBallBounces(state: GameState, rng: RNG, outside?: Position): GameState {
   if (!state.ball) return state;
 
   let workingState: GameState = state;
   for (let iter = 0; iter < MAX_BOUNCES; iter += 1) {
-    const result = bounceBallStep(workingState, rng);
+    const result = bounceBallStep(workingState, rng, iter === 0 ? outside : undefined);
     if (result.kind === 'final') {
       return result.state;
     }
@@ -179,18 +188,14 @@ type BounceStepResult =
   | { kind: 'final'; state: GameState }
   | { kind: 'bounce_again'; state: GameState };
 
-function bounceBallStep(state: GameState, rng: RNG): BounceStepResult {
+function bounceBallStep(state: GameState, rng: RNG, outside?: Position): BounceStepResult {
   if (!state.ball) return { kind: 'final', state };
 
   const newState = cloneGameState(state);
   const currentBallPos = { ...state.ball };
 
   // Calculer la nouvelle position après rebond
-  const direction = getRandomDirection(rng);
-  const rawBallPos: Position = {
-    x: currentBallPos.x + direction.x,
-    y: currentBallPos.y + direction.y,
-  };
+  const rawBallPos = outside ?? addBounceDirection(currentBallPos, rng);
   let newBallPos: Position = rawBallPos;
 
   if (
@@ -203,7 +208,7 @@ function bounceBallStep(state: GameState, rng: RNG): BounceStepResult {
     // « rebondissait » contre la touche (position bornée) au lieu d'être
     // REMIS EN JEU par le public. Remise en jeu : depuis la case de sortie,
     // 2D6 cases vers l'intérieur dans une direction tirée au D3.
-    const exit: Position = {
+    const exit: Position = outside ? currentBallPos : {
       x: Math.max(0, Math.min(state.width - 1, rawBallPos.x)),
       y: Math.max(0, Math.min(state.height - 1, rawBallPos.y)),
     };
@@ -364,6 +369,11 @@ function bounceBallStep(state: GameState, rng: RNG): BounceStepResult {
   }
 
   return { kind: 'final', state: checkTouchdowns(newState) };
+}
+
+function addBounceDirection(position: Position, rng: RNG): Position {
+  const direction = getRandomDirection(rng);
+  return { x: position.x + direction.x, y: position.y + direction.y };
 }
 
 /**
