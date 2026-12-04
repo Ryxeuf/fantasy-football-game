@@ -259,6 +259,90 @@ describe('interruptible command runner', () => {
     expect(rng).toHaveBeenCalledTimes(2);
   });
 
+  it('does not commit a result after a procedure catches a replay error', () => {
+    const { start, runner, rng } = fixture();
+    const first = waiting(startResolution(start, 'A', runner));
+    const execute: ResolutionRunner['execute'] = ctx => {
+      try {
+        ctx.roll({ ...die, purpose: 'different' });
+      } catch {
+        // A broad catch in a rule must not hide an engine integrity error.
+      }
+      ctx.emit({ key: 'first-roll', type: 'roll', payload: { die: 2, actor: die.actor } });
+      ctx.decide(reaction);
+    };
+    expect(answer(first, 'accept', { ...runner, execute })).toMatchObject({
+      status: 'integrity-error',
+      code: 'trace-divergence',
+    });
+    expect(rng).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes the context at completion and detaches the published state', () => {
+    const { start, runner, rng } = fixture();
+    const execute = vi.fn<ResolutionRunner['execute']>();
+    const result = startResolution(start, 'A', { ...runner, execute });
+    const context = execute.mock.calls[0][0];
+    expect(() => context.roll(die)).toThrow('closed');
+    context.state.turn += 9;
+    expect(result).toMatchObject({ status: 'completed', journal: [], state: { turn: 1 } });
+    expect(rng).not.toHaveBeenCalled();
+  });
+
+  it('rejects steps that cannot survive JSON persistence', () => {
+    const { start, runner } = fixture();
+    const incompatible = { ...reaction, extra: 1n };
+    const payload: Record<string, import('./contracts').JsonValue> = {};
+    payload.circular = payload;
+    const badDecision: ResolutionRunner['execute'] = ctx => {
+      ctx.decide(incompatible);
+    };
+    const badEvent: ResolutionRunner['execute'] = ctx => {
+      ctx.emit({ key: 'event', type: 'event', payload });
+    };
+    for (const execute of [badDecision, badEvent]) {
+      expect(startResolution(start, 'A', { ...runner, execute })).toMatchObject({
+        status: 'integrity-error',
+        code: 'trace-divergence',
+      });
+    }
+  });
+
+  it('rejects a hole in the saved journal and a non-boolean validator before drawing', () => {
+    const { start, runner, rng } = fixture();
+    const invalidValidator = () => Promise.resolve(false) as unknown as boolean;
+    expect(startResolution(start, 'A', { ...runner, validate: invalidValidator })).toMatchObject({
+      code: 'illegal-command',
+    });
+    expect(rng).not.toHaveBeenCalled();
+    const first = waiting(startResolution(start, 'A', runner));
+    const journal = [...first.replay.journal];
+    delete journal[0];
+    expect(
+      resumeResolution(
+        { ...first.replay, journal },
+        'B',
+        {
+          expectedRevision: first.revision,
+          decisionId: first.decision.id,
+          optionId: 'accept',
+        },
+        runner
+      )
+    ).toMatchObject({ code: 'invalid-context' });
+    expect(rng).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses to publish a decision that cannot advance to another revision', () => {
+    const { start, runner } = fixture();
+    expect(
+      startResolution({ ...start, originRevision: Number.MAX_SAFE_INTEGER - 1 }, 'A', runner)
+    ).toMatchObject({
+      status: 'integrity-error',
+      code: 'resolution-limit',
+    });
+  });
+
   it('does not turn a programming error into a decision', () => {
     const { start, runner } = fixture();
     const error = new Error('unexpected engine failure');

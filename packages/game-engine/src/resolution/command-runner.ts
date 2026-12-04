@@ -8,6 +8,7 @@ import {
   REPLAY_SCHEMA,
   ResolutionIntegrityError,
   type JournalEntry,
+  type JsonValue,
   type PendingDecision,
   type ReplayContext,
   type ResolutionContext,
@@ -104,10 +105,11 @@ function readReplay(saved: unknown, runner: ResolutionRunner) {
   ) {
     invalidContext('Malformed replay context');
   }
+  const ruleset = saved.origin.ruleset ?? 'season_3';
   if (
     saved.schema !== REPLAY_SCHEMA ||
     saved.engineVersion !== runner.engineVersion ||
-    saved.ruleset !== (saved.origin.ruleset ?? 'season_3')
+    saved.ruleset !== ruleset
   ) {
     throw new ResolutionIntegrityError(
       'version-mismatch',
@@ -117,9 +119,10 @@ function readReplay(saved: unknown, runner: ResolutionRunner) {
   if (saved.journal.length > stepLimit(runner)) {
     throw new ResolutionIntegrityError('resolution-limit', 'Saved journal exceeds the step limit');
   }
-  if (!saved.journal.every(isJournalEntry)) invalidContext('Malformed recorded step');
-  const decisions = saved.journal.filter(entry => entry.kind === 'decision');
-  const pending = saved.journal.at(-1);
+  const journal: unknown[] = Array.from(saved.journal);
+  if (!journal.every(isJournalEntry)) invalidContext('Malformed recorded step');
+  const decisions = journal.filter(entry => entry.kind === 'decision');
+  const pending = journal.at(-1);
   if (
     pending?.kind !== 'decision' ||
     pending.optionId !== undefined ||
@@ -129,33 +132,56 @@ function readReplay(saved: unknown, runner: ResolutionRunner) {
     invalidContext('Replay must end with exactly one unanswered decision');
   }
   checkDecision(pending.spec);
-  return { replay: saved as unknown as ReplayContext, pending };
+  const replay: ReplayContext = {
+    schema: REPLAY_SCHEMA,
+    engineVersion: runner.engineVersion,
+    ruleset,
+    format: saved.format,
+    revision: saved.revision,
+    originRevision: saved.originRevision,
+    commandId: saved.commandId,
+    command: saved.command,
+    origin: saved.origin,
+    journal,
+  };
+  return { replay, pending };
 }
 
 // Persistence layers may reorder object keys. Arrays, including the option list,
 // remain ordered. Reject non-JSON values before recording any new step.
 function canonicalJson(input: unknown): string {
-  return JSON.stringify(input, (_key, value: unknown) => {
+  const ancestors = new Set<object>();
+
+  function normalize(value: unknown): JsonValue {
     if (
       value === null ||
       typeof value === 'string' ||
       typeof value === 'boolean' ||
-      (typeof value === 'number' && Number.isFinite(value)) ||
-      Array.isArray(value)
+      (typeof value === 'number' && Number.isFinite(value))
     )
       return value;
-    if (
-      isRecord(value) &&
-      (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null)
-    ) {
+    if (!Array.isArray(value) && !isRecord(value)) {
+      return divergence('Resolution step data must contain only JSON values');
+    }
+    if (ancestors.has(value)) return divergence('Resolution step data contains a cycle');
+    ancestors.add(value);
+    try {
+      if (Array.isArray(value)) return Array.from(value, normalize);
+      const prototype = Object.getPrototypeOf(value);
+      if (prototype !== Object.prototype && prototype !== null) {
+        return divergence('Resolution step data must contain only plain JSON objects');
+      }
       return Object.fromEntries(
         Object.keys(value)
           .sort()
-          .map(key => [key, value[key]])
+          .map(key => [key, normalize(value[key])])
       );
+    } finally {
+      ancestors.delete(value);
     }
-    return divergence('Resolution step data must contain only JSON values');
-  });
+  }
+
+  return JSON.stringify(normalize(input));
 }
 
 function run(replay: ReplayContext, runner: ResolutionRunner): ResolutionResult {
@@ -165,6 +191,8 @@ function run(replay: ReplayContext, runner: ResolutionRunner): ResolutionResult 
   const seen = new Set<string>();
   let cursor = 0;
   let suspended = false;
+  let closed = false;
+  let failure: { error: unknown } | undefined;
   const revision = replay.revision + 1;
 
   function step(kind: JournalEntry['kind'], key: string) {
@@ -180,44 +208,64 @@ function run(replay: ReplayContext, runner: ResolutionRunner): ResolutionResult 
     return { id, recorded };
   }
 
+  function guard<T>(resolveStep: () => T): T {
+    if (closed) divergence('Resolution context is closed');
+    if (failure) throw failure.error;
+    try {
+      return resolveStep();
+    } catch (error) {
+      if (!(error instanceof DecisionRequired)) failure = { error };
+      throw error;
+    }
+  }
+
   const context: ResolutionContext = {
     state: structuredClone(replay.origin),
     ruleset: replay.ruleset,
     format: replay.format,
     roll(spec) {
-      const { id, recorded } = step('die', spec.key);
-      if (recorded?.kind === 'die') return checkRecordedDie(spec, recorded.spec, recorded.value);
-      const value = drawDie(spec, runner.rng);
-      journal.push({ kind: 'die', id, spec: { ...spec }, value });
-      return value;
+      return guard(() => {
+        const { id, recorded } = step('die', spec.key);
+        if (recorded?.kind === 'die') return checkRecordedDie(spec, recorded.spec, recorded.value);
+        const value = drawDie(spec, runner.rng);
+        const { key, faces, purpose, actor } = spec;
+        journal.push({ kind: 'die', id, spec: { key, faces, purpose, actor }, value });
+        return value;
+      });
     },
     decide(spec) {
-      checkDecision(spec);
-      const { id, recorded } = step('decision', spec.key);
-      if (recorded?.kind === 'decision') {
-        if (canonicalJson(recorded.spec) !== canonicalJson(spec))
-          divergence(`Changed decision: ${id}`);
-        const option = spec.options.find(item => item.id === recorded.optionId);
-        if (!option) return divergence(`Unrecognized recorded option: ${id}`);
-        return structuredClone(option);
-      }
-      const snapshot = structuredClone(spec);
-      journal.push({ kind: 'decision', id, spec: snapshot });
-      suspended = true;
-      throw new DecisionRequired({ ...structuredClone(snapshot), id });
+      return guard(() => {
+        checkDecision(spec);
+        const { id, recorded } = step('decision', spec.key);
+        const serialized = canonicalJson(spec);
+        if (recorded?.kind === 'decision') {
+          if (canonicalJson(recorded.spec) !== serialized) divergence(`Changed decision: ${id}`);
+          const option = spec.options.find(item => item.id === recorded.optionId);
+          if (!option) return divergence(`Unrecognized recorded option: ${id}`);
+          return structuredClone(option);
+        }
+        const snapshot = structuredClone(spec);
+        journal.push({ kind: 'decision', id, spec: snapshot });
+        suspended = true;
+        throw new DecisionRequired({ ...structuredClone(snapshot), id });
+      });
     },
     emit(spec) {
-      const { id, recorded } = step('event', spec.key);
-      if (!isId(spec.type)) divergence(`Missing event type: ${id}`);
-      const serialized = canonicalJson(spec);
-      if (recorded?.kind === 'event') {
-        if (canonicalJson(recorded.spec) !== serialized) divergence(`Changed event: ${id}`);
-        return;
-      }
-      journal.push({ kind: 'event', id, spec: structuredClone(spec) });
-      events.push({ ...structuredClone(spec), id });
+      return guard(() => {
+        const { id, recorded } = step('event', spec.key);
+        if (!isId(spec.type)) divergence(`Missing event type: ${id}`);
+        const serialized = canonicalJson(spec);
+        if (recorded?.kind === 'event') {
+          if (canonicalJson(recorded.spec) !== serialized) divergence(`Changed event: ${id}`);
+          return;
+        }
+        journal.push({ kind: 'event', id, spec: structuredClone(spec) });
+        events.push({ ...structuredClone(spec), id });
+      });
     },
   };
+
+  const accepted = () => ({ state: structuredClone(context.state), revision, events });
 
   try {
     if (runner.execute(context, structuredClone(replay.command)) !== undefined) {
@@ -225,17 +273,25 @@ function run(replay: ReplayContext, runner: ResolutionRunner): ResolutionResult 
     }
     if (suspended || cursor < replay.journal.length)
       divergence('Resolution ended before consuming the replay prefix');
-    return { status: 'completed', state: context.state, revision, events, journal };
+    if (failure) throw failure.error;
+    return { status: 'completed', ...accepted(), journal };
   } catch (error) {
+    if (failure) throw failure.error;
     if (!(error instanceof DecisionRequired)) throw error;
+    if (revision >= Number.MAX_SAFE_INTEGER) {
+      throw new ResolutionIntegrityError(
+        'resolution-limit',
+        'No revision available after this decision'
+      );
+    }
     return {
       status: 'waiting',
-      state: context.state,
-      revision,
-      events,
+      ...accepted(),
       decision: error.decision,
       replay: { ...replay, revision, journal },
     };
+  } finally {
+    closed = true;
   }
 }
 
@@ -261,7 +317,9 @@ export function startResolution(
     }
     // Normalize to the same JSON representation as a resumed command from the start.
     const snapshot = JSON.parse(JSON.stringify(start)) as ResolutionStart;
-    if (!runner.validate(structuredClone(snapshot.origin), structuredClone(snapshot.command))) {
+    if (
+      runner.validate(structuredClone(snapshot.origin), structuredClone(snapshot.command)) !== true
+    ) {
       return { status: 'rejected', code: 'illegal-command' };
     }
     return run(
