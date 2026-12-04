@@ -19,7 +19,7 @@
  */
 
 import { prisma } from "../prisma";
-import { inPrismaTransaction } from "../lib/prisma-transaction-context";
+import { afterPrismaCommit, inPrismaTransaction } from "../lib/prisma-transaction-context";
 import { isDeepStrictEqual } from "node:util";
 import { hasRole, normalizeRoles } from "../utils/roles";
 import {
@@ -652,6 +652,7 @@ export class MatchSheetError extends Error {
       | "already_validated"
       | "not_validated"
       | "invalid_status"
+      | "sheet_validation_failed"
       | "sheet_content_changed"
       | "sheet_event_duplicate"
       | "sheet_conflict"
@@ -1358,7 +1359,7 @@ async function loadSheetOrThrow(ctx: PairingContext) {
   return sheet;
 }
 
-async function withSheetWrite<T>(ctx: PairingContext, write: () => Promise<T>): Promise<T> {
+async function withSheetWrite<T>(ctx: PairingContext, write: (transactional: boolean) => Promise<T>): Promise<T> {
   return inPrismaTransaction(prisma, async (transactional) => {
     if (transactional) {
       // L'UPDATE prend le verrou de la feuille avant les lectures métier.
@@ -1367,7 +1368,29 @@ async function withSheetWrite<T>(ctx: PairingContext, write: () => Promise<T>): 
         data: { revision: { increment: 1 } },
       });
     }
-    return write();
+    return write(transactional);
+  });
+}
+
+async function withSheetFinalization<T>(ctx: PairingContext, finalize: () => Promise<T>): Promise<T> {
+  return withSheetWrite(ctx, async (transactional) => {
+    if (transactional) {
+      // Deux feuilles de la même ronde peuvent être validées en parallèle.
+      // Le verrou commun permet à la dernière de constater sa clôture.
+      const pairing = ctx.kind === "league" ? prisma.leaguePairing : prisma.cupPairing;
+      const round = ctx.kind === "league" ? prisma.leagueRound : prisma.cupRound;
+      const row = await pairing.findUnique({
+        where: { id: ctx.pairingId },
+        select: { roundId: true },
+      });
+      if (row) {
+        await round.updateMany({
+          where: { id: row.roundId },
+          data: { updatedAt: new Date() },
+        });
+      }
+    }
+    return finalize();
   });
 }
 
@@ -3395,20 +3418,13 @@ async function ensureCoachSubmissions(
   );
 }
 
-export async function validateByCommissioner(input: {
+interface ValidateMatchSheetInput {
   pairingId: string;
   userId: string;
-}): Promise<{
-  sheet: unknown;
-  summary: MatchSummary;
-  effects: { applied: boolean; reason?: string };
-  /**
-   * Haine (X) — jets d'après-match de cette validation. Le D6 est lancé
-   * SERVEUR : sans ce retour, le commissaire ne saurait jamais qu'il a eu
-   * lieu. Vide quand aucune sortie ne remplit les conditions.
-   */
-  hateRolls: readonly HateRoll[];
-}> {
+  contentRevision?: number;
+}
+
+export async function validateByCommissioner(input: ValidateMatchSheetInput) {
   const ctx = await loadPairingContext(input.pairingId);
   if (!(await isCommissioner(ctx, input.userId))) {
     throw new MatchSheetError(
@@ -3416,10 +3432,20 @@ export async function validateByCommissioner(input: {
       "Seul le commissaire peut valider la feuille",
     );
   }
+  return withSheetFinalization(ctx, () => validateLockedSheet(ctx, input));
+}
+
+async function validateLockedSheet(ctx: PairingContext, input: ValidateMatchSheetInput): Promise<{
+  sheet: unknown;
+  summary: MatchSummary;
+  effects: { applied: boolean; reason?: string };
+  hateRolls: readonly HateRoll[];
+}> {
   const sheet = await loadSheetOrThrow(ctx);
   if (sheet.status === "validated") {
     throw new MatchSheetError("already_validated", "Feuille deja validee");
   }
+  checkContentRevision(input.contentRevision, sheet.contentRevision);
   await ensureCoachSubmissions(ctx, sheet as SheetSubmissionState);
 
   const events = (await prisma.leagueMatchEvent.findMany({
@@ -3511,7 +3537,7 @@ export async function validateByCommissioner(input: {
       forfeit: forfeitSide === "home" || forfeitSide === "away",
     });
     if (settled.roundCompleted) {
-      await notifyCupRoundPredictionResultsForPairing(ctx.pairingId);
+      await afterPrismaCommit(prisma, () => notifyCupRoundPredictionResultsForPairing(ctx.pairingId));
     }
     serverLog.info(
       `[cup-match-sheet] validated pairing=${ctx.pairingId} match=${settled.localMatchId}`,
@@ -3903,6 +3929,9 @@ export async function validateByCommissioner(input: {
       );
     }
   } else if ("skipped" in outcome) {
+    if (outcome.reason !== "match-already-scored" && outcome.reason !== "pairing-not-terminal-eligible") {
+      throw new MatchSheetError("sheet_validation_failed", "Le résultat du match n’a pas pu être enregistré.");
+    }
     // already-scored / not-terminal-eligible : effets deja en place.
     effects = { applied: false, reason: outcome.reason };
     serverLog.info(
@@ -4029,7 +4058,7 @@ function reversionRefusalMessage(reason: ReverseOfflineSkipReason): string {
   }
 }
 
-export async function invalidateMatchSheet(input: {
+interface InvalidateMatchSheetInput {
   pairingId: string;
   userId: string;
   reason?: string;
@@ -4040,7 +4069,9 @@ export async function invalidateMatchSheet(input: {
    * commissaire, confirme cote UI.
    */
   removeConsumedAdvancements?: boolean;
-}) {
+}
+
+export async function invalidateMatchSheet(input: InvalidateMatchSheetInput) {
   const ctx = await loadPairingContext(input.pairingId);
   if (!(await isCommissioner(ctx, input.userId))) {
     throw new MatchSheetError(
@@ -4048,6 +4079,10 @@ export async function invalidateMatchSheet(input: {
       "Seul le commissaire peut invalider la feuille",
     );
   }
+  return withSheetFinalization(ctx, () => invalidateLockedSheet(ctx, input));
+}
+
+async function invalidateLockedSheet(ctx: PairingContext, input: InvalidateMatchSheetInput) {
   const sheet = await loadSheetOrThrow(ctx);
   if (sheet.status !== "validated") {
     throw new MatchSheetError(
@@ -4076,6 +4111,9 @@ export async function invalidateMatchSheet(input: {
       where: { id: sheet.id },
       data: {
         status: "invalidated",
+        contentRevision: { increment: 1 },
+        submittedByHomeAt: null,
+        submittedByAwayAt: null,
         invalidatedAt: new Date(),
         invalidationReason: input.reason ?? null,
       },
@@ -4173,6 +4211,9 @@ export async function invalidateMatchSheet(input: {
     where: { id: sheet.id },
     data: {
       status: "invalidated",
+        contentRevision: { increment: 1 },
+        submittedByHomeAt: null,
+        submittedByAwayAt: null,
       invalidatedAt: new Date(),
       invalidationReason: input.reason ?? null,
       ...advData,
@@ -5535,11 +5576,16 @@ export async function getMatchSheet(input: {
     const backfill = await captureMatchSnapshots(ctx, sheetSnapRaw);
     if (Object.keys(backfill).length > 0) {
       try {
-        await prisma.leagueMatchSheet.update({
-          where: { id: sheet.id },
-          data: backfill,
-        });
-        Object.assign(sheetSnapRaw, backfill);
+        if (typeof sheet.revision === "number") {
+          const current = await prisma.leagueMatchSheet.updateMany({
+            where: { id: sheet.id, revision: sheet.revision },
+            data: { ...backfill, revision: { increment: 1 } },
+          });
+          if (current.count) Object.assign(sheetSnapRaw, backfill, { revision: sheet.revision + 1 });
+        } else {
+          await prisma.leagueMatchSheet.update({ where: { id: sheet.id }, data: backfill });
+          Object.assign(sheetSnapRaw, backfill);
+        }
       } catch (e: unknown) {
         const msg = e instanceof Error ? e.message : "unknown";
         serverLog.error(

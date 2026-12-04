@@ -387,6 +387,12 @@ export const sheetSideSchema = z.preprocess(
 );
 export type SheetSideBody = z.infer<typeof sheetSideSchema>;
 
+export const validateMatchSheetSchema = z.preprocess(
+  (value) => value ?? {},
+  z.object({ contentRevision: z.number().int().nonnegative().optional() }),
+);
+export type ValidateMatchSheetBody = z.infer<typeof validateMatchSheetSchema>;
+
 /** `GET /pairings/:pairingId/sheet?side=` — côté présenté au double propriétaire. */
 export const sheetViewQuerySchema = z
   .object({ side: z.enum(["home", "away"]).optional() })

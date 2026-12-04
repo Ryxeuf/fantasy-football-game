@@ -27,6 +27,7 @@
  */
 
 import { prisma } from "../prisma";
+import { afterPrismaCommit } from "../lib/prisma-transaction-context";
 import {
   calculateSeasonEloChange,
   clampSeasonElo,
@@ -357,7 +358,8 @@ export async function recordLeagueMatchResult(
       roundCompleted = true;
       // Bilan des pronostics de la journée (au plus une fois par journée,
       // ne lève jamais) : les pronostics viennent d'être réglés ci-dessus.
-      await notifyRoundPredictionResults(match.leagueRoundId);
+      const { leagueRoundId } = match;
+      await afterPrismaCommit(prisma, () => notifyRoundPredictionResults(leagueRoundId));
 
       const remainingRounds = await prisma.leagueRound.findMany({
         where: { seasonId, status: { not: "completed" } },
@@ -378,12 +380,12 @@ export async function recordLeagueMatchResult(
         });
         if (playoffSize > 0 && playoffRoundsExisting === 0) {
           // Demarre les playoffs ; la saison reste in_progress.
-          startPlayoffs(seasonId).catch((e: unknown) => {
+          void afterPrismaCommit(prisma, () => startPlayoffs(seasonId).catch((e: unknown) => {
             const msg = e instanceof Error ? e.message : "unknown";
             serverLog.error(
               `[league-playoffs] startPlayoffs failed: ${msg}`,
             );
-          });
+          }));
         } else {
           // Toutes les journees sont jouees : la saison RESTE `in_progress`.
           // La cloture (classement fige, palmares, cloture thematique) est
@@ -403,19 +405,20 @@ export async function recordLeagueMatchResult(
   // avance le winner dans le slot suivant. Echec non-bloquant.
   if (match.leaguePairingId && winner !== "draw") {
     const winnerSide: "home" | "away" = winner === "A" ? "home" : "away";
-    advancePlayoffsWithWinner(match.leaguePairingId, winnerSide).catch(
+    const { leaguePairingId } = match;
+    void afterPrismaCommit(prisma, () => advancePlayoffsWithWinner(leaguePairingId, winnerSide).catch(
       (e: unknown) => {
         const msg = e instanceof Error ? e.message : "unknown";
         serverLog.error(`[league-playoffs] advance failed: ${msg}`);
       },
-    );
+    ));
   }
 
   // L2.B.2b — fire-and-forget : cree la LeaguePostMatchSequence pour
   // alimenter les pendingChoices de level-up. Non-bloquant : un echec
   // ici ne doit pas casser la comptabilisation deja transactionnelle
   // ci-dessus (winners/points/ELO/match.leagueScoredAt).
-  runPostMatchLeagueSequence({ matchId: match.id })
+  void afterPrismaCommit(prisma, () => runPostMatchLeagueSequence({ matchId: match.id })
     .then((r) => {
       if ("created" in r && r.created) {
         serverLog.info(
@@ -428,7 +431,7 @@ export async function recordLeagueMatchResult(
       serverLog.error(
         `[league-match-result] post-match sequence failed: ${msg}`,
       );
-    });
+    }));
 
   return {
     recorded: true,

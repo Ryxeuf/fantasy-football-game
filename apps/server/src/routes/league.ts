@@ -196,6 +196,8 @@ import {
   type InducementsDoneBody,
   sheetSideSchema,
   type SheetSideBody,
+  validateMatchSheetSchema,
+  type ValidateMatchSheetBody,
   sheetViewQuerySchema,
   type SheetViewQuery,
 } from "../schemas/league-match-sheet.schemas";
@@ -407,6 +409,7 @@ function domainError(res: Response, e: unknown): void {
               e.code === "sheet_reload_required" ||
               e.code === "sheet_content_changed" ||
               e.code === "sheet_event_duplicate" ||
+              e.code === "sheet_validation_failed" ||
               e.code === "invalidation_window_closed" ||
               e.code === "invalidation_failed" ||
               e.code === "raise_dead_not_allowed" ||
@@ -2591,10 +2594,12 @@ export async function handleValidateMatchSheet(
 ): Promise<void> {
   const userId = requireUserId(req, res);
   if (!userId) return;
+  const body: ValidateMatchSheetBody = req.body;
   try {
     const out = await validateByCommissioner({
       pairingId: req.params.pairingId,
       userId,
+      contentRevision: body?.contentRevision,
     });
     sendSuccess(res, out);
   } catch (e: unknown) {
@@ -3471,6 +3476,7 @@ router.post(
 router.post(
   "/pairings/:pairingId/sheet/validate",
   authUser,
+  validate(validateMatchSheetSchema),
   handleValidateMatchSheet,
 );
 // Polish — invalidation post-validation (fenetre de correction) +

@@ -35,6 +35,7 @@
  */
 
 import { prisma } from "../prisma";
+import { afterPrismaCommit } from "../lib/prisma-transaction-context";
 import {
   startPlayoffs,
   advancePlayoffsWithWinner,
@@ -235,10 +236,10 @@ export async function recordForfeit(
   // playoff. winner est `away` quand side="home" (le home a forfait,
   // c'est l'away qui passe). Echec non-bloquant.
   const winnerSide: "home" | "away" = side === "home" ? "away" : "home";
-  advancePlayoffsWithWinner(pairing.id, winnerSide).catch((e: unknown) => {
+  void afterPrismaCommit(prisma, () => advancePlayoffsWithWinner(pairing.id, winnerSide).catch((e: unknown) => {
     const msg = e instanceof Error ? e.message : "unknown";
     serverLog.error(`[league-playoffs] advance failed: ${msg}`);
-  });
+  }));
 
   serverLog.info(
     `[league-forfeit] pairing=${pairing.id} side=${side} winner=${winnerParticipantId} loser=${loserParticipantId}`,
@@ -280,7 +281,7 @@ export async function maybeCompleteRoundAndSeason(
     data: { status: "completed" },
   });
   // Bilan des pronostics de la journee (au plus une fois, ne leve jamais).
-  await notifyRoundPredictionResults(roundId);
+  await afterPrismaCommit(prisma, () => notifyRoundPredictionResults(roundId));
 
   const remaining = await prisma.leagueRound.findMany({
     where: { seasonId, status: { not: "completed" } },
@@ -299,12 +300,12 @@ export async function maybeCompleteRoundAndSeason(
       where: { seasonId, kind: "playoff" },
     });
     if (playoffSize > 0 && playoffRoundsExisting === 0) {
-      startPlayoffs(seasonId).catch((e: unknown) => {
+      void afterPrismaCommit(prisma, () => startPlayoffs(seasonId).catch((e: unknown) => {
         const msg = e instanceof Error ? e.message : "unknown";
         serverLog.error(
           `[league-forfeit] startPlayoffs failed: ${msg}`,
         );
-      });
+      }));
       return;
     }
     serverLog.info(

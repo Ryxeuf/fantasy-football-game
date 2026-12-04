@@ -27,6 +27,7 @@
  */
 
 import { prisma } from "../prisma";
+import { isPrismaTransactionActive } from "../lib/prisma-transaction-context";
 import {
   applyCharacteristicReduction,
   isAtCharacteristicReductionFloor,
@@ -998,6 +999,7 @@ export async function recordOfflineLeagueResult(
       // recapitulatif d'affichage.
       hateRolls = out.rolls ?? [];
     } catch (e: unknown) {
+      if (isPrismaTransactionActive(prisma)) throw e;
       const msg = e instanceof Error ? e.message : "unknown";
       serverLog.error(
         `[league-offline-result] acquisition Haine echouee match=${match.id}: ${msg}`,
@@ -1013,6 +1015,7 @@ export async function recordOfflineLeagueResult(
     try {
       await input.applyAdvancements();
     } catch (e: unknown) {
+      if (isPrismaTransactionActive(prisma)) throw e;
       const msg = e instanceof Error ? e.message : "unknown";
       serverLog.error(
         `[league-offline-result] applyAdvancements failed match=${match.id}: ${msg}`,

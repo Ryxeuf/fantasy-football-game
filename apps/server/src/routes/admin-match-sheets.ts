@@ -335,7 +335,21 @@ export async function handleDeleteAdminMatchSheet(
       );
       return;
     }
-    await prisma.leagueMatchSheet.delete({ where: { id } });
+    const deleted = await prisma.leagueMatchSheet.deleteMany({
+      where: { id, status: { not: "validated" } },
+    });
+    if (deleted.count === 0) {
+      const current = await prisma.leagueMatchSheet.findUnique({
+        where: { id },
+        select: { status: true },
+      });
+      if (current?.status === "validated") {
+        sendError(res, "Feuille validee : invalidez-la d'abord pour reverser ses effets", 409);
+      } else {
+        sendError(res, "Feuille introuvable", 404);
+      }
+      return;
+    }
     serverLog.info(
       `[admin-match-sheets] deleted: sheet=${id} status=${sheet.status} pairing=${sheet.pairingId ?? sheet.cupPairingId} by admin=${req.user?.id}`,
     );

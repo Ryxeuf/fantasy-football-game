@@ -1267,6 +1267,31 @@ describe("Lot G — league-match-sheet", () => {
   });
 
   describe("validateByCommissioner", () => {
+    it("does not finalize a sheet after failure in the offline result pipeline", async () => {
+      mockPrisma.leagueMatchSheet.findUnique.mockResolvedValue({
+        id: "ms1",
+        status: "draft",
+      });
+      mockPrisma.leagueMatchEvent.findMany.mockResolvedValue([]);
+      mockRecordOffline.mockResolvedValue({ skipped: true, reason: "record-failed" });
+
+      await expect(validateByCommissioner({ pairingId: "pair-1", userId: COMMISH }))
+        .rejects.toMatchObject({ code: "sheet_validation_failed" });
+      expect(mockPrisma.leagueMatchSheet.update).not.toHaveBeenCalled();
+    });
+
+    it("rejects a commissioner validation of an old version", async () => {
+      mockPrisma.leagueMatchSheet.findUnique.mockResolvedValue({
+        id: "ms1",
+        status: "draft",
+        contentRevision: 7,
+      });
+
+      await expect(validateByCommissioner({
+        pairingId: "pair-1", userId: COMMISH, contentRevision: 6,
+      })).rejects.toMatchObject({ code: "sheet_content_changed" });
+      expect(mockRecordOffline).not.toHaveBeenCalled();
+    });
     it("rejects a coach", async () => {
       mockPrisma.leagueMatchSheet.findUnique.mockResolvedValue({
         id: "ms1",

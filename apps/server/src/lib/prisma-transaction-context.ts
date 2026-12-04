@@ -83,3 +83,7 @@ export async function afterPrismaCommit(
     await effect();
   }
 }
+
+export function isPrismaTransactionActive(client: Client): boolean {
+  return Boolean(scopes.get(client)?.getStore());
+}

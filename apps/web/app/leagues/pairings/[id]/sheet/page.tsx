@@ -611,6 +611,7 @@ export default function MatchSheetPage() {
     run(() =>
       apiRequest(`/leagues/pairings/${pairingId}/sheet/validate`, {
         method: "POST",
+        body: JSON.stringify({ contentRevision: data?.sheet.contentRevision }),
       }),
     );
 
