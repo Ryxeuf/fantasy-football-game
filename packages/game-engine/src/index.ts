@@ -17,6 +17,13 @@ export type { ExtendedGameState, PreMatchState } from './core/game-state';
 
 // Autres exports si besoin (mechanics, etc.)
 export { getLegalMoves, applyMove } from './actions/actions';
+export {
+  startDodgeResolution,
+  resumeDodgeResolution,
+  type DodgeResolutionResult,
+  type DodgeResolutionStart,
+  type DodgeResolutionToken,
+} from './resolution/dodge-resolution';
 export { makeRNG } from './utils/rng';
 export type { GameState, Position, Move } from './core/types';
 
