@@ -41,6 +41,7 @@ import {
   type BlockPushChoices,
 } from '../mechanics/blocking';
 import { canDumpOff, getDumpOffReceivers } from '../mechanics/dump-off';
+import { resolveBlockReactions } from '../mechanics/block-reactions';
 import { checkFoulAppearance } from '../mechanics/negative-traits';
 import { checkDauntless } from '../mechanics/dauntless';
 import { collectModifiers } from '../skills/skill-registry';
@@ -62,7 +63,7 @@ export function handleBlock(
   options: { skipDumpOff?: boolean; blockPushChoices?: BlockPushChoices } = {},
 ): GameState {
   const attacker = state.players.find((p) => p.id === move.playerId);
-  const target = state.players.find((p) => p.id === move.targetId);
+  let target = state.players.find((p) => p.id === move.targetId);
 
   if (!attacker || !target) return state;
 
@@ -89,7 +90,8 @@ export function handleBlock(
   // soient lances. On interrompt le blocage en posant `pendingDumpOff`.
   // Le blocage reprend ensuite via `handleDumpOffChoose` (avec
   // `skipDumpOff: true`).
-  if (!options.skipDumpOff && canDumpOff(state, target)) {
+  const reactions = options.blockPushChoices?.reactions;
+  if (!reactions && !options.skipDumpOff && canDumpOff(state, target)) {
     const receivers = getDumpOffReceivers(state, target);
     if (receivers.length > 0) {
       const dumpLog = createLogEntry(
@@ -129,7 +131,13 @@ export function handleBlock(
   if (!foulAppearanceCheck.shouldContinueBlock) {
     return foulAppearanceCheck.newState;
   }
-  const stateAfterFA = foulAppearanceCheck.newState;
+  let stateAfterFA = foulAppearanceCheck.newState;
+  if (reactions) {
+    stateAfterFA = resolveBlockReactions(stateAfterFA, attacker, target.id, rng, reactions);
+    if (stateAfterFA.gamePhase !== 'playing') return stateAfterFA;
+    target = stateAfterFA.players.find(player => player.id === move.targetId);
+    if (!target) return stateAfterFA;
+  }
 
   // Calculer les assists
   // Saison 2025 — « Fans en folie » (coup d'envoi 6) : le coach gagnant

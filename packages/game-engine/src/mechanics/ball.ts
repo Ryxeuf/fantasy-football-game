@@ -82,12 +82,12 @@ export function awardTouchdown(state: GameState, scoringTeam: TeamId, scorer?: P
  * @param state - État du jeu
  * @returns Nouvel état du jeu après vérification des touchdowns
  */
-export function checkTouchdowns(state: GameState): GameState {
+export function checkTouchdowns(state: GameState, deferredScorerId?: string): GameState {
   // Vérifier tous les joueurs qui ont le ballon et sont debout
   const playersWithBall = state.players.filter(p => p.hasBall && !p.stunned);
 
   for (const player of playersWithBall) {
-    if (isInOpponentEndzone(state, player)) {
+    if (player.id !== deferredScorerId && isInOpponentEndzone(state, player)) {
       return awardTouchdown(state, player.team, player);
     }
   }

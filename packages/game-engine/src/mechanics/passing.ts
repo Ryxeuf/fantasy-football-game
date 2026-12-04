@@ -6,7 +6,7 @@
 import { GameState, Player, Position, TeamId, RNG, DiceResult } from '../core/types';
 import { cloneGameState } from '../core/clone-state';
 import { isSeason2Rules, type GameRuleset } from '../core/ruleset';
-import { rollD6 } from '../utils/dice';
+import { rollDie } from '../utils/dice';
 import { samePos, isAdjacent, getAdjacentOpponents } from './movement';
 import { createLogEntry } from '../utils/logging';
 import { bounceBall, checkTouchdowns, isInOpponentEndzone, awardTouchdown } from './ball';
@@ -111,7 +111,7 @@ export function calculatePassModifiers(
  * Effectue un jet de passe
  */
 export function performPassRoll(passer: Player, rng: RNG, modifiers: number): DiceResult {
-  const diceRoll = rollD6(rng);
+  const diceRoll = rollDie(rng, 6, 'pass', passer.id);
   // BB3 S3 PA (Passing Ability) : target de base ajuste par les
   // modificateurs. BUG fix : si pa = 0 (joueur sans stat passing, ex.
   // certaines positions Big Guy), le clamp `Math.max(2, ...)` rendait
@@ -234,7 +234,7 @@ export function performPassRollWithSkill(
 }
 
 export function performCatchRoll(catcher: Player, rng: RNG, modifiers: number): DiceResult {
-  const diceRoll = rollD6(rng);
+  const diceRoll = rollDie(rng, 6, 'catch', catcher.id);
   const targetNumber = Math.max(2, Math.min(6, catcher.ag - modifiers));
   const success = diceRoll >= targetNumber;
 
@@ -302,7 +302,7 @@ export function performInterceptionRoll(
   rng: RNG,
   state?: GameState,
 ): DiceResult {
-  const diceRoll = rollD6(rng);
+  const diceRoll = rollDie(rng, 6, 'interception', interceptor.id);
   const dpModifier = state
     ? getDisturbingPresenceModifier(state, interceptor.pos, interceptor.team)
     : 0;

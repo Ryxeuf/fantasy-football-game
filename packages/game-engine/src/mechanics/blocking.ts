@@ -33,10 +33,12 @@ import {
 import { isFendActiveForFollowUp } from './fend';
 import { hasFrenzy } from './frenzy';
 import { isGuardCancelledByDefensive } from './defensive';
+import type { BlockReactionChoices } from './block-reactions';
 
 type PushSkillChoice = { kind: 'stand-firm' } | { kind: 'sidestep'; square: Position };
 
 export interface BlockPushChoices {
+  reactions?: BlockReactionChoices;
   chooseSkill(
     state: GameState,
     player: Player,
@@ -1200,7 +1202,7 @@ function resolveInteractivePush(
     state = stripped;
   }
 
-  state = checkTouchdowns(state);
+  state = checkTouchdowns(state, choices.reactions?.deferredScorer());
   const playContinues = state.gamePhase === 'playing';
   const frenzy = hasFrenzy(attacker);
   const fend = playContinues && moved && !state.hypnotizedPlayers?.includes(target.id) &&
