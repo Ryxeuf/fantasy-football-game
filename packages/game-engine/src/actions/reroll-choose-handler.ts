@@ -36,6 +36,7 @@ import {
   performPickupRollWithNotification,
 } from '../utils/dice-notifications';
 import { createLogEntry } from '../utils/logging';
+import { rollDie } from '../utils/dice';
 import { applyRollFailure, applyPickupFailure } from './failure-helpers';
 import { handleBallPickup } from './ball-pickup';
 import { getWeatherModifiers } from '../mechanics/weather-effects';
@@ -64,7 +65,7 @@ function getLonerThreshold(player: Player): number | null {
 function consumeTeamReroll(state: GameState, team: TeamId, rng: RNG): GameState {
   const captain = findCaptainOnPitch(state, team);
   if (captain) {
-    const roll = Math.floor(rng() * 6) + 1;
+    const roll = rollDie(rng, 6, 'captain', captain.id);
     const free = roll === 6;
     const captainLog = createLogEntry(
       'dice',
@@ -147,7 +148,7 @@ export function handleRerollChoose(
   const lonerPlayer = newState.players[playerIndex];
   const lonerThreshold = getLonerThreshold(lonerPlayer);
   if (lonerThreshold !== null) {
-    const lonerRoll = Math.floor(rng() * 6) + 1;
+    const lonerRoll = rollDie(rng, 6, 'loner', playerId);
     const lonerSuccess = lonerRoll >= lonerThreshold;
     const lonerLog = createLogEntry(
       'dice',
@@ -200,6 +201,7 @@ export function handleRerollChoose(
       newState.players[playerIndex],
       rng,
       modifiers,
+      'dodge-team-reroll',
     );
     newState.lastDiceResult = dodgeResult;
     const logEntry = createLogEntry(

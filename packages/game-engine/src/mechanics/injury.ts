@@ -5,7 +5,7 @@
 
 import { GameState, Player, RNG, CasualtyOutcome, LastingInjuryType, LastingInjuryDetail, PendingApothecary } from '../core/types';
 import { cloneGameState } from '../core/clone-state';
-import { performArmorRoll } from '../utils/dice';
+import { performArmorRoll, rollDie } from '../utils/dice';
 import { createLogEntry } from '../utils/logging';
 import { movePlayerToDugoutZone } from './dugout';
 import { isApothecaryAvailable } from './apothecary';
@@ -45,8 +45,8 @@ export function performInjuryRoll(
   // BUG fix : foul send-off check requires access to the raw injury dice
   // (doubles sur ARMOR or INJURY → expulsion BB2020). Pre-rolled dice
   // peuvent etre fournies par `executeFoul` pour conserver les valeurs.
-  const die1 = preRolledDice ? preRolledDice[0] : Math.floor(rng() * 6) + 1;
-  const die2 = preRolledDice ? preRolledDice[1] : Math.floor(rng() * 6) + 1;
+  const die1 = preRolledDice ? preRolledDice[0] : rollDie(rng, 6, 'injury', player.id);
+  const die2 = preRolledDice ? preRolledDice[1] : rollDie(rng, 6, 'injury', player.id);
   const armoredSkullMod = armoredSkullModifier(player);
   const injuryRoll = die1 + die2 + bonus + armoredSkullMod;
 
@@ -133,8 +133,8 @@ function handleKnockedOut(state: GameState, player: Player, rng: RNG): GameState
  * BB2020/BB3 lasting injury table (D6 roll for characteristic reduction).
  * 1: -1 MA, 2: -1 AV, 3: -1 PA (or -1 AG if no PA), 4-5: -1 AG, 6: -1 ST
  */
-export function rollLastingInjuryType(rng: RNG, playerPa: number): LastingInjuryType {
-  const roll = Math.floor(rng() * 6) + 1;
+export function rollLastingInjuryType(rng: RNG, playerPa: number, actor?: string): LastingInjuryType {
+  const roll = rollDie(rng, 6, 'lasting-injury', actor);
   switch (roll) {
     case 1: return '-1ma';
     case 2: return '-1av';
@@ -219,7 +219,7 @@ function handleCasualty(state: GameState, player: Player, rng: RNG, causedById?:
   // même taux de blessures graves que les joueurs normaux malgré leur
   // fragilité réglementaire.
   const stuntyMod = hasSkill(player, 'stunty') ? 1 : 0;
-  const rawCasualtyRoll = Math.floor(rng() * 16) + 1;
+  const rawCasualtyRoll = rollDie(rng, 16, 'casualty', player.id);
   const casualtyRoll = Math.min(16, rawCasualtyRoll + stuntyMod);
 
   const casualtyLog = createLogEntry(
@@ -281,7 +281,7 @@ function handleCasualty(state: GameState, player: Player, rng: RNG, causedById?:
   } else if (casualtyRoll <= 14) {
     outcome = 'lasting_injury';
     // Lasting injury: roll D6 for specific stat reduction
-    const injuryType = rollLastingInjuryType(rng, player.pa);
+    const injuryType = rollLastingInjuryType(rng, player.pa, player.id);
     newState.lastingInjuryDetails[player.id] = {
       outcome: 'lasting_injury',
       injuryType,

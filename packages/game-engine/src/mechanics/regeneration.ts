@@ -13,6 +13,7 @@ import type { GameState, Player, RNG } from '../core/types';
 import { hasSkill } from '../skills/skill-effects';
 import { movePlayerToDugoutZone } from './dugout';
 import { createLogEntry } from '../utils/logging';
+import { rollDie } from '../utils/dice';
 import { revertLastingInjuryStat } from './injury';
 
 /**
@@ -48,7 +49,7 @@ export function tryRegeneration(
   const player = state.players.find(p => p.id === playerId);
   if (!player) return null;
 
-  const roll = Math.floor(rng() * 6) + 1;
+  const roll = rollDie(rng, 6, 'regeneration', player.id);
   const success = roll >= 4;
 
   const playerName = player.name ?? playerId;

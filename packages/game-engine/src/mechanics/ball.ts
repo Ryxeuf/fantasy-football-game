@@ -6,7 +6,7 @@
 import { GameState, Player, Position, TeamId, RNG } from '../core/types';
 import { cloneGameState } from '../core/clone-state';
 import { samePos, calculatePickupModifiers } from './movement';
-import { performPickupRoll, roll2D6 } from '../utils/dice';
+import { performPickupRoll, rollDie } from '../utils/dice';
 import { createLogEntry, addLogEntry } from '../utils/logging';
 import { hasSkill } from '../skills/skill-effects';
 
@@ -102,7 +102,7 @@ export function checkTouchdowns(state: GameState): GameState {
 export function getRandomDirection(rng: RNG): Position {
   // 1D8 sur le Gabarit de Direction Aléatoire
   // 1: Nord, 2: Nord-Est, 3: Est, 4: Sud-Est, 5: Sud, 6: Sud-Ouest, 7: Ouest, 8: Nord-Ouest
-  const direction = Math.min(8, Math.floor(rng() * 8) + 1);
+  const direction = Math.min(8, rollDie(rng, 8, 'ball-direction'));
 
   switch (direction) {
     case 1:
@@ -209,8 +209,8 @@ function bounceBallStep(state: GameState, rng: RNG): BounceStepResult {
     };
     const inwardX = rawBallPos.x < 0 ? 1 : rawBallPos.x >= state.width ? -1 : 0;
     const inwardY = rawBallPos.y < 0 ? 1 : rawBallPos.y >= state.height ? -1 : 0;
-    const d3 = Math.min(3, Math.floor(rng() * 3) + 1);
-    const distance = roll2D6(rng);
+    const d3 = Math.min(3, rollDie(rng, 3, 'throw-in-direction'));
+    const distance = rollDie(rng, 6, 'throw-in-distance') + rollDie(rng, 6, 'throw-in-distance');
     // Trois directions vers l'intérieur : tout droit, et les deux diagonales.
     let dir: Position;
     if (inwardX !== 0 && inwardY !== 0) {
@@ -286,7 +286,7 @@ function bounceBallStep(state: GameState, rng: RNG): BounceStepResult {
 
     // Le joueur doit tenter de réceptionner la balle
     const catchModifiers = calculatePickupModifiers(newState, newBallPos, playerAtNewPos.team);
-    const catchResult = performPickupRoll(playerAtNewPos, rng, catchModifiers);
+    const catchResult = performPickupRoll(playerAtNewPos, rng, catchModifiers, 'bounce-catch');
 
     newState.lastDiceResult = {
       type: 'catch',

@@ -16,7 +16,7 @@
 import type { GameState, Player, Position, RNG } from '../core/types';
 import { hasSkill } from '../skills/skill-effects';
 import { isAdjacent, getAdjacentOpponents } from './movement';
-import { rollD6 } from '../utils/dice';
+import { rollDie } from '../utils/dice';
 import { createLogEntry } from '../utils/logging';
 import { isChomped } from './chomp';
 
@@ -85,8 +85,8 @@ export function rollShadowing(
   dodger: Player,
   rng: RNG,
 ): ShadowingResult {
-  const d1 = rollD6(rng);
-  const d2 = rollD6(rng);
+  const d1 = rollDie(rng, 6, 'shadowing', shadower.id);
+  const d2 = rollDie(rng, 6, 'shadowing', shadower.id);
   const maDiff = shadower.ma - dodger.ma;
   const total = d1 + d2 + maDiff;
   return {
