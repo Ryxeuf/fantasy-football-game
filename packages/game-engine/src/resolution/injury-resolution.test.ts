@@ -93,6 +93,42 @@ function lasting(result: ReturnType<typeof finish> | ReturnType<typeof wait>) {
 }
 
 describe('I01 — blessure et apothicaire dans le même journal', () => {
+  it.each([0, 1])('Microbe ne modifie pas le jet d’armure (joueur %s)', index => {
+    const state = origin();
+    state.players[index].skills = ['stunty'];
+    const result = finish(answer(pow(state), 'stay', rng(0.35, 0.52)));
+    expect(result.state.lastDiceResult).toMatchObject({
+      type: 'armor',
+      diceRoll: 7,
+      targetNumber: 8,
+      success: true,
+    });
+    expect(purposes(result.journal)).toEqual(['block', 'armour', 'armour']);
+  });
+
+  it.each(['season_2', 'season_3'] as const)(
+    'crédite le défenseur de la blessure sur un crâne (%s)',
+    ruleset => {
+      const state = origin(ruleset);
+      state.apothecaryAvailable.teamA = 0;
+      const result = finish(
+        startBlockInjuryResolution(request(state), 'A', rng(0, ...breach, ...casualty, 0.99))
+      );
+      expect(result.state.matchStats.B1.casualties).toBe(1);
+      expect(lasting(result)[0].payload).toMatchObject({ playerId: 'A1', causedById: 'B1' });
+    }
+  );
+
+  it('la Châtaigne du défenseur peut percer l’armure sur un crâne en Saison 3', () => {
+    const state = origin('season_3', ['mighty-blow']);
+    const choice = wait(
+      startBlockInjuryResolution(request(state), 'A', rng(0, 0.35, 0.52, ...ko)),
+      'apothecary',
+      'A'
+    );
+    expect(choice.state.pendingApothecary?.playerId).toBe('A1');
+  });
+
   it('le coach du blessé peut soigner un KO sur place et consomme une seule ressource', () => {
     const choice = wait(answer(pow(origin()), 'stay', rng(...breach, ...ko)), 'apothecary', 'B');
     expect(choice.state.pendingApothecary).toMatchObject({ playerId: 'B1', injuryType: 'ko' });
@@ -249,6 +285,22 @@ describe('I01 — blessure et apothicaire dans le même journal', () => {
 });
 
 describe('I02 — ordre de Régénération par édition', () => {
+  it('en Saison 2 un Journalier ne peut pas employer l’apothicaire d’équipe', () => {
+    const state = origin('season_2');
+    state.preMatch = {
+      phase: 'idle',
+      currentCoach: 'A',
+      legalSetupPositions: [],
+      placedPlayers: [],
+      kickingTeam: 'B',
+      receivingTeam: 'A',
+      journeymen: { teamA: { count: 0, players: [] }, teamB: { count: 1, players: ['B1'] } },
+    };
+    const final = finish(answer(pow(state), 'stay', rng(...breach, ...ko)));
+    expect(final.state.dugouts.teamB.zones.knockedOut.players).toContain('B1');
+    expect(final.state.apothecaryAvailable.teamB).toBe(1);
+  });
+
   it('Saison 2 propose l’apothicaire après le D16 et régénère après un refus', () => {
     const choice = wait(
       answer(pow(origin('season_2', ['regeneration'])), 'stay', rng(...breach, ...casualty, 0.99)),

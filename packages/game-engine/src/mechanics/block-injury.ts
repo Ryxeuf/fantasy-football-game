@@ -65,6 +65,15 @@ function spendApothecary(state: GameState, team: Player['team']): GameState {
   };
 }
 
+function canUseApothecary(state: GameState, player: Player): boolean {
+  const teamKey = player.team === 'A' ? 'teamA' : 'teamB';
+  const journeymen = state.preMatch?.journeymen?.[teamKey]?.players;
+  return (
+    isApothecaryAvailable(state, player.id) &&
+    !(isSeason2Rules(state.ruleset) && journeymen?.includes(player.id))
+  );
+}
+
 function rollCasualty(
   state: GameState,
   player: Player,
@@ -202,7 +211,7 @@ function resolveCasualty(
       fallbackToRegeneration: season2 && regenerates,
       causedById,
     };
-    if (isApothecaryAvailable(state, player.id) && choices.useApothecary(state, pending)) {
+    if (canUseApothecary(state, player) && choices.useApothecary(state, pending)) {
       state = spendApothecary(state, player.team);
       const replacement = rollCasualty(state, injured, rng, true);
       state = replacement.state;
@@ -259,7 +268,7 @@ export function resolveBlockInjury(
   }
   if (injuryRoll <= (stunty ? 8 : 9)) {
     const pending: PendingApothecary = { playerId: player.id, team: player.team, injuryType: 'ko' };
-    if (isApothecaryAvailable(state, player.id) && choices.useApothecary(state, pending)) {
+    if (canUseApothecary(state, player) && choices.useApothecary(state, pending)) {
       state = spendApothecary(state, player.team);
       if (crowd)
         return logOutcome(

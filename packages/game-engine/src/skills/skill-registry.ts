@@ -45,6 +45,7 @@ export interface SkillContext {
    * automatiquement avec le trigger demande.
    */
   currentTrigger?: SkillTrigger;
+  stuntyInjuryTable?: boolean;
   /**
    * S27.7.3 — Indique si l'action en cours est un Blitz (mouvement +
    * blocage). Utilise par Horns (`+1 ST` uniquement sur Blitz). Reste
@@ -407,7 +408,7 @@ registerSkill({
     // S27.7 — discriminer dodge vs armor via `currentTrigger` (rempli par
     // `collectModifiers`). L'ancien fallback `blockResult === undefined`
     // ne couvrait pas le cas armor proprement.
-    if (ctx.currentTrigger === 'on-armor') {
+    if (ctx.currentTrigger === 'on-armor' && !ctx.stuntyInjuryTable) {
       return { armorModifier: -1 };
     }
     if (ctx.currentTrigger === 'on-dodge' || ctx.currentTrigger === undefined) {
