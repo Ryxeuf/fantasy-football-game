@@ -129,6 +129,33 @@ describe('I01 — blessure et apothicaire dans le même journal', () => {
     expect(choice.state.pendingApothecary?.playerId).toBe('A1');
   });
 
+  it('Griffes ne transforme pas un 7 naturel augmenté par Châtaigne en un 8 naturel', () => {
+    const state = origin('season_3', ['claws', 'mighty-blow']);
+    state.players[0].av = 9;
+    const result = finish(startBlockInjuryResolution(request(state), 'A', rng(0, 0.35, 0.52)));
+    expect(result.state.lastDiceResult).toMatchObject({
+      type: 'armor',
+      targetNumber: 9,
+      success: true,
+    });
+    expect(purposes(result.journal)).toEqual(['block', 'armour', 'armour']);
+  });
+
+  it('en Saison 2 un attaquant qui tombe sur Les Deux Plaqués perd le bénéfice de Griffes', () => {
+    const state = origin('season_2');
+    state.players[0].skills = ['claws'];
+    state.players[1].av = 9;
+    const result = finish(
+      startBlockInjuryResolution(request(state), 'A', rng(0.2, 0, 0, 0.51, 0.51))
+    );
+    expect(result.state.lastDiceResult).toMatchObject({
+      playerId: 'B1',
+      targetNumber: 9,
+      success: true,
+    });
+    expect(purposes(result.journal)).toEqual(['block', 'armour', 'armour', 'armour', 'armour']);
+  });
+
   it('le coach du blessé peut soigner un KO sur place et consomme une seule ressource', () => {
     const choice = wait(answer(pow(origin()), 'stay', rng(...breach, ...ko)), 'apothecary', 'B');
     expect(choice.state.pendingApothecary).toMatchObject({ playerId: 'B1', injuryType: 'ko' });

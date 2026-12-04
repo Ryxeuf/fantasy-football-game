@@ -223,9 +223,9 @@ function armorAndInjuryWithMightyBlow(
   injuries?: BlockInjuryChoices,
 ): GameState {
   const currentAttacker = injuries ? state.players.find(player => player.id === attacker.id) : undefined;
-  const cannotUseMightyBlow = currentAttacker && isSeason2Rules(state.ruleset) &&
+  const cannotUseAttackSkills = currentAttacker && isSeason2Rules(state.ruleset) &&
     (currentAttacker.stunned || !inBounds(state, currentAttacker.pos));
-  const mbBonusRaw = cannotUseMightyBlow ? 0
+  const mbBonusRaw = cannotUseAttackSkills ? 0
     : getMightyBlowBonusFromRegistry(attacker, state, injuries !== undefined);
   const diceRoll = rollDie(rng, 6, 'armour', victim.id) + rollDie(rng, 6, 'armour', victim.id);
 
@@ -234,15 +234,18 @@ function armorAndInjuryWithMightyBlow(
   // d'armure (Mighty Blow notamment). La blessure n'est pas concernée.
   // Le moteur historique représente Microbe par un malus d'armure.
   // La procédure versionnée applique sa table dédiée au jet de blessure.
-  const { clawsActive, ironHardSkinActive } = getArmorSkillContext(state, attacker, victim);
+  const armorSkills = getArmorSkillContext(state, attacker, victim);
+  const clawsActive = armorSkills.clawsActive && !cannotUseAttackSkills;
+  const { ironHardSkinActive } = armorSkills;
   const mbBonusOnArmor = ironHardSkinActive ? 0 : mbBonusRaw;
   const armorAdjustment = injuries ? 0
     : (collectModifiers(victim, 'on-armor', { state, opponent: attacker }).armorModifier ?? 0);
   const baseTarget = clawsActive ? Math.min(victim.av, 8) : victim.av;
-  const armorTarget = baseTarget + armorAdjustment;
+  const naturalArmorTarget = baseTarget + armorAdjustment;
+  const modifiedArmorTarget = injuries ? victim.av : naturalArmorTarget;
 
-  const armorBrokenNaturally = diceRoll >= armorTarget;
-  const armorBrokenWithMB = (diceRoll + mbBonusOnArmor) >= armorTarget;
+  const armorBrokenNaturally = diceRoll >= naturalArmorTarget;
+  const armorBrokenWithMB = (diceRoll + mbBonusOnArmor) >= modifiedArmorTarget;
 
   let armorBroken: boolean;
   let mbUsedOnArmor: boolean;
@@ -259,6 +262,7 @@ function armorAndInjuryWithMightyBlow(
   }
 
   // Log du jet d'armure
+  const armorTarget = mbUsedOnArmor ? modifiedArmorTarget : naturalArmorTarget;
   const effectiveRoll = mbUsedOnArmor ? diceRoll + mbBonusOnArmor : diceRoll;
   const armorLog = createLogEntry(
     'dice',
@@ -298,7 +302,9 @@ function armorAndInjuryWithMightyBlow(
   // contribué au jet d'armure côté attaquant (Crushing Blow notamment).
   // Sans cet appel, Crushing Blow firait son +1 armure à chaque block,
   // pas une seule fois par match.
-  state = consumeOncePerMatchSkills(state, attacker, 'on-armor', { state, opponent: victim });
+  if (!cannotUseAttackSkills) {
+    state = consumeOncePerMatchSkills(state, attacker, 'on-armor', { state, opponent: victim });
+  }
 
   return state;
 }
