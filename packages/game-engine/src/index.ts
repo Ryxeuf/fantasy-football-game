@@ -24,6 +24,14 @@ export {
   type DodgeResolutionStart,
   type DodgeResolutionToken,
 } from './resolution/dodge-resolution';
+export {
+  startBlockResolution,
+  resumeBlockResolution,
+  resumeLegacyBlockChoice,
+  type BlockResolutionResult,
+  type BlockResolutionStart,
+  type BlockResolutionToken,
+} from './resolution/block-resolution';
 export { makeRNG } from './utils/rng';
 export type { GameState, Position, Move } from './core/types';
 

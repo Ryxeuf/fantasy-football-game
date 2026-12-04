@@ -6,6 +6,7 @@ import {
   isPosition,
   isRecord,
   REPLAY_SCHEMA,
+  resolutionStepId,
   ResolutionIntegrityError,
   type JournalEntry,
   type JsonValue,
@@ -199,7 +200,7 @@ function run(replay: ReplayContext, runner: ResolutionRunner): ResolutionResult 
     if (suspended) divergence('Resolution continued after requesting a decision');
     if (cursor >= limit)
       throw new ResolutionIntegrityError('resolution-limit', `Exceeded ${limit} steps`);
-    const id = JSON.stringify([replay.commandId, kind, key]);
+    const id = resolutionStepId(replay.commandId, kind, key);
     if (!isId(key) || seen.has(id)) divergence(`Missing or duplicate logical key: ${key}`);
     seen.add(id);
     const recorded = replay.journal[cursor++];
@@ -220,6 +221,7 @@ function run(replay: ReplayContext, runner: ResolutionRunner): ResolutionResult 
   }
 
   const context: ResolutionContext = {
+    commandId: replay.commandId,
     state: structuredClone(replay.origin),
     ruleset: replay.ruleset,
     format: replay.format,

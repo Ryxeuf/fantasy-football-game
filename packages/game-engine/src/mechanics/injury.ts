@@ -370,7 +370,7 @@ export function handleInjuryByCrowd(state: GameState, player: Player, rng: RNG):
 
   // Jet de 2D6 pour la blessure (pas de bonus, - Armored Skull si applicable)
   const armoredSkullMod = armoredSkullModifier(player);
-  const injuryRoll = Math.floor(rng() * 6) + 1 + Math.floor(rng() * 6) + 1 + armoredSkullMod;
+  const injuryRoll = rollDie(rng, 6, 'crowd-injury', player.id) + rollDie(rng, 6, 'crowd-injury', player.id) + armoredSkullMod;
 
   const injuryLog = createLogEntry(
     'dice',

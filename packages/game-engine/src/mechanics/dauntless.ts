@@ -14,6 +14,7 @@
 
 import type { GameState, Player, RNG } from '../core/types';
 import { hasSkill } from '../skills/skill-effects';
+import { rollDie } from '../utils/dice';
 import { createLogEntry } from '../utils/logging';
 
 export interface DauntlessCheckResult {
@@ -62,7 +63,7 @@ export function checkDauntless(
     };
   }
 
-  const diceRoll = Math.floor(rng() * 6) + 1;
+  const diceRoll = rollDie(rng, 6, 'dauntless', attacker.id);
   // BB2020 : compare au ST de base de la cible, pas au total avec assists.
   const success = attacker.st + diceRoll >= defender.st;
 

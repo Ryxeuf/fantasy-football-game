@@ -44,7 +44,7 @@ import { checkFoulAppearance } from '../mechanics/negative-traits';
 import { checkDauntless } from '../mechanics/dauntless';
 import { collectModifiers } from '../skills/skill-registry';
 import { consumeOncePerMatchSkills } from '../skills/skill-bridge';
-import { blockResultFromRoll } from '../utils/dice';
+import { blockResultFromRoll, rollDie } from '../utils/dice';
 import { rollBlockDiceManyWithNotification } from '../utils/dice-notifications';
 import { createLogEntry } from '../utils/logging';
 
@@ -226,7 +226,7 @@ export function handleBlock(
   if (diceCount === 1) {
     // Single RNG call: derive both diceRoll and blockResult from same
     // value
-    const diceRoll = Math.floor(rng() * 6) + 1;
+    const diceRoll = rollDie(rng, 6, 'block', attacker.id);
     const blockResult = blockResultFromRoll(diceRoll);
     const blockDiceResult = {
       type: 'block' as const,
@@ -257,6 +257,7 @@ export function handleBlock(
       rng,
       diceCount,
       attacker.name,
+      attacker.id,
     );
 
     // Log des des lances (on logge les resultats faute des valeurs

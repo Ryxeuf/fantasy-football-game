@@ -8,8 +8,7 @@ import { hasSkill } from '../skills/skill-effects';
 import { hasPlayerActed, setPlayerAction } from '../core/game-state';
 import { createLogEntry } from '../utils/logging';
 import { getAdjacentPlayers, inBounds, isPositionOccupied } from './movement';
-import { blockResultFromRoll } from '../utils/dice';
-import { performArmorRoll } from '../utils/dice';
+import { blockResultFromRoll, performArmorRoll, rollDie } from '../utils/dice';
 import { performInjuryRoll } from './injury';
 import { movePlayerToDugoutZone } from './dugout';
 import { getPushDirections } from './blocking';
@@ -558,6 +557,19 @@ function getBloodlustTarget(player: Player): number | null {
   return null;
 }
 
+/** Traits that can draw a die before the declared move enters its handler. */
+export function needsActivationRoll(state: GameState, player: Player): boolean {
+  if (hasPlayerActed(state, player.id)) return false;
+  return (
+    hasSkill(player, 'bone-head') ||
+    hasReallyStupid(player) ||
+    hasSkill(player, 'wild-animal') ||
+    hasSkill(player, 'animal-savagery') ||
+    hasSkill(player, 'take-root') ||
+    getBloodlustTarget(player) !== null
+  );
+}
+
 /**
  * Check Bloodlust activation roll.
  * BB3 Rule: At the start of this player's activation, after declaring their action,
@@ -951,7 +963,7 @@ export function checkFoulAppearance(
   }
 
   // Roll D6: succeed on 2+
-  const roll = Math.floor(rng() * 6) + 1;
+  const roll = rollDie(rng, 6, 'foul-appearance', attacker.id);
   const success = roll >= 2;
 
   const rollLog = createLogEntry(
