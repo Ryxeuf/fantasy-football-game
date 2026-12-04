@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { createRequire } from "node:module";
 import { serverLog } from "./utils/server-log";
+import { withTransactionContext } from "./lib/prisma-transaction-context";
 
 let client: any;
 if (process.env.TEST_SQLITE === "1") {
@@ -34,4 +35,6 @@ if (process.env.TEST_SQLITE === "1") {
   client = new PrismaClient();
 }
 
-export const prisma = client;
+// Les deux clients générés ont des types distincts. Le reste de l'application
+// conserve le type du point d'entrée historique.
+export const prisma: typeof client = withTransactionContext(client);

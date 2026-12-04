@@ -236,6 +236,19 @@ describe("Lot G — league-match-sheet", () => {
   });
 
   describe("createMatchSheet", () => {
+    it("returns the winning sheet if another coach creates it first", async () => {
+      const sheet = { id: "created-by-other-coach", status: "draft" };
+      mockPrisma.leagueMatchSheet.findUnique
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(sheet);
+      mockPrisma.leagueMatchSheet.create.mockRejectedValueOnce(
+        Object.assign(new Error("Unique constraint"), { code: "P2002" }),
+      );
+
+      await expect(
+        createMatchSheet({ pairingId: "pair-1", userId: HOME }),
+      ).resolves.toEqual(sheet);
+    });
     it("rejects a non-participant", async () => {
       await expect(
         createMatchSheet({ pairingId: "pair-1", userId: "stranger" }),
@@ -318,17 +331,16 @@ describe("Lot G — league-match-sheet", () => {
             apothecary: true,
           }) as never,
       );
-      mockPrisma.leagueMatchSheet.update.mockImplementation(
+      mockPrisma.leagueMatchSheet.create.mockImplementation(
         async (a: { data: Record<string, unknown> }) => ({
           id: "ms-new",
-          status: "draft",
           ...a.data,
         }),
       );
 
       const out = await createMatchSheet({ pairingId: "pair-1", userId: HOME });
 
-      const data = mockPrisma.leagueMatchSheet.update.mock.calls[0][0].data;
+      const data = mockPrisma.leagueMatchSheet.create.mock.calls[0][0].data;
       const home = JSON.parse(data.rosterSnapshotHome as string);
       expect(home).toMatchObject({
         // VE/VEA rafraîchies juste avant le gel.
@@ -830,6 +842,23 @@ describe("Lot G — league-match-sheet", () => {
   });
 
   describe("submitByCoach", () => {
+    it("preserves both approvals and the original timestamp on repeated submit", async () => {
+      const sheet = {
+        id: "ms1",
+        status: "both_submitted",
+        submittedByHomeAt: new Date("2026-01-01"),
+        submittedByAwayAt: new Date("2026-01-02"),
+      };
+      mockPrisma.leagueMatchSheet.findUnique.mockResolvedValue(sheet);
+      mockPrisma.leagueMatchSheet.update.mockImplementation(
+        async (args: { data: Record<string, unknown> }) => ({ ...sheet, ...args.data }),
+      );
+
+      await expect(
+        submitByCoach({ pairingId: "pair-1", userId: HOME }),
+      ).resolves.toEqual(sheet);
+      expect(mockPush).not.toHaveBeenCalled();
+    });
     it("rejects a non-coach (commissioner cannot submit)", async () => {
       mockPrisma.leagueMatchSheet.findUnique.mockResolvedValue({
         id: "ms1",

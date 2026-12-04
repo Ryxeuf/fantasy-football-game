@@ -80058,6 +80058,8 @@ export namespace Prisma {
   }
 
   export type LeagueMatchSheetAvgAggregateOutputType = {
+    revision: number | null
+    contentRevision: number | null
     popularityHome: number | null
     popularityAway: number | null
     scoreHome: number | null
@@ -80074,6 +80076,8 @@ export namespace Prisma {
   }
 
   export type LeagueMatchSheetSumAggregateOutputType = {
+    revision: number | null
+    contentRevision: number | null
     popularityHome: number | null
     popularityAway: number | null
     scoreHome: number | null
@@ -80094,6 +80098,8 @@ export namespace Prisma {
     pairingId: string | null
     cupPairingId: string | null
     status: string | null
+    revision: number | null
+    contentRevision: number | null
     submittedByHomeAt: Date | null
     submittedByAwayAt: Date | null
     validatedAt: Date | null
@@ -80129,6 +80135,8 @@ export namespace Prisma {
     pairingId: string | null
     cupPairingId: string | null
     status: string | null
+    revision: number | null
+    contentRevision: number | null
     submittedByHomeAt: Date | null
     submittedByAwayAt: Date | null
     validatedAt: Date | null
@@ -80164,6 +80172,8 @@ export namespace Prisma {
     pairingId: number
     cupPairingId: number
     status: number
+    revision: number
+    contentRevision: number
     submittedByHomeAt: number
     submittedByAwayAt: number
     validatedAt: number
@@ -80217,6 +80227,8 @@ export namespace Prisma {
 
 
   export type LeagueMatchSheetAvgAggregateInputType = {
+    revision?: true
+    contentRevision?: true
     popularityHome?: true
     popularityAway?: true
     scoreHome?: true
@@ -80233,6 +80245,8 @@ export namespace Prisma {
   }
 
   export type LeagueMatchSheetSumAggregateInputType = {
+    revision?: true
+    contentRevision?: true
     popularityHome?: true
     popularityAway?: true
     scoreHome?: true
@@ -80253,6 +80267,8 @@ export namespace Prisma {
     pairingId?: true
     cupPairingId?: true
     status?: true
+    revision?: true
+    contentRevision?: true
     submittedByHomeAt?: true
     submittedByAwayAt?: true
     validatedAt?: true
@@ -80288,6 +80304,8 @@ export namespace Prisma {
     pairingId?: true
     cupPairingId?: true
     status?: true
+    revision?: true
+    contentRevision?: true
     submittedByHomeAt?: true
     submittedByAwayAt?: true
     validatedAt?: true
@@ -80323,6 +80341,8 @@ export namespace Prisma {
     pairingId?: true
     cupPairingId?: true
     status?: true
+    revision?: true
+    contentRevision?: true
     submittedByHomeAt?: true
     submittedByAwayAt?: true
     validatedAt?: true
@@ -80465,6 +80485,8 @@ export namespace Prisma {
     pairingId: string | null
     cupPairingId: string | null
     status: string
+    revision: number
+    contentRevision: number
     submittedByHomeAt: Date | null
     submittedByAwayAt: Date | null
     validatedAt: Date | null
@@ -80539,6 +80561,8 @@ export namespace Prisma {
     pairingId?: boolean
     cupPairingId?: boolean
     status?: boolean
+    revision?: boolean
+    contentRevision?: boolean
     submittedByHomeAt?: boolean
     submittedByAwayAt?: boolean
     validatedAt?: boolean
@@ -80598,6 +80622,8 @@ export namespace Prisma {
     pairingId?: boolean
     cupPairingId?: boolean
     status?: boolean
+    revision?: boolean
+    contentRevision?: boolean
     submittedByHomeAt?: boolean
     submittedByAwayAt?: boolean
     validatedAt?: boolean
@@ -80655,6 +80681,8 @@ export namespace Prisma {
     pairingId?: boolean
     cupPairingId?: boolean
     status?: boolean
+    revision?: boolean
+    contentRevision?: boolean
     submittedByHomeAt?: boolean
     submittedByAwayAt?: boolean
     validatedAt?: boolean
@@ -80712,6 +80740,8 @@ export namespace Prisma {
     pairingId?: boolean
     cupPairingId?: boolean
     status?: boolean
+    revision?: boolean
+    contentRevision?: boolean
     submittedByHomeAt?: boolean
     submittedByAwayAt?: boolean
     validatedAt?: boolean
@@ -80762,7 +80792,7 @@ export namespace Prisma {
     updatedAt?: boolean
   }
 
-  export type LeagueMatchSheetOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "pairingId" | "cupPairingId" | "status" | "submittedByHomeAt" | "submittedByAwayAt" | "validatedAt" | "validatedById" | "invalidatedAt" | "invalidationReason" | "weatherTable" | "weather" | "popularityHome" | "popularityAway" | "forfeitSide" | "tossWinner" | "tossChoice" | "inducementsHome" | "inducementsAway" | "inducementsDoneHomeAt" | "inducementsDoneAwayAt" | "prayersHome" | "prayersAway" | "scoreHome" | "scoreAway" | "winningsHome" | "winningsAway" | "winningsHomeManual" | "winningsAwayManual" | "dedicatedFansDeltaHome" | "dedicatedFansDeltaAway" | "rankingBonusHome" | "rankingBonusAway" | "sppBonus" | "costlyErrorsHome" | "costlyErrorsAway" | "motmPlayerIds" | "purchasesHome" | "purchasesAway" | "firedPlayerIds" | "advancementsHome" | "advancementsAway" | "rosterSnapshotHome" | "rosterSnapshotAway" | "journeymenHome" | "journeymenAway" | "raisedDeadHome" | "raisedDeadAway" | "hateChoices" | "casualtyRuleVersion" | "createdAt" | "updatedAt", ExtArgs["result"]["leagueMatchSheet"]>
+  export type LeagueMatchSheetOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "pairingId" | "cupPairingId" | "status" | "revision" | "contentRevision" | "submittedByHomeAt" | "submittedByAwayAt" | "validatedAt" | "validatedById" | "invalidatedAt" | "invalidationReason" | "weatherTable" | "weather" | "popularityHome" | "popularityAway" | "forfeitSide" | "tossWinner" | "tossChoice" | "inducementsHome" | "inducementsAway" | "inducementsDoneHomeAt" | "inducementsDoneAwayAt" | "prayersHome" | "prayersAway" | "scoreHome" | "scoreAway" | "winningsHome" | "winningsAway" | "winningsHomeManual" | "winningsAwayManual" | "dedicatedFansDeltaHome" | "dedicatedFansDeltaAway" | "rankingBonusHome" | "rankingBonusAway" | "sppBonus" | "costlyErrorsHome" | "costlyErrorsAway" | "motmPlayerIds" | "purchasesHome" | "purchasesAway" | "firedPlayerIds" | "advancementsHome" | "advancementsAway" | "rosterSnapshotHome" | "rosterSnapshotAway" | "journeymenHome" | "journeymenAway" | "raisedDeadHome" | "raisedDeadAway" | "hateChoices" | "casualtyRuleVersion" | "createdAt" | "updatedAt", ExtArgs["result"]["leagueMatchSheet"]>
   export type LeagueMatchSheetInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     pairing?: boolean | LeagueMatchSheet$pairingArgs<ExtArgs>
     cupPairing?: boolean | LeagueMatchSheet$cupPairingArgs<ExtArgs>
@@ -80790,6 +80820,8 @@ export namespace Prisma {
       pairingId: string | null
       cupPairingId: string | null
       status: string
+      revision: number
+      contentRevision: number
       submittedByHomeAt: Date | null
       submittedByAwayAt: Date | null
       validatedAt: Date | null
@@ -81286,6 +81318,8 @@ export namespace Prisma {
     readonly pairingId: FieldRef<"LeagueMatchSheet", 'String'>
     readonly cupPairingId: FieldRef<"LeagueMatchSheet", 'String'>
     readonly status: FieldRef<"LeagueMatchSheet", 'String'>
+    readonly revision: FieldRef<"LeagueMatchSheet", 'Int'>
+    readonly contentRevision: FieldRef<"LeagueMatchSheet", 'Int'>
     readonly submittedByHomeAt: FieldRef<"LeagueMatchSheet", 'DateTime'>
     readonly submittedByAwayAt: FieldRef<"LeagueMatchSheet", 'DateTime'>
     readonly validatedAt: FieldRef<"LeagueMatchSheet", 'DateTime'>
@@ -132921,6 +132955,8 @@ export namespace Prisma {
     pairingId: 'pairingId',
     cupPairingId: 'cupPairingId',
     status: 'status',
+    revision: 'revision',
+    contentRevision: 'contentRevision',
     submittedByHomeAt: 'submittedByHomeAt',
     submittedByAwayAt: 'submittedByAwayAt',
     validatedAt: 'validatedAt',
@@ -139386,6 +139422,8 @@ export namespace Prisma {
     pairingId?: StringNullableFilter<"LeagueMatchSheet"> | string | null
     cupPairingId?: StringNullableFilter<"LeagueMatchSheet"> | string | null
     status?: StringFilter<"LeagueMatchSheet"> | string
+    revision?: IntFilter<"LeagueMatchSheet"> | number
+    contentRevision?: IntFilter<"LeagueMatchSheet"> | number
     submittedByHomeAt?: DateTimeNullableFilter<"LeagueMatchSheet"> | Date | string | null
     submittedByAwayAt?: DateTimeNullableFilter<"LeagueMatchSheet"> | Date | string | null
     validatedAt?: DateTimeNullableFilter<"LeagueMatchSheet"> | Date | string | null
@@ -139444,6 +139482,8 @@ export namespace Prisma {
     pairingId?: SortOrderInput | SortOrder
     cupPairingId?: SortOrderInput | SortOrder
     status?: SortOrder
+    revision?: SortOrder
+    contentRevision?: SortOrder
     submittedByHomeAt?: SortOrderInput | SortOrder
     submittedByAwayAt?: SortOrderInput | SortOrder
     validatedAt?: SortOrderInput | SortOrder
@@ -139505,6 +139545,8 @@ export namespace Prisma {
     OR?: LeagueMatchSheetWhereInput[]
     NOT?: LeagueMatchSheetWhereInput | LeagueMatchSheetWhereInput[]
     status?: StringFilter<"LeagueMatchSheet"> | string
+    revision?: IntFilter<"LeagueMatchSheet"> | number
+    contentRevision?: IntFilter<"LeagueMatchSheet"> | number
     submittedByHomeAt?: DateTimeNullableFilter<"LeagueMatchSheet"> | Date | string | null
     submittedByAwayAt?: DateTimeNullableFilter<"LeagueMatchSheet"> | Date | string | null
     validatedAt?: DateTimeNullableFilter<"LeagueMatchSheet"> | Date | string | null
@@ -139563,6 +139605,8 @@ export namespace Prisma {
     pairingId?: SortOrderInput | SortOrder
     cupPairingId?: SortOrderInput | SortOrder
     status?: SortOrder
+    revision?: SortOrder
+    contentRevision?: SortOrder
     submittedByHomeAt?: SortOrderInput | SortOrder
     submittedByAwayAt?: SortOrderInput | SortOrder
     validatedAt?: SortOrderInput | SortOrder
@@ -139626,6 +139670,8 @@ export namespace Prisma {
     pairingId?: StringNullableWithAggregatesFilter<"LeagueMatchSheet"> | string | null
     cupPairingId?: StringNullableWithAggregatesFilter<"LeagueMatchSheet"> | string | null
     status?: StringWithAggregatesFilter<"LeagueMatchSheet"> | string
+    revision?: IntWithAggregatesFilter<"LeagueMatchSheet"> | number
+    contentRevision?: IntWithAggregatesFilter<"LeagueMatchSheet"> | number
     submittedByHomeAt?: DateTimeNullableWithAggregatesFilter<"LeagueMatchSheet"> | Date | string | null
     submittedByAwayAt?: DateTimeNullableWithAggregatesFilter<"LeagueMatchSheet"> | Date | string | null
     validatedAt?: DateTimeNullableWithAggregatesFilter<"LeagueMatchSheet"> | Date | string | null
@@ -149677,6 +149723,8 @@ export namespace Prisma {
   export type LeagueMatchSheetCreateInput = {
     id?: string
     status?: string
+    revision?: number
+    contentRevision?: number
     submittedByHomeAt?: Date | string | null
     submittedByAwayAt?: Date | string | null
     validatedAt?: Date | string | null
@@ -149735,6 +149783,8 @@ export namespace Prisma {
     pairingId?: string | null
     cupPairingId?: string | null
     status?: string
+    revision?: number
+    contentRevision?: number
     submittedByHomeAt?: Date | string | null
     submittedByAwayAt?: Date | string | null
     validatedAt?: Date | string | null
@@ -149789,6 +149839,8 @@ export namespace Prisma {
   export type LeagueMatchSheetUpdateInput = {
     id?: StringFieldUpdateOperationsInput | string
     status?: StringFieldUpdateOperationsInput | string
+    revision?: IntFieldUpdateOperationsInput | number
+    contentRevision?: IntFieldUpdateOperationsInput | number
     submittedByHomeAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     submittedByAwayAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     validatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -149847,6 +149899,8 @@ export namespace Prisma {
     pairingId?: NullableStringFieldUpdateOperationsInput | string | null
     cupPairingId?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
+    revision?: IntFieldUpdateOperationsInput | number
+    contentRevision?: IntFieldUpdateOperationsInput | number
     submittedByHomeAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     submittedByAwayAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     validatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -149903,6 +149957,8 @@ export namespace Prisma {
     pairingId?: string | null
     cupPairingId?: string | null
     status?: string
+    revision?: number
+    contentRevision?: number
     submittedByHomeAt?: Date | string | null
     submittedByAwayAt?: Date | string | null
     validatedAt?: Date | string | null
@@ -149956,6 +150012,8 @@ export namespace Prisma {
   export type LeagueMatchSheetUpdateManyMutationInput = {
     id?: StringFieldUpdateOperationsInput | string
     status?: StringFieldUpdateOperationsInput | string
+    revision?: IntFieldUpdateOperationsInput | number
+    contentRevision?: IntFieldUpdateOperationsInput | number
     submittedByHomeAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     submittedByAwayAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     validatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -150011,6 +150069,8 @@ export namespace Prisma {
     pairingId?: NullableStringFieldUpdateOperationsInput | string | null
     cupPairingId?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
+    revision?: IntFieldUpdateOperationsInput | number
+    contentRevision?: IntFieldUpdateOperationsInput | number
     submittedByHomeAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     submittedByAwayAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     validatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -158440,6 +158500,8 @@ export namespace Prisma {
     pairingId?: SortOrder
     cupPairingId?: SortOrder
     status?: SortOrder
+    revision?: SortOrder
+    contentRevision?: SortOrder
     submittedByHomeAt?: SortOrder
     submittedByAwayAt?: SortOrder
     validatedAt?: SortOrder
@@ -158491,6 +158553,8 @@ export namespace Prisma {
   }
 
   export type LeagueMatchSheetAvgOrderByAggregateInput = {
+    revision?: SortOrder
+    contentRevision?: SortOrder
     popularityHome?: SortOrder
     popularityAway?: SortOrder
     scoreHome?: SortOrder
@@ -158511,6 +158575,8 @@ export namespace Prisma {
     pairingId?: SortOrder
     cupPairingId?: SortOrder
     status?: SortOrder
+    revision?: SortOrder
+    contentRevision?: SortOrder
     submittedByHomeAt?: SortOrder
     submittedByAwayAt?: SortOrder
     validatedAt?: SortOrder
@@ -158546,6 +158612,8 @@ export namespace Prisma {
     pairingId?: SortOrder
     cupPairingId?: SortOrder
     status?: SortOrder
+    revision?: SortOrder
+    contentRevision?: SortOrder
     submittedByHomeAt?: SortOrder
     submittedByAwayAt?: SortOrder
     validatedAt?: SortOrder
@@ -158577,6 +158645,8 @@ export namespace Prisma {
   }
 
   export type LeagueMatchSheetSumOrderByAggregateInput = {
+    revision?: SortOrder
+    contentRevision?: SortOrder
     popularityHome?: SortOrder
     popularityAway?: SortOrder
     scoreHome?: SortOrder
@@ -182151,6 +182221,8 @@ export namespace Prisma {
   export type LeagueMatchSheetCreateWithoutCupPairingInput = {
     id?: string
     status?: string
+    revision?: number
+    contentRevision?: number
     submittedByHomeAt?: Date | string | null
     submittedByAwayAt?: Date | string | null
     validatedAt?: Date | string | null
@@ -182207,6 +182279,8 @@ export namespace Prisma {
     id?: string
     pairingId?: string | null
     status?: string
+    revision?: number
+    contentRevision?: number
     submittedByHomeAt?: Date | string | null
     submittedByAwayAt?: Date | string | null
     validatedAt?: Date | string | null
@@ -182600,6 +182674,8 @@ export namespace Prisma {
   export type LeagueMatchSheetUpdateWithoutCupPairingInput = {
     id?: StringFieldUpdateOperationsInput | string
     status?: StringFieldUpdateOperationsInput | string
+    revision?: IntFieldUpdateOperationsInput | number
+    contentRevision?: IntFieldUpdateOperationsInput | number
     submittedByHomeAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     submittedByAwayAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     validatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -182656,6 +182732,8 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     pairingId?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
+    revision?: IntFieldUpdateOperationsInput | number
+    contentRevision?: IntFieldUpdateOperationsInput | number
     submittedByHomeAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     submittedByAwayAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     validatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -191341,6 +191419,8 @@ export namespace Prisma {
   export type LeagueMatchSheetCreateWithoutPairingInput = {
     id?: string
     status?: string
+    revision?: number
+    contentRevision?: number
     submittedByHomeAt?: Date | string | null
     submittedByAwayAt?: Date | string | null
     validatedAt?: Date | string | null
@@ -191397,6 +191477,8 @@ export namespace Prisma {
     id?: string
     cupPairingId?: string | null
     status?: string
+    revision?: number
+    contentRevision?: number
     submittedByHomeAt?: Date | string | null
     submittedByAwayAt?: Date | string | null
     validatedAt?: Date | string | null
@@ -191736,6 +191818,8 @@ export namespace Prisma {
   export type LeagueMatchSheetUpdateWithoutPairingInput = {
     id?: StringFieldUpdateOperationsInput | string
     status?: StringFieldUpdateOperationsInput | string
+    revision?: IntFieldUpdateOperationsInput | number
+    contentRevision?: IntFieldUpdateOperationsInput | number
     submittedByHomeAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     submittedByAwayAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     validatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -191792,6 +191876,8 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     cupPairingId?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
+    revision?: IntFieldUpdateOperationsInput | number
+    contentRevision?: IntFieldUpdateOperationsInput | number
     submittedByHomeAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     submittedByAwayAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     validatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -192591,6 +192677,8 @@ export namespace Prisma {
   export type LeagueMatchSheetCreateWithoutEventsInput = {
     id?: string
     status?: string
+    revision?: number
+    contentRevision?: number
     submittedByHomeAt?: Date | string | null
     submittedByAwayAt?: Date | string | null
     validatedAt?: Date | string | null
@@ -192648,6 +192736,8 @@ export namespace Prisma {
     pairingId?: string | null
     cupPairingId?: string | null
     status?: string
+    revision?: number
+    contentRevision?: number
     submittedByHomeAt?: Date | string | null
     submittedByAwayAt?: Date | string | null
     validatedAt?: Date | string | null
@@ -192717,6 +192807,8 @@ export namespace Prisma {
   export type LeagueMatchSheetUpdateWithoutEventsInput = {
     id?: StringFieldUpdateOperationsInput | string
     status?: StringFieldUpdateOperationsInput | string
+    revision?: IntFieldUpdateOperationsInput | number
+    contentRevision?: IntFieldUpdateOperationsInput | number
     submittedByHomeAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     submittedByAwayAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     validatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -192774,6 +192866,8 @@ export namespace Prisma {
     pairingId?: NullableStringFieldUpdateOperationsInput | string | null
     cupPairingId?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
+    revision?: IntFieldUpdateOperationsInput | number
+    contentRevision?: IntFieldUpdateOperationsInput | number
     submittedByHomeAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     submittedByAwayAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     validatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null

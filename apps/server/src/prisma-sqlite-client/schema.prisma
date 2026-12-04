@@ -1578,6 +1578,8 @@ model LeagueMatchSheet {
   cupPairing             CupPairing?    @relation(fields: [cupPairingId], references: [id], onDelete: Cascade)
   cupPairingId           String?        @unique
   status                 String         @default("draft")
+  revision               Int            @default(0)
+  contentRevision        Int            @default(0)
   submittedByHomeAt      DateTime?
   submittedByAwayAt      DateTime?
   validatedAt            DateTime?

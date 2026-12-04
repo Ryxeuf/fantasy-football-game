@@ -969,6 +969,8 @@ exports.Prisma.LeagueMatchSheetScalarFieldEnum = {
   pairingId: 'pairingId',
   cupPairingId: 'cupPairingId',
   status: 'status',
+  revision: 'revision',
+  contentRevision: 'contentRevision',
   submittedByHomeAt: 'submittedByHomeAt',
   submittedByAwayAt: 'submittedByAwayAt',
   validatedAt: 'validatedAt',

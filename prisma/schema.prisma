@@ -2193,6 +2193,9 @@ model LeagueMatchSheet {
   cupPairingId String?        @unique
   status       String         @default("draft")
 
+  revision        Int @default(0)
+  contentRevision Int @default(0)
+
   submittedByHomeAt  DateTime?
   submittedByAwayAt  DateTime?
   validatedAt        DateTime?

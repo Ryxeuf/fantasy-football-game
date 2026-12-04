@@ -19,6 +19,7 @@
  */
 
 import { prisma } from "../prisma";
+import { inPrismaTransaction } from "../lib/prisma-transaction-context";
 import { hasRole, normalizeRoles } from "../utils/roles";
 import {
   CASUALTY_RULE_VERSION,
@@ -1018,27 +1019,19 @@ export async function createMatchSheet(input: {
     }
   }
 
-  const created = await prisma.leagueMatchSheet.create({
-    data: { ...sheetWhere(ctx), status: "draft" },
-  });
-
-  // Gel complet au démarrage (best-effort) : roster, staff, VE/VEA,
-  // trésoreries et fans sont figés dès l'ouverture de la feuille.
-  const snapshots = await captureMatchSnapshots(ctx, created);
-  if (Object.keys(snapshots).length > 0) {
-    try {
-      return await prisma.leagueMatchSheet.update({
-        where: { id: created.id },
-        data: snapshots,
-      });
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : "unknown";
-      serverLog.error(
-        `[league-match-sheet] écriture du gel de démarrage échouée: ${msg}`,
-      );
+  const where = sheetWhere(ctx);
+  const snapshots = await captureMatchSnapshots(ctx, {});
+  try {
+    return await prisma.leagueMatchSheet.create({
+      data: { ...where, status: "draft", ...snapshots },
+    });
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "P2002") {
+      const concurrent = await prisma.leagueMatchSheet.findUnique({ where });
+      if (concurrent) return concurrent;
     }
+    throw error;
   }
-  return created;
 }
 
 /**
@@ -1356,6 +1349,19 @@ async function loadSheetOrThrow(ctx: PairingContext) {
     );
   }
   return sheet;
+}
+
+async function withSheetWrite<T>(ctx: PairingContext, write: () => Promise<T>): Promise<T> {
+  return inPrismaTransaction(prisma, async (transactional) => {
+    if (transactional) {
+      // L'UPDATE prend le verrou de la feuille avant les lectures métier.
+      await prisma.leagueMatchSheet.updateMany({
+        where: sheetWhere(ctx),
+        data: { revision: { increment: 1 } },
+      });
+    }
+    return write();
+  });
 }
 
 function ensureEditable(status: string): void {
@@ -2324,18 +2330,11 @@ function actingSideOrThrow(
   return out.side;
 }
 
-function nextStatusOnSubmit(
-  current: string,
-  side: CoachSide,
-): MatchSheetStatus {
-  // home submit
-  if (side === "home") {
-    if (current === "submitted_away") return "both_submitted";
-    return "submitted_home";
-  }
-  // away submit
-  if (current === "submitted_home") return "both_submitted";
-  return "submitted_away";
+function submissionStatus(home: unknown, away: unknown): MatchSheetStatus {
+  if (home && away) return "both_submitted";
+  if (home) return "submitted_home";
+  if (away) return "submitted_away";
+  return "draft";
 }
 
 /**
@@ -2360,35 +2359,25 @@ export async function submitByCoach(input: {
       "Vous possédez les deux équipes : précisez le côté que vous soumettez.",
     forbidden: "Vous ne pouvez soumettre que le côté de votre équipe.",
   });
-  const sheet = await loadSheetOrThrow(ctx);
-  if (sheet.status === "validated") {
-    throw new MatchSheetError("already_validated", "Feuille deja validee");
-  }
+  const { updated, notify } = await withSheetWrite(ctx, async () => {
+    const sheet = await loadSheetOrThrow(ctx);
+    ensureEditable(sheet.status);
+    const home = sheet.submittedByHomeAt ?? (side === "home" ? new Date() : null);
+    const away = sheet.submittedByAwayAt ?? (side === "away" ? new Date() : null);
+    const next = submissionStatus(home, away);
+    const alreadySubmitted = side === "home" ? sheet.submittedByHomeAt : sheet.submittedByAwayAt;
+    if (alreadySubmitted && sheet.status === next) return { updated: sheet, notify: false };
 
-  // Filet de sécurité : le gel complet est normalement posé à la CRÉATION
-  // de la feuille. Une feuille antérieure au gel complet (ou dont la
-  // capture avait échoué) est rattrapée ici, en préservant les valeurs
-  // déjà figées. Best-effort : un échec ne bloque pas la soumission.
-  const snapshotData = await captureMatchSnapshots(
-    ctx,
-    sheet as {
-      rosterSnapshotHome?: unknown;
-      rosterSnapshotAway?: unknown;
-      journeymenHome?: unknown;
-      journeymenAway?: unknown;
-    },
-  );
-
-  const next = nextStatusOnSubmit(sheet.status, side);
-  const updated = await prisma.leagueMatchSheet.update({
-    where: { id: sheet.id },
-    data: {
-      status: next,
-      ...(side === "home"
-        ? { submittedByHomeAt: new Date() }
-        : { submittedByAwayAt: new Date() }),
-      ...snapshotData,
-    },
+    const snapshotData = await captureMatchSnapshots(ctx, sheet);
+    const updated = await prisma.leagueMatchSheet.update({
+      where: { id: sheet.id },
+      data: {
+        status: next,
+        ...(side === "home" ? { submittedByHomeAt: home } : { submittedByAwayAt: away }),
+        ...snapshotData,
+      },
+    });
+    return { updated, notify: next === "both_submitted" && sheet.status !== next };
   });
 
   // Une saisie soumise vaut match joué : les pronostics se ferment (couvre
@@ -2401,7 +2390,7 @@ export async function submitByCoach(input: {
 
   // Lot H — quand les 2 coachs ont soumis, alerte le commissaire
   // (fire-and-forget, non-bloquant). On a deja `ctx` (creator + teams).
-  if (next === "both_submitted") {
+  if (notify) {
     notifyCommissionerSheetReady(ctx).catch((e: unknown) => {
       const msg = e instanceof Error ? e.message : "unknown";
       serverLog.error(
@@ -2477,29 +2466,18 @@ export async function unsubmitByCoach(input: {
       "Vous possédez les deux équipes : précisez le côté dont vous retirez la soumission.",
     forbidden: "Vous ne pouvez retirer que la soumission de votre équipe.",
   });
-  const sheet = await loadSheetOrThrow(ctx);
-  if (sheet.status === "validated") {
-    throw new MatchSheetError("already_validated", "Feuille deja validee");
-  }
-
-  // Determine le status apres retrait : si l'autre coach a soumis,
-  // on retombe sur son submitted_*, sinon draft.
-  const homeStill = side === "home" ? false : sheet.submittedByHomeAt != null;
-  const awayStill = side === "away" ? false : sheet.submittedByAwayAt != null;
-  const next: MatchSheetStatus = homeStill
-    ? "submitted_home"
-    : awayStill
-      ? "submitted_away"
-      : "draft";
-
-  return prisma.leagueMatchSheet.update({
-    where: { id: sheet.id },
-    data: {
-      status: next,
-      ...(side === "home"
-        ? { submittedByHomeAt: null }
-        : { submittedByAwayAt: null }),
-    },
+  return withSheetWrite(ctx, async () => {
+    const sheet = await loadSheetOrThrow(ctx);
+    ensureEditable(sheet.status);
+    const home = side === "home" ? null : sheet.submittedByHomeAt;
+    const away = side === "away" ? null : sheet.submittedByAwayAt;
+    return prisma.leagueMatchSheet.update({
+      where: { id: sheet.id },
+      data: {
+        status: submissionStatus(home, away),
+        ...(side === "home" ? { submittedByHomeAt: null } : { submittedByAwayAt: null }),
+      },
+    });
   });
 }
 
