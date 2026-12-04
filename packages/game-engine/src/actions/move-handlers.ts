@@ -189,6 +189,7 @@ export function handleDodgeRoll(
       player,
       rng,
       dodgeModifiers,
+      'dodge-skill-reroll',
     );
     next.lastDiceResult = rerollResult;
     const rerollLogEntry = createLogEntry(

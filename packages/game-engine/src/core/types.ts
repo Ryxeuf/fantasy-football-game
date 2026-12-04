@@ -543,4 +543,7 @@ export interface BlockDiceResult {
 }
 
 // --- RNG déterministe (mulberry32) ---
-export type RNG = () => number;
+export type RNG = (() => number) & {
+  /** Resolution-owned dice are recorded by purpose and skip legacy notification callbacks. */
+  rollDie?: (faces: number, purpose: string, actor?: string) => number;
+};

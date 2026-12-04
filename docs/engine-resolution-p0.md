@@ -54,3 +54,5 @@ Mesure locale sous Node `22.23.5`.
 La vérification CI locale sous Node 22 a terminé ses 14 tâches de tests hors Playwright. Le moteur passe 6 148 tests, dont 39 dans le dossier du prototype. Les mesures couvrent la taille du contexte sérialisé. L’usage mémoire du processus et les actions longues restent à mesurer.
 
 La P1 peut adapter une esquive au moteur actif derrière une option par match. Elle devra vérifier le chemin de refus, la reprise après déconnexion et les réponses concurrentes, puis un blocage avec choix adverse. `processMove` devra distinguer le coach décisionnaire de l’équipe active. Chaque match commencé gardera sa version du moteur jusqu’à la fin. Les lecteurs actuels assureront la compatibilité des replays existants. La décision sur une pile explicite pourra être revue avec les mesures sur blocages imbriqués et parties longues.
+
+Le contrat de l’adaptateur d’esquive est documenté dans le [lot P1-01](superpowers/plans/2026-12-04-dodge-resolution-p1.md).

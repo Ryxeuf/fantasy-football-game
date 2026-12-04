@@ -21,7 +21,7 @@
  */
 
 import { RNG, Player, DiceResult, BlockResult } from '../core/types';
-import { calculateArmorTarget } from './dice';
+import { performArmorRoll, performDodgeRoll, performPickupRoll } from './dice';
 
 // Type pour les callbacks de notification
 export type DiceNotificationCallback = (playerName: string, diceResult: DiceResult) => void;
@@ -125,22 +125,11 @@ export function roll2D6WithNotification(rng: RNG, playerName: string): number {
 export function performDodgeRollWithNotification(
   player: Player,
   rng: RNG,
-  modifiers: number = 0
+  modifiers: number = 0,
+  purpose = 'dodge',
 ): DiceResult {
-  const diceRoll = Math.floor(rng() * 6) + 1;
-  const targetNumber = Math.max(2, Math.min(6, player.ag - modifiers));
-  const success = diceRoll >= targetNumber;
-
-  const diceResult: DiceResult = {
-    type: 'dodge',
-    playerId: player.id,
-    diceRoll,
-    targetNumber,
-    success,
-    modifiers,
-  };
-
-  notifyDiceResult(player.name, diceResult);
+  const diceResult = performDodgeRoll(player, rng, modifiers, purpose);
+  if (!rng.rollDie) notifyDiceResult(player.name, diceResult);
   return diceResult;
 }
 
@@ -152,20 +141,8 @@ export function performPickupRollWithNotification(
   rng: RNG,
   modifiers: number = 0
 ): DiceResult {
-  const diceRoll = Math.floor(rng() * 6) + 1;
-  const targetNumber = Math.max(2, Math.min(6, player.ag - modifiers));
-  const success = diceRoll >= targetNumber;
-
-  const diceResult: DiceResult = {
-    type: 'pickup',
-    playerId: player.id,
-    diceRoll,
-    targetNumber,
-    success,
-    modifiers,
-  };
-
-  notifyDiceResult(player.name, diceResult);
+  const diceResult = performPickupRoll(player, rng, modifiers);
+  if (!rng.rollDie) notifyDiceResult(player.name, diceResult);
   return diceResult;
 }
 
@@ -177,26 +154,8 @@ export function performArmorRollWithNotification(
   rng: RNG,
   modifiers: number = 0
 ): DiceResult {
-  // Armor rolls use 2D6, not 1D6
-  const die1 = Math.floor(rng() * 6) + 1;
-  const die2 = Math.floor(rng() * 6) + 1;
-  const diceRoll = die1 + die2;
-  // Target = AV + modifiers, capped at 12 (matching performArmorRoll in dice.ts)
-  // calculateArmorTarget applique également le malus Stunty (-1 AV).
-  const targetNumber = calculateArmorTarget(player, modifiers);
-  // Armor holds (success) when roll is below target; broken when roll >= target
-  const success = diceRoll < targetNumber;
-
-  const diceResult: DiceResult = {
-    type: 'armor',
-    playerId: player.id,
-    diceRoll,
-    targetNumber,
-    success,
-    modifiers,
-  };
-
-  notifyDiceResult(player.name, diceResult);
+  const diceResult = performArmorRoll(player, rng, modifiers);
+  if (!rng.rollDie) notifyDiceResult(player.name, diceResult);
   return diceResult;
 }
 

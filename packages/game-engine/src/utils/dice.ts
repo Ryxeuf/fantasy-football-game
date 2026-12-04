@@ -7,6 +7,11 @@ import { RNG, Player, DiceResult, BlockResult, BlockDiceResult } from '../core/t
 import { BLOCK_DIE_FACES } from '../mechanics/block-dice-faces';
 import { hasSkill } from '../skills/skill-effects';
 
+/** Supplies a named die to an interruptible resolution or draws it normally. */
+export function rollDie(rng: RNG, faces: number, purpose: string, actor?: string): number {
+  return rng.rollDie ? rng.rollDie(faces, purpose, actor) : Math.floor(rng() * faces) + 1;
+}
+
 /**
  * Lance un dé à 6 faces
  * @param rng - Générateur de nombres aléatoires
@@ -43,8 +48,10 @@ export function calculateDodgeTarget(player: Player, modifiers: number = 0): num
  * @param modifiers - Modificateurs
  * @returns Le résultat du jet d'esquive
  */
-export function performDodgeRoll(player: Player, rng: RNG, modifiers: number = 0): DiceResult {
-  const diceRoll = rollD6(rng);
+export function performDodgeRoll(
+  player: Player, rng: RNG, modifiers: number = 0, purpose = 'dodge',
+): DiceResult {
+  const diceRoll = rollDie(rng, 6, purpose, player.id);
   const targetNumber = calculateDodgeTarget(player, modifiers);
   const success = diceRoll >= targetNumber;
 
@@ -90,7 +97,7 @@ export function calculateArmorTarget(player: Player, modifiers: number = 0): num
  * @returns Le résultat du jet d'armure
  */
 export function performArmorRoll(player: Player, rng: RNG, modifiers: number = 0): DiceResult {
-  const diceRoll = roll2D6(rng);
+  const diceRoll = rollDie(rng, 6, 'armour', player.id) + rollDie(rng, 6, 'armour', player.id);
   const targetNumber = calculateArmorTarget(player, modifiers);
   // En Blood Bowl, l'armure est percée (échec) si le résultat est >= à la valeur d'armure
   // Donc success = false si diceRoll >= targetNumber
@@ -124,8 +131,10 @@ export function calculatePickupTarget(player: Player, modifiers: number = 0): nu
  * @param modifiers - Modificateurs
  * @returns Le résultat du jet de ramassage
  */
-export function performPickupRoll(player: Player, rng: RNG, modifiers: number = 0): DiceResult {
-  const diceRoll = rollD6(rng);
+export function performPickupRoll(
+  player: Player, rng: RNG, modifiers: number = 0, purpose = 'pickup',
+): DiceResult {
+  const diceRoll = rollDie(rng, 6, purpose, player.id);
   const targetNumber = calculatePickupTarget(player, modifiers);
   const success = diceRoll >= targetNumber;
 
