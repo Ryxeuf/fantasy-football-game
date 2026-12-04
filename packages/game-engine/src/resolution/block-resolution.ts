@@ -25,15 +25,18 @@ import {
   type ResolutionStart,
 } from './contracts';
 import { createReplayDice } from './replay-dice';
+import { createBlockInjuryTrace } from './block-injury-trace';
 
 // Bump this version when the reconstructed state, dice or decisions can change.
 const BLOCK_RESOLUTION_VERSION = 'block-v1';
 const PUSH_RESOLUTION_VERSION = 'block-v2';
 const REACTION_RESOLUTION_VERSION = 'block-v3';
+const INJURY_RESOLUTION_VERSION = 'block-v4';
 type BlockVersion =
   | typeof BLOCK_RESOLUTION_VERSION
   | typeof PUSH_RESOLUTION_VERSION
-  | typeof REACTION_RESOLUTION_VERSION;
+  | typeof REACTION_RESOLUTION_VERSION
+  | typeof INJURY_RESOLUTION_VERSION;
 
 export type BlockResolutionStart = Omit<ResolutionStart, 'command'> & {
   command: Extract<Move, { type: 'BLOCK' }>;
@@ -240,19 +243,25 @@ function blockRunner(rng: RNG, engineVersion: BlockVersion): ResolutionRunner {
         throw new ResolutionIntegrityError('invalid-context', 'Expected a block command');
       }
       const rolled: { id: string; result: BlockResult }[] = [];
-      const dice = createReplayDice(context, [command.playerId, command.targetId], die => {
-        if (die.purpose === 'block')
-          rolled.push({ id: die.id, result: blockResultFromRoll(die.value) });
-      });
       let decisionIndex = 0;
       const decide = (spec: Omit<DecisionSpec, 'key'>) =>
         context.decide({
           ...spec,
           key: interactivePush ? `block/${spec.rule}/${decisionIndex++}` : 'block/die-choice',
         });
+      const injuryTrace =
+        engineVersion === INJURY_RESOLUTION_VERSION
+          ? createBlockInjuryTrace(context, decide)
+          : undefined;
+      const dice = createReplayDice(context, [command.playerId, command.targetId], die => {
+        if (die.purpose === 'block')
+          rolled.push({ id: die.id, result: blockResultFromRoll(die.value) });
+        injuryTrace?.recordDie(die);
+      });
       const choices = interactivePush ? bindPushChoices(context, decide) : undefined;
-      if (choices && engineVersion === REACTION_RESOLUTION_VERSION) {
+      if (choices && (engineVersion === REACTION_RESOLUTION_VERSION || injuryTrace)) {
         choices.reactions = bindReactionChoices(context, decide);
+        choices.injuries = injuryTrace?.choices;
       }
       context.state = applyMove(context.state, command, dice, choices);
       while (context.state.pendingBlock) {
@@ -331,6 +340,7 @@ function blockRunner(rng: RNG, engineVersion: BlockVersion): ResolutionRunner {
         }
         context.state = checkTouchdowns(context.state);
       }
+      injuryTrace?.emitFinalized();
     },
   };
 }
@@ -362,6 +372,15 @@ export function startBlockReactionResolution(
   return startBlock(start, actor, rng, REACTION_RESOLUTION_VERSION);
 }
 
+/** Start an opt-in block with injuries, apothecary and Regeneration in the same journal. */
+export function startBlockInjuryResolution(
+  start: BlockResolutionStart,
+  actor: TeamId,
+  rng: RNG
+): BlockResolutionResult {
+  return startBlock(start, actor, rng, INJURY_RESOLUTION_VERSION);
+}
+
 function startBlock(
   start: BlockResolutionStart,
   actor: TeamId,
@@ -385,7 +404,8 @@ function startBlock(
         ) ||
         (hasFrenzy(attacker) && engineVersion === BLOCK_RESOLUTION_VERSION) ||
         needsActivationRoll(state, attacker) ||
-        (engineVersion !== REACTION_RESOLUTION_VERSION &&
+        ((engineVersion === BLOCK_RESOLUTION_VERSION ||
+          engineVersion === PUSH_RESOLUTION_VERSION) &&
           ((hasFrenzy(attacker) && hasSkill(target, 'dump-off')) ||
             (canDumpOff(state, target) && getDumpOffReceivers(state, target).length > 0)));
       return !unsupported;
@@ -402,7 +422,9 @@ export function resumeBlockResolution(
 ): ResolutionResult {
   const savedVersion = isRecord(saved) ? saved.engineVersion : undefined;
   const version =
-    savedVersion === PUSH_RESOLUTION_VERSION || savedVersion === REACTION_RESOLUTION_VERSION
+    savedVersion === PUSH_RESOLUTION_VERSION ||
+    savedVersion === REACTION_RESOLUTION_VERSION ||
+    savedVersion === INJURY_RESOLUTION_VERSION
       ? savedVersion
       : BLOCK_RESOLUTION_VERSION;
   return resumeResolution(saved, actor, answer, blockRunner(rng, version));
@@ -433,6 +455,8 @@ export function resumeLegacyBlockChoice(
     (move.receiverId === null || typeof move.receiverId === 'string')
   ) {
     optionId = dumpOffOptionId(move.receiverId);
+  } else if (move.type === 'APOTHECARY_CHOOSE' && typeof move.useApothecary === 'boolean') {
+    optionId = move.useApothecary ? 'use-apothecary' : 'decline-apothecary';
   } else {
     return { status: 'rejected', code: 'invalid-option' };
   }
@@ -445,9 +469,14 @@ export function resumeLegacyBlockChoice(
   }
   if (move.type === 'DUMP_OFF_CHOOSE') {
     if (
-      saved.engineVersion !== REACTION_RESOLUTION_VERSION ||
+      (saved.engineVersion !== REACTION_RESOLUTION_VERSION &&
+        saved.engineVersion !== INJURY_RESOLUTION_VERSION) ||
       move.passerId !== saved.command.targetId
     ) {
+      return { status: 'rejected', code: 'invalid-option' };
+    }
+  } else if (move.type === 'APOTHECARY_CHOOSE') {
+    if (saved.engineVersion !== INJURY_RESOLUTION_VERSION) {
       return { status: 'rejected', code: 'invalid-option' };
     }
   } else if (move.playerId !== saved.command.playerId || move.targetId !== saved.command.targetId) {

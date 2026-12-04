@@ -11,6 +11,7 @@ import { movePlayerToDugoutZone } from './dugout';
 import { isApothecaryAvailable } from './apothecary';
 import { hasRegeneration, tryRegeneration } from './regeneration';
 import { hasSkill } from '../skills/skill-effects';
+import { resolveBlockInjury, type BlockInjuryChoices } from './block-injury';
 
 /**
  * Armored Skull (BB3 Season 2/3): apply a -1 modifier to any Injury roll
@@ -38,6 +39,7 @@ export function performInjuryRoll(
   bonus: number = 0,
   causedById?: string,
   preRolledDice?: [number, number],
+  blockInjuryChoices?: BlockInjuryChoices,
 ): GameState {
   const newState = cloneGameState(state);
 
@@ -59,6 +61,10 @@ export function performInjuryRoll(
     { injuryRoll, die1, die2 }
   );
   newState.gameLog = [...newState.gameLog, injuryLog];
+
+  if (blockInjuryChoices) {
+    return resolveBlockInjury(newState, player, injuryRoll, rng, blockInjuryChoices, false, causedById);
+  }
 
   // Déterminer le résultat selon la table de blessure
   if (injuryRoll <= 7) {
@@ -365,7 +371,9 @@ export function handleSentOff(state: GameState, player: Player): GameState {
  * Gère une blessure par la foule (surf).
  * Pas de jet d'armure. Le résultat minimum est KO (Stunned est promu en KO).
  */
-export function handleInjuryByCrowd(state: GameState, player: Player, rng: RNG): GameState {
+export function handleInjuryByCrowd(
+  state: GameState, player: Player, rng: RNG, blockInjuryChoices?: BlockInjuryChoices,
+): GameState {
   const newState = cloneGameState(state);
 
   // Jet de 2D6 pour la blessure (pas de bonus, - Armored Skull si applicable)
@@ -380,6 +388,10 @@ export function handleInjuryByCrowd(state: GameState, player: Player, rng: RNG):
     { injuryRoll }
   );
   newState.gameLog = [...newState.gameLog, injuryLog];
+
+  if (blockInjuryChoices) {
+    return resolveBlockInjury(newState, player, injuryRoll, rng, blockInjuryChoices, true);
+  }
 
   // En Blood Bowl, une blessure par la foule est au minimum un KO.
   // Stunned (2-7) est promu en KO.

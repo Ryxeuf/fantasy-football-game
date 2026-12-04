@@ -44,7 +44,8 @@ export function tryRegeneration(
   state: GameState,
   playerId: string,
   rng: RNG,
-  injuryType: 'ko' | 'casualty'
+  injuryType: 'ko' | 'casualty',
+  { clearCasualtyRecord = true }: { clearCasualtyRecord?: boolean } = {},
 ): GameState | null {
   const player = state.players.find(p => p.id === playerId);
   if (!player) return null;
@@ -66,10 +67,10 @@ export function tryRegeneration(
     // revenait en reserves avec stats permanently corrompues.
     // Fix : revertir le stat du lasting injury type AVANT de clear
     // les details (besoin du type pour determiner quel stat).
-    const currentLasting = newState.lastingInjuryDetails[playerId];
+    const currentLasting = clearCasualtyRecord ? newState.lastingInjuryDetails[playerId] : undefined;
 
     // Clear casualty data if applicable
-    if (injuryType === 'casualty') {
+    if (injuryType === 'casualty' && clearCasualtyRecord) {
       const { [playerId]: _, ...restCasualty } = newState.casualtyResults;
       newState.casualtyResults = restCasualty;
       const { [playerId]: __, ...restInjury } = newState.lastingInjuryDetails;
