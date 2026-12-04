@@ -652,6 +652,8 @@ export class MatchSheetError extends Error {
       | "already_validated"
       | "not_validated"
       | "invalid_status"
+      | "sheet_content_changed"
+      | "sheet_event_duplicate"
       | "sheet_conflict"
       | "sheet_reload_required"
       | "invalid_event"
@@ -1469,11 +1471,36 @@ function ensureEditable(status: string): void {
   }
 }
 
+function eventComparableMeta(raw: unknown) {
+  if (typeof raw === "string") {
+    try {
+      raw = JSON.parse(raw);
+    } catch {
+      return {};
+    }
+  }
+  const { half, turn, stat, kickoffEvent, eliminated } =
+    (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  return { half, turn, stat, kickoffEvent, eliminated };
+}
+
+function checkContentRevision(expected: number | undefined, current: number): void {
+  if (expected !== undefined && expected !== current) {
+    throw new MatchSheetError(
+      "sheet_content_changed",
+      "La feuille a changé. Vérifiez la dernière saisie avant de valider.",
+      { contentRevision: current },
+    );
+  }
+}
+
 /** Ajoute un evenement au journal. Coachs + commissaire, avant validation. */
 export async function addEvent(input: {
   pairingId: string;
   userId: string;
   event: MatchEventInput & {
+    mutationId?: string;
+    confirmDuplicateOf?: string;
     meta?: Record<string, unknown> | null;
     /** Mi-temps (1|2) — fusionnee dans meta.half. */
     half?: number | null;
@@ -1492,40 +1519,81 @@ export async function addEvent(input: {
       `Type d'evenement invalide: ${String(input.event.kind)}`,
     );
   }
-  const sheet = await loadSheetOrThrow(ctx);
-  ensureEditable(sheet.status);
+  const { event } = input;
+  const meta = {
+    ...event.meta,
+    ...(event.half != null && { half: event.half }),
+    ...(event.turn != null && { turn: event.turn }),
+  };
+  const identity = {
+    kind: event.kind,
+    team: event.team ?? null,
+    actorPlayerId: event.actorPlayerId ?? null,
+    targetPlayerId: event.targetPlayerId ?? null,
+    causeDetail: event.causeDetail ?? null,
+    injurySeverity: event.injurySeverity ?? null,
+  };
 
-  // Mi-temps / tour : portes via meta (pas de colonne dediee). On fusionne
-  // les champs explicites half/turn dans meta sans ecraser un meta fourni.
-  const baseMeta =
-    input.event.meta && typeof input.event.meta === "object"
-      ? { ...input.event.meta }
-      : {};
-  if (input.event.half != null) baseMeta.half = input.event.half;
-  if (input.event.turn != null) baseMeta.turn = input.event.turn;
-  const meta = Object.keys(baseMeta).length > 0 ? baseMeta : undefined;
-
-  const created = await prisma.leagueMatchEvent.create({
-    data: {
+  return withSheetWrite(ctx, async () => {
+    const sheet = await loadSheetOrThrow(ctx);
+    const request = event.mutationId ? {
       matchSheetId: sheet.id,
-      kind: input.event.kind,
-      team: input.event.team ?? null,
-      actorPlayerId: input.event.actorPlayerId ?? null,
-      targetPlayerId: input.event.targetPlayerId ?? null,
-      causeDetail: input.event.causeDetail ?? null,
-      injurySeverity: (input.event.injurySeverity as string | null) ?? null,
-      meta: meta as object | undefined,
-    },
+      userId: input.userId,
+      mutationId: event.mutationId,
+    } : undefined;
+    if (request) {
+      const previous = await prisma.leagueMatchEventRequest.findUnique({
+        where: { matchSheetId_userId_mutationId: request },
+      });
+      if (previous) {
+        const original = await prisma.leagueMatchEvent.findUnique({ where: { id: previous.eventId } });
+        if (original) return original;
+        throw new MatchSheetError("event_not_found", "Cet évènement a déjà été retiré du journal");
+      }
+    }
+    ensureEditable(sheet.status);
+
+    const candidates = (await prisma.leagueMatchEvent.findMany({
+      where: {
+        matchSheetId: sheet.id,
+        ...identity,
+        ...(meta.half == null || meta.turn == null
+          ? { occurredAt: { gte: new Date(Date.now() - 90_000) } }
+          : {}),
+      },
+      orderBy: [{ occurredAt: "desc" }, { id: "desc" }],
+      select: { id: true, kind: true, team: true, occurredAt: true, meta: true },
+    })) ?? [];
+    const duplicate = candidates.find((candidate: { meta?: unknown }) =>
+      isDeepStrictEqual(eventComparableMeta(candidate.meta), eventComparableMeta(meta)),
+    );
+    if (duplicate && duplicate.id !== event.confirmDuplicateOf) {
+      throw new MatchSheetError(
+        "sheet_event_duplicate",
+        "Un évènement similaire figure déjà dans le journal",
+        { event: duplicate },
+      );
+    }
+
+    const created = await prisma.leagueMatchEvent.create({
+      data: {
+        matchSheetId: sheet.id,
+        ...identity,
+        meta: Object.keys(meta).length ? meta : undefined,
+      },
+    });
+    if (request) {
+      await prisma.leagueMatchEventRequest.create({ data: { ...request, eventId: created.id } });
+    }
+    await prisma.leagueMatchSheet.update({
+      where: { id: sheet.id },
+      data: contentChange(sheet, [null]),
+    });
+    // Le premier évènement clôt la rencontre aux pronostics.
+    if (ctx.kind === "league") await markPairingPredictionsClosed(ctx.pairingId);
+    else await markCupPairingPredictionsClosed(ctx.pairingId);
+    return created;
   });
-  // Premier évènement consigné = le match se joue : les pronostics de la
-  // rencontre se ferment, UNE fois pour toutes (retirer l'évènement ne les
-  // rouvre pas). Best-effort, ne lève jamais.
-  if (ctx.kind === "league") {
-    await markPairingPredictionsClosed(ctx.pairingId);
-  } else {
-    await markCupPairingPredictionsClosed(ctx.pairingId);
-  }
-  return created;
 }
 
 /** Supprime un evenement (correction de saisie). */
@@ -1538,18 +1606,24 @@ export async function removeEvent(input: {
   if (!coachSide(ctx, input.userId) && !(await isCommissioner(ctx, input.userId))) {
     throw new MatchSheetError("forbidden", "Action reservee aux participants");
   }
-  const sheet = await loadSheetOrThrow(ctx);
-  ensureEditable(sheet.status);
-
-  const ev = await prisma.leagueMatchEvent.findUnique({
-    where: { id: input.eventId },
-    select: { id: true, matchSheetId: true },
+  return withSheetWrite(ctx, async () => {
+    const sheet = await loadSheetOrThrow(ctx);
+    const event = await prisma.leagueMatchEvent.findUnique({
+      where: { id: input.eventId },
+      select: { id: true, matchSheetId: true },
+    });
+    if (!event) return { deleted: true };
+    if (event.matchSheetId !== sheet.id) {
+      throw new MatchSheetError("event_not_found", "Evenement introuvable");
+    }
+    ensureEditable(sheet.status);
+    await prisma.leagueMatchEvent.delete({ where: { id: input.eventId } });
+    await prisma.leagueMatchSheet.update({
+      where: { id: sheet.id },
+      data: contentChange(sheet, [null]),
+    });
+    return { deleted: true };
   });
-  if (!ev || ev.matchSheetId !== sheet.id) {
-    throw new MatchSheetError("event_not_found", "Evenement introuvable");
-  }
-  await prisma.leagueMatchEvent.delete({ where: { id: input.eventId } });
-  return { deleted: true };
 }
 
 export interface PreMatchPayload {
@@ -2563,6 +2637,7 @@ export async function submitByCoach(input: {
    * désigne pas l'équipe du coach.
    */
   side?: CoachSide;
+  contentRevision?: number;
 }) {
   const ctx = await loadPairingContext(input.pairingId);
   const side = actingSideOrThrow(ctx, input.userId, input.side, {
@@ -2574,6 +2649,7 @@ export async function submitByCoach(input: {
   const { updated, notify } = await withSheetWrite(ctx, async () => {
     const sheet = await loadSheetOrThrow(ctx);
     ensureEditable(sheet.status);
+    checkContentRevision(input.contentRevision, sheet.contentRevision);
     const home = sheet.submittedByHomeAt ?? (side === "home" ? new Date() : null);
     const away = sheet.submittedByAwayAt ?? (side === "away" ? new Date() : null);
     const next = submissionStatus(home, away);

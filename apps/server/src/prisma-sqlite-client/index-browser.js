@@ -1034,6 +1034,13 @@ exports.Prisma.LeagueMatchEventScalarFieldEnum = {
   occurredAt: 'occurredAt'
 };
 
+exports.Prisma.LeagueMatchEventRequestScalarFieldEnum = {
+  matchSheetId: 'matchSheetId',
+  userId: 'userId',
+  mutationId: 'mutationId',
+  eventId: 'eventId'
+};
+
 exports.Prisma.TeamSpecialRuleScalarFieldEnum = {
   id: 'id',
   slug: 'slug',
@@ -1710,6 +1717,7 @@ exports.Prisma.ModelName = {
   CompetitionPrediction: 'CompetitionPrediction',
   LeagueMatchSheet: 'LeagueMatchSheet',
   LeagueMatchEvent: 'LeagueMatchEvent',
+  LeagueMatchEventRequest: 'LeagueMatchEventRequest',
   TeamSpecialRule: 'TeamSpecialRule',
   RegionalLeague: 'RegionalLeague',
   LeaguePostMatchSequence: 'LeaguePostMatchSequence',

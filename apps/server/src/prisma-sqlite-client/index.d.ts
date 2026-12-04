@@ -317,6 +317,11 @@ export type LeagueMatchSheet = $Result.DefaultSelection<Prisma.$LeagueMatchSheet
  */
 export type LeagueMatchEvent = $Result.DefaultSelection<Prisma.$LeagueMatchEventPayload>
 /**
+ * Model LeagueMatchEventRequest
+ *
+ */
+export type LeagueMatchEventRequest = $Result.DefaultSelection<Prisma.$LeagueMatchEventRequestPayload>
+/**
  * Model TeamSpecialRule
  * Catalogue des Règles Spéciales d'équipe (S3 — OCR officielle).
  */
@@ -1293,6 +1298,16 @@ export class PrismaClient<
   get leagueMatchEvent(): Prisma.LeagueMatchEventDelegate<ExtArgs, ClientOptions>;
 
   /**
+   * `prisma.leagueMatchEventRequest`: Exposes CRUD operations for the **LeagueMatchEventRequest** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more LeagueMatchEventRequests
+    * const leagueMatchEventRequests = await prisma.leagueMatchEventRequest.findMany()
+    * ```
+    */
+  get leagueMatchEventRequest(): Prisma.LeagueMatchEventRequestDelegate<ExtArgs, ClientOptions>;
+
+  /**
    * `prisma.teamSpecialRule`: Exposes CRUD operations for the **TeamSpecialRule** model.
     * Example usage:
     * ```ts
@@ -2208,6 +2223,7 @@ export namespace Prisma {
     CompetitionPrediction: 'CompetitionPrediction',
     LeagueMatchSheet: 'LeagueMatchSheet',
     LeagueMatchEvent: 'LeagueMatchEvent',
+    LeagueMatchEventRequest: 'LeagueMatchEventRequest',
     TeamSpecialRule: 'TeamSpecialRule',
     RegionalLeague: 'RegionalLeague',
     LeaguePostMatchSequence: 'LeaguePostMatchSequence',
@@ -2268,7 +2284,7 @@ export namespace Prisma {
       omit: GlobalOmitOptions
     }
     meta: {
-      modelProps: "user" | "eloSnapshot" | "refreshToken" | "apiKey" | "passwordResetToken" | "kofiTransaction" | "tutorialCompletion" | "userAchievement" | "friendship" | "featureFlag" | "featureFlagUser" | "match" | "turn" | "teamSelection" | "team" | "teamPlayer" | "teamPlayerStatusEvent" | "teamStarPlayer" | "teamInducement" | "roster" | "rosterStaffConfig" | "skill" | "starPlayer" | "starPlayerSkill" | "starPlayerHirableBy" | "position" | "positionSkill" | "inducement" | "advancementCost" | "characteristicValue" | "rulesetConfig" | "cup" | "cupParticipant" | "cupPool" | "cupRound" | "cupPairing" | "matchQueue" | "pushSubscription" | "notification" | "emailDigestPreference" | "localMatch" | "localMatchAction" | "league" | "leagueSeason" | "leaguePool" | "leagueInvitation" | "cupInvitation" | "competitionDocument" | "competitionPost" | "competitionPostComment" | "competitionPostReaction" | "leagueParticipant" | "leagueRound" | "leaguePairing" | "competitionPrediction" | "leagueMatchSheet" | "leagueMatchEvent" | "teamSpecialRule" | "regionalLeague" | "leaguePostMatchSequence" | "leagueSeasonAward" | "feedback" | "proLeague" | "proTeam" | "proCoach" | "proCoachMemory" | "proTeamRoster" | "proLeagueSeason" | "proLeagueRound" | "proLeagueMatch" | "proLeagueStandings" | "replay" | "proSpectatorFollow" | "proWallet" | "proTransaction" | "proBetMarket" | "proBet" | "proBetSettlement" | "proUserBadge" | "proGazetteArticle" | "proHallOfFame" | "proHallOfFameDedication" | "proTournament" | "proTournamentEntry" | "auditLog" | "teamAuditEvent" | "engineComparison" | "proPredictionLeague" | "proPredictionLeagueMember" | "proPredictionPick" | "proSurvivorEntry" | "proPlayerCareerSnapshot" | "proPlayerOfMatchVote" | "proGazetteComment" | "proMatchPrediction" | "tournamentRuleset" | "diceTheme" | "userDiceTheme" | "crownsReward"
+      modelProps: "user" | "eloSnapshot" | "refreshToken" | "apiKey" | "passwordResetToken" | "kofiTransaction" | "tutorialCompletion" | "userAchievement" | "friendship" | "featureFlag" | "featureFlagUser" | "match" | "turn" | "teamSelection" | "team" | "teamPlayer" | "teamPlayerStatusEvent" | "teamStarPlayer" | "teamInducement" | "roster" | "rosterStaffConfig" | "skill" | "starPlayer" | "starPlayerSkill" | "starPlayerHirableBy" | "position" | "positionSkill" | "inducement" | "advancementCost" | "characteristicValue" | "rulesetConfig" | "cup" | "cupParticipant" | "cupPool" | "cupRound" | "cupPairing" | "matchQueue" | "pushSubscription" | "notification" | "emailDigestPreference" | "localMatch" | "localMatchAction" | "league" | "leagueSeason" | "leaguePool" | "leagueInvitation" | "cupInvitation" | "competitionDocument" | "competitionPost" | "competitionPostComment" | "competitionPostReaction" | "leagueParticipant" | "leagueRound" | "leaguePairing" | "competitionPrediction" | "leagueMatchSheet" | "leagueMatchEvent" | "leagueMatchEventRequest" | "teamSpecialRule" | "regionalLeague" | "leaguePostMatchSequence" | "leagueSeasonAward" | "feedback" | "proLeague" | "proTeam" | "proCoach" | "proCoachMemory" | "proTeamRoster" | "proLeagueSeason" | "proLeagueRound" | "proLeagueMatch" | "proLeagueStandings" | "replay" | "proSpectatorFollow" | "proWallet" | "proTransaction" | "proBetMarket" | "proBet" | "proBetSettlement" | "proUserBadge" | "proGazetteArticle" | "proHallOfFame" | "proHallOfFameDedication" | "proTournament" | "proTournamentEntry" | "auditLog" | "teamAuditEvent" | "engineComparison" | "proPredictionLeague" | "proPredictionLeagueMember" | "proPredictionPick" | "proSurvivorEntry" | "proPlayerCareerSnapshot" | "proPlayerOfMatchVote" | "proGazetteComment" | "proMatchPrediction" | "tournamentRuleset" | "diceTheme" | "userDiceTheme" | "crownsReward"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -6490,6 +6506,80 @@ export namespace Prisma {
           }
         }
       }
+      LeagueMatchEventRequest: {
+        payload: Prisma.$LeagueMatchEventRequestPayload<ExtArgs>
+        fields: Prisma.LeagueMatchEventRequestFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.LeagueMatchEventRequestFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$LeagueMatchEventRequestPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.LeagueMatchEventRequestFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$LeagueMatchEventRequestPayload>
+          }
+          findFirst: {
+            args: Prisma.LeagueMatchEventRequestFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$LeagueMatchEventRequestPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.LeagueMatchEventRequestFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$LeagueMatchEventRequestPayload>
+          }
+          findMany: {
+            args: Prisma.LeagueMatchEventRequestFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$LeagueMatchEventRequestPayload>[]
+          }
+          create: {
+            args: Prisma.LeagueMatchEventRequestCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$LeagueMatchEventRequestPayload>
+          }
+          createMany: {
+            args: Prisma.LeagueMatchEventRequestCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.LeagueMatchEventRequestCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$LeagueMatchEventRequestPayload>[]
+          }
+          delete: {
+            args: Prisma.LeagueMatchEventRequestDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$LeagueMatchEventRequestPayload>
+          }
+          update: {
+            args: Prisma.LeagueMatchEventRequestUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$LeagueMatchEventRequestPayload>
+          }
+          deleteMany: {
+            args: Prisma.LeagueMatchEventRequestDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.LeagueMatchEventRequestUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.LeagueMatchEventRequestUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$LeagueMatchEventRequestPayload>[]
+          }
+          upsert: {
+            args: Prisma.LeagueMatchEventRequestUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$LeagueMatchEventRequestPayload>
+          }
+          aggregate: {
+            args: Prisma.LeagueMatchEventRequestAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateLeagueMatchEventRequest>
+          }
+          groupBy: {
+            args: Prisma.LeagueMatchEventRequestGroupByArgs<ExtArgs>
+            result: $Utils.Optional<LeagueMatchEventRequestGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.LeagueMatchEventRequestCountArgs<ExtArgs>
+            result: $Utils.Optional<LeagueMatchEventRequestCountAggregateOutputType> | number
+          }
+        }
+      }
       TeamSpecialRule: {
         payload: Prisma.$TeamSpecialRulePayload<ExtArgs>
         fields: Prisma.TeamSpecialRuleFieldRefs
@@ -9751,6 +9841,7 @@ export namespace Prisma {
     competitionPrediction?: CompetitionPredictionOmit
     leagueMatchSheet?: LeagueMatchSheetOmit
     leagueMatchEvent?: LeagueMatchEventOmit
+    leagueMatchEventRequest?: LeagueMatchEventRequestOmit
     teamSpecialRule?: TeamSpecialRuleOmit
     regionalLeague?: RegionalLeagueOmit
     leaguePostMatchSequence?: LeaguePostMatchSequenceOmit
@@ -11200,10 +11291,12 @@ export namespace Prisma {
 
   export type LeagueMatchSheetCountOutputType = {
     events: number
+    eventRequests: number
   }
 
   export type LeagueMatchSheetCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     events?: boolean | LeagueMatchSheetCountOutputTypeCountEventsArgs
+    eventRequests?: boolean | LeagueMatchSheetCountOutputTypeCountEventRequestsArgs
   }
 
   // Custom InputTypes
@@ -11222,6 +11315,13 @@ export namespace Prisma {
    */
   export type LeagueMatchSheetCountOutputTypeCountEventsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: LeagueMatchEventWhereInput
+  }
+
+  /**
+   * LeagueMatchSheetCountOutputType without action
+   */
+  export type LeagueMatchSheetCountOutputTypeCountEventRequestsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: LeagueMatchEventRequestWhereInput
   }
 
 
@@ -80614,6 +80714,7 @@ export namespace Prisma {
     pairing?: boolean | LeagueMatchSheet$pairingArgs<ExtArgs>
     cupPairing?: boolean | LeagueMatchSheet$cupPairingArgs<ExtArgs>
     events?: boolean | LeagueMatchSheet$eventsArgs<ExtArgs>
+    eventRequests?: boolean | LeagueMatchSheet$eventRequestsArgs<ExtArgs>
     _count?: boolean | LeagueMatchSheetCountOutputTypeDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["leagueMatchSheet"]>
 
@@ -80797,6 +80898,7 @@ export namespace Prisma {
     pairing?: boolean | LeagueMatchSheet$pairingArgs<ExtArgs>
     cupPairing?: boolean | LeagueMatchSheet$cupPairingArgs<ExtArgs>
     events?: boolean | LeagueMatchSheet$eventsArgs<ExtArgs>
+    eventRequests?: boolean | LeagueMatchSheet$eventRequestsArgs<ExtArgs>
     _count?: boolean | LeagueMatchSheetCountOutputTypeDefaultArgs<ExtArgs>
   }
   export type LeagueMatchSheetIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -80814,6 +80916,7 @@ export namespace Prisma {
       pairing: Prisma.$LeaguePairingPayload<ExtArgs> | null
       cupPairing: Prisma.$CupPairingPayload<ExtArgs> | null
       events: Prisma.$LeagueMatchEventPayload<ExtArgs>[]
+      eventRequests: Prisma.$LeagueMatchEventRequestPayload<ExtArgs>[]
     }
     scalars: $Extensions.GetPayloadResult<{
       id: string
@@ -81285,6 +81388,7 @@ export namespace Prisma {
     pairing<T extends LeagueMatchSheet$pairingArgs<ExtArgs> = {}>(args?: Subset<T, LeagueMatchSheet$pairingArgs<ExtArgs>>): Prisma__LeaguePairingClient<$Result.GetResult<Prisma.$LeaguePairingPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
     cupPairing<T extends LeagueMatchSheet$cupPairingArgs<ExtArgs> = {}>(args?: Subset<T, LeagueMatchSheet$cupPairingArgs<ExtArgs>>): Prisma__CupPairingClient<$Result.GetResult<Prisma.$CupPairingPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
     events<T extends LeagueMatchSheet$eventsArgs<ExtArgs> = {}>(args?: Subset<T, LeagueMatchSheet$eventsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$LeagueMatchEventPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    eventRequests<T extends LeagueMatchSheet$eventRequestsArgs<ExtArgs> = {}>(args?: Subset<T, LeagueMatchSheet$eventRequestsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$LeagueMatchEventRequestPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     /**
      * Attaches callbacks for the resolution and/or rejection of the Promise.
      * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -81821,6 +81925,30 @@ export namespace Prisma {
     take?: number
     skip?: number
     distinct?: LeagueMatchEventScalarFieldEnum | LeagueMatchEventScalarFieldEnum[]
+  }
+
+  /**
+   * LeagueMatchSheet.eventRequests
+   */
+  export type LeagueMatchSheet$eventRequestsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the LeagueMatchEventRequest
+     */
+    select?: LeagueMatchEventRequestSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the LeagueMatchEventRequest
+     */
+    omit?: LeagueMatchEventRequestOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: LeagueMatchEventRequestInclude<ExtArgs> | null
+    where?: LeagueMatchEventRequestWhereInput
+    orderBy?: LeagueMatchEventRequestOrderByWithRelationInput | LeagueMatchEventRequestOrderByWithRelationInput[]
+    cursor?: LeagueMatchEventRequestWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: LeagueMatchEventRequestScalarFieldEnum | LeagueMatchEventRequestScalarFieldEnum[]
   }
 
   /**
@@ -82553,7 +82681,7 @@ export namespace Prisma {
     readonly meta: FieldRef<"LeagueMatchEvent", 'Json'>
     readonly occurredAt: FieldRef<"LeagueMatchEvent", 'DateTime'>
   }
-    
+
 
   // Custom InputTypes
   /**
@@ -82622,31 +82750,31 @@ export namespace Prisma {
     where?: LeagueMatchEventWhereInput
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
-     * 
+     *
      * Determine the order of LeagueMatchEvents to fetch.
      */
     orderBy?: LeagueMatchEventOrderByWithRelationInput | LeagueMatchEventOrderByWithRelationInput[]
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
-     * 
+     *
      * Sets the position for searching for LeagueMatchEvents.
      */
     cursor?: LeagueMatchEventWhereUniqueInput
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
-     * 
+     *
      * Take `±n` LeagueMatchEvents from the position of the cursor.
      */
     take?: number
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
-     * 
+     *
      * Skip the first `n` LeagueMatchEvents.
      */
     skip?: number
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
-     * 
+     *
      * Filter by unique combinations of LeagueMatchEvents.
      */
     distinct?: LeagueMatchEventScalarFieldEnum | LeagueMatchEventScalarFieldEnum[]
@@ -82674,31 +82802,31 @@ export namespace Prisma {
     where?: LeagueMatchEventWhereInput
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
-     * 
+     *
      * Determine the order of LeagueMatchEvents to fetch.
      */
     orderBy?: LeagueMatchEventOrderByWithRelationInput | LeagueMatchEventOrderByWithRelationInput[]
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
-     * 
+     *
      * Sets the position for searching for LeagueMatchEvents.
      */
     cursor?: LeagueMatchEventWhereUniqueInput
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
-     * 
+     *
      * Take `±n` LeagueMatchEvents from the position of the cursor.
      */
     take?: number
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
-     * 
+     *
      * Skip the first `n` LeagueMatchEvents.
      */
     skip?: number
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
-     * 
+     *
      * Filter by unique combinations of LeagueMatchEvents.
      */
     distinct?: LeagueMatchEventScalarFieldEnum | LeagueMatchEventScalarFieldEnum[]
@@ -82726,25 +82854,25 @@ export namespace Prisma {
     where?: LeagueMatchEventWhereInput
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
-     * 
+     *
      * Determine the order of LeagueMatchEvents to fetch.
      */
     orderBy?: LeagueMatchEventOrderByWithRelationInput | LeagueMatchEventOrderByWithRelationInput[]
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
-     * 
+     *
      * Sets the position for listing LeagueMatchEvents.
      */
     cursor?: LeagueMatchEventWhereUniqueInput
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
-     * 
+     *
      * Take `±n` LeagueMatchEvents from the position of the cursor.
      */
     take?: number
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
-     * 
+     *
      * Skip the first `n` LeagueMatchEvents.
      */
     skip?: number
@@ -82965,6 +83093,1049 @@ export namespace Prisma {
 
 
   /**
+   * Model LeagueMatchEventRequest
+   */
+
+  export type AggregateLeagueMatchEventRequest = {
+    _count: LeagueMatchEventRequestCountAggregateOutputType | null
+    _min: LeagueMatchEventRequestMinAggregateOutputType | null
+    _max: LeagueMatchEventRequestMaxAggregateOutputType | null
+  }
+
+  export type LeagueMatchEventRequestMinAggregateOutputType = {
+    matchSheetId: string | null
+    userId: string | null
+    mutationId: string | null
+    eventId: string | null
+  }
+
+  export type LeagueMatchEventRequestMaxAggregateOutputType = {
+    matchSheetId: string | null
+    userId: string | null
+    mutationId: string | null
+    eventId: string | null
+  }
+
+  export type LeagueMatchEventRequestCountAggregateOutputType = {
+    matchSheetId: number
+    userId: number
+    mutationId: number
+    eventId: number
+    _all: number
+  }
+
+
+  export type LeagueMatchEventRequestMinAggregateInputType = {
+    matchSheetId?: true
+    userId?: true
+    mutationId?: true
+    eventId?: true
+  }
+
+  export type LeagueMatchEventRequestMaxAggregateInputType = {
+    matchSheetId?: true
+    userId?: true
+    mutationId?: true
+    eventId?: true
+  }
+
+  export type LeagueMatchEventRequestCountAggregateInputType = {
+    matchSheetId?: true
+    userId?: true
+    mutationId?: true
+    eventId?: true
+    _all?: true
+  }
+
+  export type LeagueMatchEventRequestAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which LeagueMatchEventRequest to aggregate.
+     */
+    where?: LeagueMatchEventRequestWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     *
+     * Determine the order of LeagueMatchEventRequests to fetch.
+     */
+    orderBy?: LeagueMatchEventRequestOrderByWithRelationInput | LeagueMatchEventRequestOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     *
+     * Sets the start position
+     */
+    cursor?: LeagueMatchEventRequestWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     *
+     * Take `±n` LeagueMatchEventRequests from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     *
+     * Skip the first `n` LeagueMatchEventRequests.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     *
+     * Count returned LeagueMatchEventRequests
+    **/
+    _count?: true | LeagueMatchEventRequestCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     *
+     * Select which fields to find the minimum value
+    **/
+    _min?: LeagueMatchEventRequestMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     *
+     * Select which fields to find the maximum value
+    **/
+    _max?: LeagueMatchEventRequestMaxAggregateInputType
+  }
+
+  export type GetLeagueMatchEventRequestAggregateType<T extends LeagueMatchEventRequestAggregateArgs> = {
+        [P in keyof T & keyof AggregateLeagueMatchEventRequest]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateLeagueMatchEventRequest[P]>
+      : GetScalarType<T[P], AggregateLeagueMatchEventRequest[P]>
+  }
+
+
+
+
+  export type LeagueMatchEventRequestGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: LeagueMatchEventRequestWhereInput
+    orderBy?: LeagueMatchEventRequestOrderByWithAggregationInput | LeagueMatchEventRequestOrderByWithAggregationInput[]
+    by: LeagueMatchEventRequestScalarFieldEnum[] | LeagueMatchEventRequestScalarFieldEnum
+    having?: LeagueMatchEventRequestScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: LeagueMatchEventRequestCountAggregateInputType | true
+    _min?: LeagueMatchEventRequestMinAggregateInputType
+    _max?: LeagueMatchEventRequestMaxAggregateInputType
+  }
+
+  export type LeagueMatchEventRequestGroupByOutputType = {
+    matchSheetId: string
+    userId: string
+    mutationId: string
+    eventId: string
+    _count: LeagueMatchEventRequestCountAggregateOutputType | null
+    _min: LeagueMatchEventRequestMinAggregateOutputType | null
+    _max: LeagueMatchEventRequestMaxAggregateOutputType | null
+  }
+
+  type GetLeagueMatchEventRequestGroupByPayload<T extends LeagueMatchEventRequestGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<LeagueMatchEventRequestGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof LeagueMatchEventRequestGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], LeagueMatchEventRequestGroupByOutputType[P]>
+            : GetScalarType<T[P], LeagueMatchEventRequestGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type LeagueMatchEventRequestSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    matchSheetId?: boolean
+    userId?: boolean
+    mutationId?: boolean
+    eventId?: boolean
+    matchSheet?: boolean | LeagueMatchSheetDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["leagueMatchEventRequest"]>
+
+  export type LeagueMatchEventRequestSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    matchSheetId?: boolean
+    userId?: boolean
+    mutationId?: boolean
+    eventId?: boolean
+    matchSheet?: boolean | LeagueMatchSheetDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["leagueMatchEventRequest"]>
+
+  export type LeagueMatchEventRequestSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    matchSheetId?: boolean
+    userId?: boolean
+    mutationId?: boolean
+    eventId?: boolean
+    matchSheet?: boolean | LeagueMatchSheetDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["leagueMatchEventRequest"]>
+
+  export type LeagueMatchEventRequestSelectScalar = {
+    matchSheetId?: boolean
+    userId?: boolean
+    mutationId?: boolean
+    eventId?: boolean
+  }
+
+  export type LeagueMatchEventRequestOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"matchSheetId" | "userId" | "mutationId" | "eventId", ExtArgs["result"]["leagueMatchEventRequest"]>
+  export type LeagueMatchEventRequestInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    matchSheet?: boolean | LeagueMatchSheetDefaultArgs<ExtArgs>
+  }
+  export type LeagueMatchEventRequestIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    matchSheet?: boolean | LeagueMatchSheetDefaultArgs<ExtArgs>
+  }
+  export type LeagueMatchEventRequestIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    matchSheet?: boolean | LeagueMatchSheetDefaultArgs<ExtArgs>
+  }
+
+  export type $LeagueMatchEventRequestPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "LeagueMatchEventRequest"
+    objects: {
+      matchSheet: Prisma.$LeagueMatchSheetPayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      matchSheetId: string
+      userId: string
+      mutationId: string
+      eventId: string
+    }, ExtArgs["result"]["leagueMatchEventRequest"]>
+    composites: {}
+  }
+
+  type LeagueMatchEventRequestGetPayload<S extends boolean | null | undefined | LeagueMatchEventRequestDefaultArgs> = $Result.GetResult<Prisma.$LeagueMatchEventRequestPayload, S>
+
+  type LeagueMatchEventRequestCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<LeagueMatchEventRequestFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: LeagueMatchEventRequestCountAggregateInputType | true
+    }
+
+  export interface LeagueMatchEventRequestDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['LeagueMatchEventRequest'], meta: { name: 'LeagueMatchEventRequest' } }
+    /**
+     * Find zero or one LeagueMatchEventRequest that matches the filter.
+     * @param {LeagueMatchEventRequestFindUniqueArgs} args - Arguments to find a LeagueMatchEventRequest
+     * @example
+     * // Get one LeagueMatchEventRequest
+     * const leagueMatchEventRequest = await prisma.leagueMatchEventRequest.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends LeagueMatchEventRequestFindUniqueArgs>(args: SelectSubset<T, LeagueMatchEventRequestFindUniqueArgs<ExtArgs>>): Prisma__LeagueMatchEventRequestClient<$Result.GetResult<Prisma.$LeagueMatchEventRequestPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one LeagueMatchEventRequest that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {LeagueMatchEventRequestFindUniqueOrThrowArgs} args - Arguments to find a LeagueMatchEventRequest
+     * @example
+     * // Get one LeagueMatchEventRequest
+     * const leagueMatchEventRequest = await prisma.leagueMatchEventRequest.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends LeagueMatchEventRequestFindUniqueOrThrowArgs>(args: SelectSubset<T, LeagueMatchEventRequestFindUniqueOrThrowArgs<ExtArgs>>): Prisma__LeagueMatchEventRequestClient<$Result.GetResult<Prisma.$LeagueMatchEventRequestPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first LeagueMatchEventRequest that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {LeagueMatchEventRequestFindFirstArgs} args - Arguments to find a LeagueMatchEventRequest
+     * @example
+     * // Get one LeagueMatchEventRequest
+     * const leagueMatchEventRequest = await prisma.leagueMatchEventRequest.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends LeagueMatchEventRequestFindFirstArgs>(args?: SelectSubset<T, LeagueMatchEventRequestFindFirstArgs<ExtArgs>>): Prisma__LeagueMatchEventRequestClient<$Result.GetResult<Prisma.$LeagueMatchEventRequestPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first LeagueMatchEventRequest that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {LeagueMatchEventRequestFindFirstOrThrowArgs} args - Arguments to find a LeagueMatchEventRequest
+     * @example
+     * // Get one LeagueMatchEventRequest
+     * const leagueMatchEventRequest = await prisma.leagueMatchEventRequest.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends LeagueMatchEventRequestFindFirstOrThrowArgs>(args?: SelectSubset<T, LeagueMatchEventRequestFindFirstOrThrowArgs<ExtArgs>>): Prisma__LeagueMatchEventRequestClient<$Result.GetResult<Prisma.$LeagueMatchEventRequestPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more LeagueMatchEventRequests that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {LeagueMatchEventRequestFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all LeagueMatchEventRequests
+     * const leagueMatchEventRequests = await prisma.leagueMatchEventRequest.findMany()
+     *
+     * // Get first 10 LeagueMatchEventRequests
+     * const leagueMatchEventRequests = await prisma.leagueMatchEventRequest.findMany({ take: 10 })
+     *
+     * // Only select the `matchSheetId`
+     * const leagueMatchEventRequestWithMatchSheetIdOnly = await prisma.leagueMatchEventRequest.findMany({ select: { matchSheetId: true } })
+     *
+     */
+    findMany<T extends LeagueMatchEventRequestFindManyArgs>(args?: SelectSubset<T, LeagueMatchEventRequestFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$LeagueMatchEventRequestPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a LeagueMatchEventRequest.
+     * @param {LeagueMatchEventRequestCreateArgs} args - Arguments to create a LeagueMatchEventRequest.
+     * @example
+     * // Create one LeagueMatchEventRequest
+     * const LeagueMatchEventRequest = await prisma.leagueMatchEventRequest.create({
+     *   data: {
+     *     // ... data to create a LeagueMatchEventRequest
+     *   }
+     * })
+     *
+     */
+    create<T extends LeagueMatchEventRequestCreateArgs>(args: SelectSubset<T, LeagueMatchEventRequestCreateArgs<ExtArgs>>): Prisma__LeagueMatchEventRequestClient<$Result.GetResult<Prisma.$LeagueMatchEventRequestPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many LeagueMatchEventRequests.
+     * @param {LeagueMatchEventRequestCreateManyArgs} args - Arguments to create many LeagueMatchEventRequests.
+     * @example
+     * // Create many LeagueMatchEventRequests
+     * const leagueMatchEventRequest = await prisma.leagueMatchEventRequest.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *
+     */
+    createMany<T extends LeagueMatchEventRequestCreateManyArgs>(args?: SelectSubset<T, LeagueMatchEventRequestCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many LeagueMatchEventRequests and returns the data saved in the database.
+     * @param {LeagueMatchEventRequestCreateManyAndReturnArgs} args - Arguments to create many LeagueMatchEventRequests.
+     * @example
+     * // Create many LeagueMatchEventRequests
+     * const leagueMatchEventRequest = await prisma.leagueMatchEventRequest.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *
+     * // Create many LeagueMatchEventRequests and only return the `matchSheetId`
+     * const leagueMatchEventRequestWithMatchSheetIdOnly = await prisma.leagueMatchEventRequest.createManyAndReturn({
+     *   select: { matchSheetId: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     *
+     */
+    createManyAndReturn<T extends LeagueMatchEventRequestCreateManyAndReturnArgs>(args?: SelectSubset<T, LeagueMatchEventRequestCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$LeagueMatchEventRequestPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a LeagueMatchEventRequest.
+     * @param {LeagueMatchEventRequestDeleteArgs} args - Arguments to delete one LeagueMatchEventRequest.
+     * @example
+     * // Delete one LeagueMatchEventRequest
+     * const LeagueMatchEventRequest = await prisma.leagueMatchEventRequest.delete({
+     *   where: {
+     *     // ... filter to delete one LeagueMatchEventRequest
+     *   }
+     * })
+     *
+     */
+    delete<T extends LeagueMatchEventRequestDeleteArgs>(args: SelectSubset<T, LeagueMatchEventRequestDeleteArgs<ExtArgs>>): Prisma__LeagueMatchEventRequestClient<$Result.GetResult<Prisma.$LeagueMatchEventRequestPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one LeagueMatchEventRequest.
+     * @param {LeagueMatchEventRequestUpdateArgs} args - Arguments to update one LeagueMatchEventRequest.
+     * @example
+     * // Update one LeagueMatchEventRequest
+     * const leagueMatchEventRequest = await prisma.leagueMatchEventRequest.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     *
+     */
+    update<T extends LeagueMatchEventRequestUpdateArgs>(args: SelectSubset<T, LeagueMatchEventRequestUpdateArgs<ExtArgs>>): Prisma__LeagueMatchEventRequestClient<$Result.GetResult<Prisma.$LeagueMatchEventRequestPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more LeagueMatchEventRequests.
+     * @param {LeagueMatchEventRequestDeleteManyArgs} args - Arguments to filter LeagueMatchEventRequests to delete.
+     * @example
+     * // Delete a few LeagueMatchEventRequests
+     * const { count } = await prisma.leagueMatchEventRequest.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     *
+     */
+    deleteMany<T extends LeagueMatchEventRequestDeleteManyArgs>(args?: SelectSubset<T, LeagueMatchEventRequestDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more LeagueMatchEventRequests.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {LeagueMatchEventRequestUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many LeagueMatchEventRequests
+     * const leagueMatchEventRequest = await prisma.leagueMatchEventRequest.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     *
+     */
+    updateMany<T extends LeagueMatchEventRequestUpdateManyArgs>(args: SelectSubset<T, LeagueMatchEventRequestUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more LeagueMatchEventRequests and returns the data updated in the database.
+     * @param {LeagueMatchEventRequestUpdateManyAndReturnArgs} args - Arguments to update many LeagueMatchEventRequests.
+     * @example
+     * // Update many LeagueMatchEventRequests
+     * const leagueMatchEventRequest = await prisma.leagueMatchEventRequest.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *
+     * // Update zero or more LeagueMatchEventRequests and only return the `matchSheetId`
+     * const leagueMatchEventRequestWithMatchSheetIdOnly = await prisma.leagueMatchEventRequest.updateManyAndReturn({
+     *   select: { matchSheetId: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     *
+     */
+    updateManyAndReturn<T extends LeagueMatchEventRequestUpdateManyAndReturnArgs>(args: SelectSubset<T, LeagueMatchEventRequestUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$LeagueMatchEventRequestPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one LeagueMatchEventRequest.
+     * @param {LeagueMatchEventRequestUpsertArgs} args - Arguments to update or create a LeagueMatchEventRequest.
+     * @example
+     * // Update or create a LeagueMatchEventRequest
+     * const leagueMatchEventRequest = await prisma.leagueMatchEventRequest.upsert({
+     *   create: {
+     *     // ... data to create a LeagueMatchEventRequest
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the LeagueMatchEventRequest we want to update
+     *   }
+     * })
+     */
+    upsert<T extends LeagueMatchEventRequestUpsertArgs>(args: SelectSubset<T, LeagueMatchEventRequestUpsertArgs<ExtArgs>>): Prisma__LeagueMatchEventRequestClient<$Result.GetResult<Prisma.$LeagueMatchEventRequestPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of LeagueMatchEventRequests.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {LeagueMatchEventRequestCountArgs} args - Arguments to filter LeagueMatchEventRequests to count.
+     * @example
+     * // Count the number of LeagueMatchEventRequests
+     * const count = await prisma.leagueMatchEventRequest.count({
+     *   where: {
+     *     // ... the filter for the LeagueMatchEventRequests we want to count
+     *   }
+     * })
+    **/
+    count<T extends LeagueMatchEventRequestCountArgs>(
+      args?: Subset<T, LeagueMatchEventRequestCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], LeagueMatchEventRequestCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a LeagueMatchEventRequest.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {LeagueMatchEventRequestAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends LeagueMatchEventRequestAggregateArgs>(args: Subset<T, LeagueMatchEventRequestAggregateArgs>): Prisma.PrismaPromise<GetLeagueMatchEventRequestAggregateType<T>>
+
+    /**
+     * Group by LeagueMatchEventRequest.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {LeagueMatchEventRequestGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     *
+    **/
+    groupBy<
+      T extends LeagueMatchEventRequestGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: LeagueMatchEventRequestGroupByArgs['orderBy'] }
+        : { orderBy?: LeagueMatchEventRequestGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, LeagueMatchEventRequestGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetLeagueMatchEventRequestGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the LeagueMatchEventRequest model
+   */
+  readonly fields: LeagueMatchEventRequestFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for LeagueMatchEventRequest.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__LeagueMatchEventRequestClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    matchSheet<T extends LeagueMatchSheetDefaultArgs<ExtArgs> = {}>(args?: Subset<T, LeagueMatchSheetDefaultArgs<ExtArgs>>): Prisma__LeagueMatchSheetClient<$Result.GetResult<Prisma.$LeagueMatchSheetPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the LeagueMatchEventRequest model
+   */
+  interface LeagueMatchEventRequestFieldRefs {
+    readonly matchSheetId: FieldRef<"LeagueMatchEventRequest", 'String'>
+    readonly userId: FieldRef<"LeagueMatchEventRequest", 'String'>
+    readonly mutationId: FieldRef<"LeagueMatchEventRequest", 'String'>
+    readonly eventId: FieldRef<"LeagueMatchEventRequest", 'String'>
+  }
+
+
+  // Custom InputTypes
+  /**
+   * LeagueMatchEventRequest findUnique
+   */
+  export type LeagueMatchEventRequestFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the LeagueMatchEventRequest
+     */
+    select?: LeagueMatchEventRequestSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the LeagueMatchEventRequest
+     */
+    omit?: LeagueMatchEventRequestOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: LeagueMatchEventRequestInclude<ExtArgs> | null
+    /**
+     * Filter, which LeagueMatchEventRequest to fetch.
+     */
+    where: LeagueMatchEventRequestWhereUniqueInput
+  }
+
+  /**
+   * LeagueMatchEventRequest findUniqueOrThrow
+   */
+  export type LeagueMatchEventRequestFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the LeagueMatchEventRequest
+     */
+    select?: LeagueMatchEventRequestSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the LeagueMatchEventRequest
+     */
+    omit?: LeagueMatchEventRequestOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: LeagueMatchEventRequestInclude<ExtArgs> | null
+    /**
+     * Filter, which LeagueMatchEventRequest to fetch.
+     */
+    where: LeagueMatchEventRequestWhereUniqueInput
+  }
+
+  /**
+   * LeagueMatchEventRequest findFirst
+   */
+  export type LeagueMatchEventRequestFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the LeagueMatchEventRequest
+     */
+    select?: LeagueMatchEventRequestSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the LeagueMatchEventRequest
+     */
+    omit?: LeagueMatchEventRequestOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: LeagueMatchEventRequestInclude<ExtArgs> | null
+    /**
+     * Filter, which LeagueMatchEventRequest to fetch.
+     */
+    where?: LeagueMatchEventRequestWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     *
+     * Determine the order of LeagueMatchEventRequests to fetch.
+     */
+    orderBy?: LeagueMatchEventRequestOrderByWithRelationInput | LeagueMatchEventRequestOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     *
+     * Sets the position for searching for LeagueMatchEventRequests.
+     */
+    cursor?: LeagueMatchEventRequestWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     *
+     * Take `±n` LeagueMatchEventRequests from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     *
+     * Skip the first `n` LeagueMatchEventRequests.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     *
+     * Filter by unique combinations of LeagueMatchEventRequests.
+     */
+    distinct?: LeagueMatchEventRequestScalarFieldEnum | LeagueMatchEventRequestScalarFieldEnum[]
+  }
+
+  /**
+   * LeagueMatchEventRequest findFirstOrThrow
+   */
+  export type LeagueMatchEventRequestFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the LeagueMatchEventRequest
+     */
+    select?: LeagueMatchEventRequestSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the LeagueMatchEventRequest
+     */
+    omit?: LeagueMatchEventRequestOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: LeagueMatchEventRequestInclude<ExtArgs> | null
+    /**
+     * Filter, which LeagueMatchEventRequest to fetch.
+     */
+    where?: LeagueMatchEventRequestWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     *
+     * Determine the order of LeagueMatchEventRequests to fetch.
+     */
+    orderBy?: LeagueMatchEventRequestOrderByWithRelationInput | LeagueMatchEventRequestOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     *
+     * Sets the position for searching for LeagueMatchEventRequests.
+     */
+    cursor?: LeagueMatchEventRequestWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     *
+     * Take `±n` LeagueMatchEventRequests from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     *
+     * Skip the first `n` LeagueMatchEventRequests.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     *
+     * Filter by unique combinations of LeagueMatchEventRequests.
+     */
+    distinct?: LeagueMatchEventRequestScalarFieldEnum | LeagueMatchEventRequestScalarFieldEnum[]
+  }
+
+  /**
+   * LeagueMatchEventRequest findMany
+   */
+  export type LeagueMatchEventRequestFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the LeagueMatchEventRequest
+     */
+    select?: LeagueMatchEventRequestSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the LeagueMatchEventRequest
+     */
+    omit?: LeagueMatchEventRequestOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: LeagueMatchEventRequestInclude<ExtArgs> | null
+    /**
+     * Filter, which LeagueMatchEventRequests to fetch.
+     */
+    where?: LeagueMatchEventRequestWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     *
+     * Determine the order of LeagueMatchEventRequests to fetch.
+     */
+    orderBy?: LeagueMatchEventRequestOrderByWithRelationInput | LeagueMatchEventRequestOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     *
+     * Sets the position for listing LeagueMatchEventRequests.
+     */
+    cursor?: LeagueMatchEventRequestWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     *
+     * Take `±n` LeagueMatchEventRequests from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     *
+     * Skip the first `n` LeagueMatchEventRequests.
+     */
+    skip?: number
+    distinct?: LeagueMatchEventRequestScalarFieldEnum | LeagueMatchEventRequestScalarFieldEnum[]
+  }
+
+  /**
+   * LeagueMatchEventRequest create
+   */
+  export type LeagueMatchEventRequestCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the LeagueMatchEventRequest
+     */
+    select?: LeagueMatchEventRequestSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the LeagueMatchEventRequest
+     */
+    omit?: LeagueMatchEventRequestOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: LeagueMatchEventRequestInclude<ExtArgs> | null
+    /**
+     * The data needed to create a LeagueMatchEventRequest.
+     */
+    data: XOR<LeagueMatchEventRequestCreateInput, LeagueMatchEventRequestUncheckedCreateInput>
+  }
+
+  /**
+   * LeagueMatchEventRequest createMany
+   */
+  export type LeagueMatchEventRequestCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many LeagueMatchEventRequests.
+     */
+    data: LeagueMatchEventRequestCreateManyInput | LeagueMatchEventRequestCreateManyInput[]
+  }
+
+  /**
+   * LeagueMatchEventRequest createManyAndReturn
+   */
+  export type LeagueMatchEventRequestCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the LeagueMatchEventRequest
+     */
+    select?: LeagueMatchEventRequestSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the LeagueMatchEventRequest
+     */
+    omit?: LeagueMatchEventRequestOmit<ExtArgs> | null
+    /**
+     * The data used to create many LeagueMatchEventRequests.
+     */
+    data: LeagueMatchEventRequestCreateManyInput | LeagueMatchEventRequestCreateManyInput[]
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: LeagueMatchEventRequestIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * LeagueMatchEventRequest update
+   */
+  export type LeagueMatchEventRequestUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the LeagueMatchEventRequest
+     */
+    select?: LeagueMatchEventRequestSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the LeagueMatchEventRequest
+     */
+    omit?: LeagueMatchEventRequestOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: LeagueMatchEventRequestInclude<ExtArgs> | null
+    /**
+     * The data needed to update a LeagueMatchEventRequest.
+     */
+    data: XOR<LeagueMatchEventRequestUpdateInput, LeagueMatchEventRequestUncheckedUpdateInput>
+    /**
+     * Choose, which LeagueMatchEventRequest to update.
+     */
+    where: LeagueMatchEventRequestWhereUniqueInput
+  }
+
+  /**
+   * LeagueMatchEventRequest updateMany
+   */
+  export type LeagueMatchEventRequestUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update LeagueMatchEventRequests.
+     */
+    data: XOR<LeagueMatchEventRequestUpdateManyMutationInput, LeagueMatchEventRequestUncheckedUpdateManyInput>
+    /**
+     * Filter which LeagueMatchEventRequests to update
+     */
+    where?: LeagueMatchEventRequestWhereInput
+    /**
+     * Limit how many LeagueMatchEventRequests to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * LeagueMatchEventRequest updateManyAndReturn
+   */
+  export type LeagueMatchEventRequestUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the LeagueMatchEventRequest
+     */
+    select?: LeagueMatchEventRequestSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the LeagueMatchEventRequest
+     */
+    omit?: LeagueMatchEventRequestOmit<ExtArgs> | null
+    /**
+     * The data used to update LeagueMatchEventRequests.
+     */
+    data: XOR<LeagueMatchEventRequestUpdateManyMutationInput, LeagueMatchEventRequestUncheckedUpdateManyInput>
+    /**
+     * Filter which LeagueMatchEventRequests to update
+     */
+    where?: LeagueMatchEventRequestWhereInput
+    /**
+     * Limit how many LeagueMatchEventRequests to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: LeagueMatchEventRequestIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * LeagueMatchEventRequest upsert
+   */
+  export type LeagueMatchEventRequestUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the LeagueMatchEventRequest
+     */
+    select?: LeagueMatchEventRequestSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the LeagueMatchEventRequest
+     */
+    omit?: LeagueMatchEventRequestOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: LeagueMatchEventRequestInclude<ExtArgs> | null
+    /**
+     * The filter to search for the LeagueMatchEventRequest to update in case it exists.
+     */
+    where: LeagueMatchEventRequestWhereUniqueInput
+    /**
+     * In case the LeagueMatchEventRequest found by the `where` argument doesn't exist, create a new LeagueMatchEventRequest with this data.
+     */
+    create: XOR<LeagueMatchEventRequestCreateInput, LeagueMatchEventRequestUncheckedCreateInput>
+    /**
+     * In case the LeagueMatchEventRequest was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<LeagueMatchEventRequestUpdateInput, LeagueMatchEventRequestUncheckedUpdateInput>
+  }
+
+  /**
+   * LeagueMatchEventRequest delete
+   */
+  export type LeagueMatchEventRequestDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the LeagueMatchEventRequest
+     */
+    select?: LeagueMatchEventRequestSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the LeagueMatchEventRequest
+     */
+    omit?: LeagueMatchEventRequestOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: LeagueMatchEventRequestInclude<ExtArgs> | null
+    /**
+     * Filter which LeagueMatchEventRequest to delete.
+     */
+    where: LeagueMatchEventRequestWhereUniqueInput
+  }
+
+  /**
+   * LeagueMatchEventRequest deleteMany
+   */
+  export type LeagueMatchEventRequestDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which LeagueMatchEventRequests to delete
+     */
+    where?: LeagueMatchEventRequestWhereInput
+    /**
+     * Limit how many LeagueMatchEventRequests to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * LeagueMatchEventRequest without action
+   */
+  export type LeagueMatchEventRequestDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the LeagueMatchEventRequest
+     */
+    select?: LeagueMatchEventRequestSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the LeagueMatchEventRequest
+     */
+    omit?: LeagueMatchEventRequestOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: LeagueMatchEventRequestInclude<ExtArgs> | null
+  }
+
+
+  /**
    * Model TeamSpecialRule
    */
 
@@ -83056,43 +84227,43 @@ export namespace Prisma {
     where?: TeamSpecialRuleWhereInput
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
-     * 
+     *
      * Determine the order of TeamSpecialRules to fetch.
      */
     orderBy?: TeamSpecialRuleOrderByWithRelationInput | TeamSpecialRuleOrderByWithRelationInput[]
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
-     * 
+     *
      * Sets the start position
      */
     cursor?: TeamSpecialRuleWhereUniqueInput
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
-     * 
+     *
      * Take `±n` TeamSpecialRules from the position of the cursor.
      */
     take?: number
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
-     * 
+     *
      * Skip the first `n` TeamSpecialRules.
      */
     skip?: number
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
-     * 
+     *
      * Count returned TeamSpecialRules
     **/
     _count?: true | TeamSpecialRuleCountAggregateInputType
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
-     * 
+     *
      * Select which fields to find the minimum value
     **/
     _min?: TeamSpecialRuleMinAggregateInputType
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
-     * 
+     *
      * Select which fields to find the maximum value
     **/
     _max?: TeamSpecialRuleMaxAggregateInputType
@@ -83292,13 +84463,13 @@ export namespace Prisma {
      * @example
      * // Get all TeamSpecialRules
      * const teamSpecialRules = await prisma.teamSpecialRule.findMany()
-     * 
+     *
      * // Get first 10 TeamSpecialRules
      * const teamSpecialRules = await prisma.teamSpecialRule.findMany({ take: 10 })
-     * 
+     *
      * // Only select the `id`
      * const teamSpecialRuleWithIdOnly = await prisma.teamSpecialRule.findMany({ select: { id: true } })
-     * 
+     *
      */
     findMany<T extends TeamSpecialRuleFindManyArgs>(args?: SelectSubset<T, TeamSpecialRuleFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$TeamSpecialRulePayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
 
@@ -83312,7 +84483,7 @@ export namespace Prisma {
      *     // ... data to create a TeamSpecialRule
      *   }
      * })
-     * 
+     *
      */
     create<T extends TeamSpecialRuleCreateArgs>(args: SelectSubset<T, TeamSpecialRuleCreateArgs<ExtArgs>>): Prisma__TeamSpecialRuleClient<$Result.GetResult<Prisma.$TeamSpecialRulePayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
 
@@ -83326,7 +84497,7 @@ export namespace Prisma {
      *     // ... provide data here
      *   ]
      * })
-     *     
+     *
      */
     createMany<T extends TeamSpecialRuleCreateManyArgs>(args?: SelectSubset<T, TeamSpecialRuleCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
 
@@ -83340,7 +84511,7 @@ export namespace Prisma {
      *     // ... provide data here
      *   ]
      * })
-     * 
+     *
      * // Create many TeamSpecialRules and only return the `id`
      * const teamSpecialRuleWithIdOnly = await prisma.teamSpecialRule.createManyAndReturn({
      *   select: { id: true },
@@ -83350,7 +84521,7 @@ export namespace Prisma {
      * })
      * Note, that providing `undefined` is treated as the value not being there.
      * Read more here: https://pris.ly/d/null-undefined
-     * 
+     *
      */
     createManyAndReturn<T extends TeamSpecialRuleCreateManyAndReturnArgs>(args?: SelectSubset<T, TeamSpecialRuleCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$TeamSpecialRulePayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
 
@@ -83364,7 +84535,7 @@ export namespace Prisma {
      *     // ... filter to delete one TeamSpecialRule
      *   }
      * })
-     * 
+     *
      */
     delete<T extends TeamSpecialRuleDeleteArgs>(args: SelectSubset<T, TeamSpecialRuleDeleteArgs<ExtArgs>>): Prisma__TeamSpecialRuleClient<$Result.GetResult<Prisma.$TeamSpecialRulePayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
 
@@ -83381,7 +84552,7 @@ export namespace Prisma {
      *     // ... provide data here
      *   }
      * })
-     * 
+     *
      */
     update<T extends TeamSpecialRuleUpdateArgs>(args: SelectSubset<T, TeamSpecialRuleUpdateArgs<ExtArgs>>): Prisma__TeamSpecialRuleClient<$Result.GetResult<Prisma.$TeamSpecialRulePayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
 
@@ -83395,7 +84566,7 @@ export namespace Prisma {
      *     // ... provide filter here
      *   }
      * })
-     * 
+     *
      */
     deleteMany<T extends TeamSpecialRuleDeleteManyArgs>(args?: SelectSubset<T, TeamSpecialRuleDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
 
@@ -83414,7 +84585,7 @@ export namespace Prisma {
      *     // ... provide data here
      *   }
      * })
-     * 
+     *
      */
     updateMany<T extends TeamSpecialRuleUpdateManyArgs>(args: SelectSubset<T, TeamSpecialRuleUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
 
@@ -83431,7 +84602,7 @@ export namespace Prisma {
      *     // ... provide data here
      *   ]
      * })
-     * 
+     *
      * // Update zero or more TeamSpecialRules and only return the `id`
      * const teamSpecialRuleWithIdOnly = await prisma.teamSpecialRule.updateManyAndReturn({
      *   select: { id: true },
@@ -83444,7 +84615,7 @@ export namespace Prisma {
      * })
      * Note, that providing `undefined` is treated as the value not being there.
      * Read more here: https://pris.ly/d/null-undefined
-     * 
+     *
      */
     updateManyAndReturn<T extends TeamSpecialRuleUpdateManyAndReturnArgs>(args: SelectSubset<T, TeamSpecialRuleUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$TeamSpecialRulePayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
 
@@ -83533,7 +84704,7 @@ export namespace Prisma {
      *     _all: true
      *   },
      * })
-     * 
+     *
     **/
     groupBy<
       T extends TeamSpecialRuleGroupByArgs,
@@ -133026,6 +134197,16 @@ export namespace Prisma {
   export type LeagueMatchEventScalarFieldEnum = (typeof LeagueMatchEventScalarFieldEnum)[keyof typeof LeagueMatchEventScalarFieldEnum]
 
 
+  export const LeagueMatchEventRequestScalarFieldEnum: {
+    matchSheetId: 'matchSheetId',
+    userId: 'userId',
+    mutationId: 'mutationId',
+    eventId: 'eventId'
+  };
+
+  export type LeagueMatchEventRequestScalarFieldEnum = (typeof LeagueMatchEventRequestScalarFieldEnum)[keyof typeof LeagueMatchEventRequestScalarFieldEnum]
+
+
   export const TeamSpecialRuleScalarFieldEnum: {
     id: 'id',
     slug: 'slug',
@@ -139475,6 +140656,7 @@ export namespace Prisma {
     pairing?: XOR<LeaguePairingNullableScalarRelationFilter, LeaguePairingWhereInput> | null
     cupPairing?: XOR<CupPairingNullableScalarRelationFilter, CupPairingWhereInput> | null
     events?: LeagueMatchEventListRelationFilter
+    eventRequests?: LeagueMatchEventRequestListRelationFilter
   }
 
   export type LeagueMatchSheetOrderByWithRelationInput = {
@@ -139535,6 +140717,7 @@ export namespace Prisma {
     pairing?: LeaguePairingOrderByWithRelationInput
     cupPairing?: CupPairingOrderByWithRelationInput
     events?: LeagueMatchEventOrderByRelationAggregateInput
+    eventRequests?: LeagueMatchEventRequestOrderByRelationAggregateInput
   }
 
   export type LeagueMatchSheetWhereUniqueInput = Prisma.AtLeast<{
@@ -139598,6 +140781,7 @@ export namespace Prisma {
     pairing?: XOR<LeaguePairingNullableScalarRelationFilter, LeaguePairingWhereInput> | null
     cupPairing?: XOR<CupPairingNullableScalarRelationFilter, CupPairingWhereInput> | null
     events?: LeagueMatchEventListRelationFilter
+    eventRequests?: LeagueMatchEventRequestListRelationFilter
   }, "id" | "pairingId" | "cupPairingId">
 
   export type LeagueMatchSheetOrderByWithAggregationInput = {
@@ -139800,6 +140984,57 @@ export namespace Prisma {
     injurySeverity?: StringNullableWithAggregatesFilter<"LeagueMatchEvent"> | string | null
     meta?: JsonNullableWithAggregatesFilter<"LeagueMatchEvent">
     occurredAt?: DateTimeWithAggregatesFilter<"LeagueMatchEvent"> | Date | string
+  }
+
+  export type LeagueMatchEventRequestWhereInput = {
+    AND?: LeagueMatchEventRequestWhereInput | LeagueMatchEventRequestWhereInput[]
+    OR?: LeagueMatchEventRequestWhereInput[]
+    NOT?: LeagueMatchEventRequestWhereInput | LeagueMatchEventRequestWhereInput[]
+    matchSheetId?: StringFilter<"LeagueMatchEventRequest"> | string
+    userId?: StringFilter<"LeagueMatchEventRequest"> | string
+    mutationId?: StringFilter<"LeagueMatchEventRequest"> | string
+    eventId?: StringFilter<"LeagueMatchEventRequest"> | string
+    matchSheet?: XOR<LeagueMatchSheetScalarRelationFilter, LeagueMatchSheetWhereInput>
+  }
+
+  export type LeagueMatchEventRequestOrderByWithRelationInput = {
+    matchSheetId?: SortOrder
+    userId?: SortOrder
+    mutationId?: SortOrder
+    eventId?: SortOrder
+    matchSheet?: LeagueMatchSheetOrderByWithRelationInput
+  }
+
+  export type LeagueMatchEventRequestWhereUniqueInput = Prisma.AtLeast<{
+    matchSheetId_userId_mutationId?: LeagueMatchEventRequestMatchSheetIdUserIdMutationIdCompoundUniqueInput
+    AND?: LeagueMatchEventRequestWhereInput | LeagueMatchEventRequestWhereInput[]
+    OR?: LeagueMatchEventRequestWhereInput[]
+    NOT?: LeagueMatchEventRequestWhereInput | LeagueMatchEventRequestWhereInput[]
+    matchSheetId?: StringFilter<"LeagueMatchEventRequest"> | string
+    userId?: StringFilter<"LeagueMatchEventRequest"> | string
+    mutationId?: StringFilter<"LeagueMatchEventRequest"> | string
+    eventId?: StringFilter<"LeagueMatchEventRequest"> | string
+    matchSheet?: XOR<LeagueMatchSheetScalarRelationFilter, LeagueMatchSheetWhereInput>
+  }, "matchSheetId_userId_mutationId">
+
+  export type LeagueMatchEventRequestOrderByWithAggregationInput = {
+    matchSheetId?: SortOrder
+    userId?: SortOrder
+    mutationId?: SortOrder
+    eventId?: SortOrder
+    _count?: LeagueMatchEventRequestCountOrderByAggregateInput
+    _max?: LeagueMatchEventRequestMaxOrderByAggregateInput
+    _min?: LeagueMatchEventRequestMinOrderByAggregateInput
+  }
+
+  export type LeagueMatchEventRequestScalarWhereWithAggregatesInput = {
+    AND?: LeagueMatchEventRequestScalarWhereWithAggregatesInput | LeagueMatchEventRequestScalarWhereWithAggregatesInput[]
+    OR?: LeagueMatchEventRequestScalarWhereWithAggregatesInput[]
+    NOT?: LeagueMatchEventRequestScalarWhereWithAggregatesInput | LeagueMatchEventRequestScalarWhereWithAggregatesInput[]
+    matchSheetId?: StringWithAggregatesFilter<"LeagueMatchEventRequest"> | string
+    userId?: StringWithAggregatesFilter<"LeagueMatchEventRequest"> | string
+    mutationId?: StringWithAggregatesFilter<"LeagueMatchEventRequest"> | string
+    eventId?: StringWithAggregatesFilter<"LeagueMatchEventRequest"> | string
   }
 
   export type TeamSpecialRuleWhereInput = {
@@ -149776,6 +151011,7 @@ export namespace Prisma {
     pairing?: LeaguePairingCreateNestedOneWithoutMatchSheetInput
     cupPairing?: CupPairingCreateNestedOneWithoutMatchSheetInput
     events?: LeagueMatchEventCreateNestedManyWithoutMatchSheetInput
+    eventRequests?: LeagueMatchEventRequestCreateNestedManyWithoutMatchSheetInput
   }
 
   export type LeagueMatchSheetUncheckedCreateInput = {
@@ -149834,6 +151070,7 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     events?: LeagueMatchEventUncheckedCreateNestedManyWithoutMatchSheetInput
+    eventRequests?: LeagueMatchEventRequestUncheckedCreateNestedManyWithoutMatchSheetInput
   }
 
   export type LeagueMatchSheetUpdateInput = {
@@ -149892,6 +151129,7 @@ export namespace Prisma {
     pairing?: LeaguePairingUpdateOneWithoutMatchSheetNestedInput
     cupPairing?: CupPairingUpdateOneWithoutMatchSheetNestedInput
     events?: LeagueMatchEventUpdateManyWithoutMatchSheetNestedInput
+    eventRequests?: LeagueMatchEventRequestUpdateManyWithoutMatchSheetNestedInput
   }
 
   export type LeagueMatchSheetUncheckedUpdateInput = {
@@ -149950,6 +151188,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     events?: LeagueMatchEventUncheckedUpdateManyWithoutMatchSheetNestedInput
+    eventRequests?: LeagueMatchEventRequestUncheckedUpdateManyWithoutMatchSheetNestedInput
   }
 
   export type LeagueMatchSheetCreateManyInput = {
@@ -150209,6 +151448,54 @@ export namespace Prisma {
     injurySeverity?: NullableStringFieldUpdateOperationsInput | string | null
     meta?: NullableJsonNullValueInput | InputJsonValue
     occurredAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type LeagueMatchEventRequestCreateInput = {
+    userId: string
+    mutationId: string
+    eventId: string
+    matchSheet: LeagueMatchSheetCreateNestedOneWithoutEventRequestsInput
+  }
+
+  export type LeagueMatchEventRequestUncheckedCreateInput = {
+    matchSheetId: string
+    userId: string
+    mutationId: string
+    eventId: string
+  }
+
+  export type LeagueMatchEventRequestUpdateInput = {
+    userId?: StringFieldUpdateOperationsInput | string
+    mutationId?: StringFieldUpdateOperationsInput | string
+    eventId?: StringFieldUpdateOperationsInput | string
+    matchSheet?: LeagueMatchSheetUpdateOneRequiredWithoutEventRequestsNestedInput
+  }
+
+  export type LeagueMatchEventRequestUncheckedUpdateInput = {
+    matchSheetId?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    mutationId?: StringFieldUpdateOperationsInput | string
+    eventId?: StringFieldUpdateOperationsInput | string
+  }
+
+  export type LeagueMatchEventRequestCreateManyInput = {
+    matchSheetId: string
+    userId: string
+    mutationId: string
+    eventId: string
+  }
+
+  export type LeagueMatchEventRequestUpdateManyMutationInput = {
+    userId?: StringFieldUpdateOperationsInput | string
+    mutationId?: StringFieldUpdateOperationsInput | string
+    eventId?: StringFieldUpdateOperationsInput | string
+  }
+
+  export type LeagueMatchEventRequestUncheckedUpdateManyInput = {
+    matchSheetId?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    mutationId?: StringFieldUpdateOperationsInput | string
+    eventId?: StringFieldUpdateOperationsInput | string
   }
 
   export type TeamSpecialRuleCreateInput = {
@@ -158491,7 +159778,17 @@ export namespace Prisma {
     none?: LeagueMatchEventWhereInput
   }
 
+  export type LeagueMatchEventRequestListRelationFilter = {
+    every?: LeagueMatchEventRequestWhereInput
+    some?: LeagueMatchEventRequestWhereInput
+    none?: LeagueMatchEventRequestWhereInput
+  }
+
   export type LeagueMatchEventOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type LeagueMatchEventRequestOrderByRelationAggregateInput = {
     _count?: SortOrder
   }
 
@@ -158702,6 +159999,33 @@ export namespace Prisma {
     causeDetail?: SortOrder
     injurySeverity?: SortOrder
     occurredAt?: SortOrder
+  }
+
+  export type LeagueMatchEventRequestMatchSheetIdUserIdMutationIdCompoundUniqueInput = {
+    matchSheetId: string
+    userId: string
+    mutationId: string
+  }
+
+  export type LeagueMatchEventRequestCountOrderByAggregateInput = {
+    matchSheetId?: SortOrder
+    userId?: SortOrder
+    mutationId?: SortOrder
+    eventId?: SortOrder
+  }
+
+  export type LeagueMatchEventRequestMaxOrderByAggregateInput = {
+    matchSheetId?: SortOrder
+    userId?: SortOrder
+    mutationId?: SortOrder
+    eventId?: SortOrder
+  }
+
+  export type LeagueMatchEventRequestMinOrderByAggregateInput = {
+    matchSheetId?: SortOrder
+    userId?: SortOrder
+    mutationId?: SortOrder
+    eventId?: SortOrder
   }
 
   export type TeamSpecialRuleSlugRulesetCompoundUniqueInput = {
@@ -166656,11 +167980,25 @@ export namespace Prisma {
     connect?: LeagueMatchEventWhereUniqueInput | LeagueMatchEventWhereUniqueInput[]
   }
 
+  export type LeagueMatchEventRequestCreateNestedManyWithoutMatchSheetInput = {
+    create?: XOR<LeagueMatchEventRequestCreateWithoutMatchSheetInput, LeagueMatchEventRequestUncheckedCreateWithoutMatchSheetInput> | LeagueMatchEventRequestCreateWithoutMatchSheetInput[] | LeagueMatchEventRequestUncheckedCreateWithoutMatchSheetInput[]
+    connectOrCreate?: LeagueMatchEventRequestCreateOrConnectWithoutMatchSheetInput | LeagueMatchEventRequestCreateOrConnectWithoutMatchSheetInput[]
+    createMany?: LeagueMatchEventRequestCreateManyMatchSheetInputEnvelope
+    connect?: LeagueMatchEventRequestWhereUniqueInput | LeagueMatchEventRequestWhereUniqueInput[]
+  }
+
   export type LeagueMatchEventUncheckedCreateNestedManyWithoutMatchSheetInput = {
     create?: XOR<LeagueMatchEventCreateWithoutMatchSheetInput, LeagueMatchEventUncheckedCreateWithoutMatchSheetInput> | LeagueMatchEventCreateWithoutMatchSheetInput[] | LeagueMatchEventUncheckedCreateWithoutMatchSheetInput[]
     connectOrCreate?: LeagueMatchEventCreateOrConnectWithoutMatchSheetInput | LeagueMatchEventCreateOrConnectWithoutMatchSheetInput[]
     createMany?: LeagueMatchEventCreateManyMatchSheetInputEnvelope
     connect?: LeagueMatchEventWhereUniqueInput | LeagueMatchEventWhereUniqueInput[]
+  }
+
+  export type LeagueMatchEventRequestUncheckedCreateNestedManyWithoutMatchSheetInput = {
+    create?: XOR<LeagueMatchEventRequestCreateWithoutMatchSheetInput, LeagueMatchEventRequestUncheckedCreateWithoutMatchSheetInput> | LeagueMatchEventRequestCreateWithoutMatchSheetInput[] | LeagueMatchEventRequestUncheckedCreateWithoutMatchSheetInput[]
+    connectOrCreate?: LeagueMatchEventRequestCreateOrConnectWithoutMatchSheetInput | LeagueMatchEventRequestCreateOrConnectWithoutMatchSheetInput[]
+    createMany?: LeagueMatchEventRequestCreateManyMatchSheetInputEnvelope
+    connect?: LeagueMatchEventRequestWhereUniqueInput | LeagueMatchEventRequestWhereUniqueInput[]
   }
 
   export type LeaguePairingUpdateOneWithoutMatchSheetNestedInput = {
@@ -166697,6 +168035,20 @@ export namespace Prisma {
     deleteMany?: LeagueMatchEventScalarWhereInput | LeagueMatchEventScalarWhereInput[]
   }
 
+  export type LeagueMatchEventRequestUpdateManyWithoutMatchSheetNestedInput = {
+    create?: XOR<LeagueMatchEventRequestCreateWithoutMatchSheetInput, LeagueMatchEventRequestUncheckedCreateWithoutMatchSheetInput> | LeagueMatchEventRequestCreateWithoutMatchSheetInput[] | LeagueMatchEventRequestUncheckedCreateWithoutMatchSheetInput[]
+    connectOrCreate?: LeagueMatchEventRequestCreateOrConnectWithoutMatchSheetInput | LeagueMatchEventRequestCreateOrConnectWithoutMatchSheetInput[]
+    upsert?: LeagueMatchEventRequestUpsertWithWhereUniqueWithoutMatchSheetInput | LeagueMatchEventRequestUpsertWithWhereUniqueWithoutMatchSheetInput[]
+    createMany?: LeagueMatchEventRequestCreateManyMatchSheetInputEnvelope
+    set?: LeagueMatchEventRequestWhereUniqueInput | LeagueMatchEventRequestWhereUniqueInput[]
+    disconnect?: LeagueMatchEventRequestWhereUniqueInput | LeagueMatchEventRequestWhereUniqueInput[]
+    delete?: LeagueMatchEventRequestWhereUniqueInput | LeagueMatchEventRequestWhereUniqueInput[]
+    connect?: LeagueMatchEventRequestWhereUniqueInput | LeagueMatchEventRequestWhereUniqueInput[]
+    update?: LeagueMatchEventRequestUpdateWithWhereUniqueWithoutMatchSheetInput | LeagueMatchEventRequestUpdateWithWhereUniqueWithoutMatchSheetInput[]
+    updateMany?: LeagueMatchEventRequestUpdateManyWithWhereWithoutMatchSheetInput | LeagueMatchEventRequestUpdateManyWithWhereWithoutMatchSheetInput[]
+    deleteMany?: LeagueMatchEventRequestScalarWhereInput | LeagueMatchEventRequestScalarWhereInput[]
+  }
+
   export type LeagueMatchEventUncheckedUpdateManyWithoutMatchSheetNestedInput = {
     create?: XOR<LeagueMatchEventCreateWithoutMatchSheetInput, LeagueMatchEventUncheckedCreateWithoutMatchSheetInput> | LeagueMatchEventCreateWithoutMatchSheetInput[] | LeagueMatchEventUncheckedCreateWithoutMatchSheetInput[]
     connectOrCreate?: LeagueMatchEventCreateOrConnectWithoutMatchSheetInput | LeagueMatchEventCreateOrConnectWithoutMatchSheetInput[]
@@ -166711,6 +168063,20 @@ export namespace Prisma {
     deleteMany?: LeagueMatchEventScalarWhereInput | LeagueMatchEventScalarWhereInput[]
   }
 
+  export type LeagueMatchEventRequestUncheckedUpdateManyWithoutMatchSheetNestedInput = {
+    create?: XOR<LeagueMatchEventRequestCreateWithoutMatchSheetInput, LeagueMatchEventRequestUncheckedCreateWithoutMatchSheetInput> | LeagueMatchEventRequestCreateWithoutMatchSheetInput[] | LeagueMatchEventRequestUncheckedCreateWithoutMatchSheetInput[]
+    connectOrCreate?: LeagueMatchEventRequestCreateOrConnectWithoutMatchSheetInput | LeagueMatchEventRequestCreateOrConnectWithoutMatchSheetInput[]
+    upsert?: LeagueMatchEventRequestUpsertWithWhereUniqueWithoutMatchSheetInput | LeagueMatchEventRequestUpsertWithWhereUniqueWithoutMatchSheetInput[]
+    createMany?: LeagueMatchEventRequestCreateManyMatchSheetInputEnvelope
+    set?: LeagueMatchEventRequestWhereUniqueInput | LeagueMatchEventRequestWhereUniqueInput[]
+    disconnect?: LeagueMatchEventRequestWhereUniqueInput | LeagueMatchEventRequestWhereUniqueInput[]
+    delete?: LeagueMatchEventRequestWhereUniqueInput | LeagueMatchEventRequestWhereUniqueInput[]
+    connect?: LeagueMatchEventRequestWhereUniqueInput | LeagueMatchEventRequestWhereUniqueInput[]
+    update?: LeagueMatchEventRequestUpdateWithWhereUniqueWithoutMatchSheetInput | LeagueMatchEventRequestUpdateWithWhereUniqueWithoutMatchSheetInput[]
+    updateMany?: LeagueMatchEventRequestUpdateManyWithWhereWithoutMatchSheetInput | LeagueMatchEventRequestUpdateManyWithWhereWithoutMatchSheetInput[]
+    deleteMany?: LeagueMatchEventRequestScalarWhereInput | LeagueMatchEventRequestScalarWhereInput[]
+  }
+
   export type LeagueMatchSheetCreateNestedOneWithoutEventsInput = {
     create?: XOR<LeagueMatchSheetCreateWithoutEventsInput, LeagueMatchSheetUncheckedCreateWithoutEventsInput>
     connectOrCreate?: LeagueMatchSheetCreateOrConnectWithoutEventsInput
@@ -166723,6 +168089,20 @@ export namespace Prisma {
     upsert?: LeagueMatchSheetUpsertWithoutEventsInput
     connect?: LeagueMatchSheetWhereUniqueInput
     update?: XOR<XOR<LeagueMatchSheetUpdateToOneWithWhereWithoutEventsInput, LeagueMatchSheetUpdateWithoutEventsInput>, LeagueMatchSheetUncheckedUpdateWithoutEventsInput>
+  }
+
+  export type LeagueMatchSheetCreateNestedOneWithoutEventRequestsInput = {
+    create?: XOR<LeagueMatchSheetCreateWithoutEventRequestsInput, LeagueMatchSheetUncheckedCreateWithoutEventRequestsInput>
+    connectOrCreate?: LeagueMatchSheetCreateOrConnectWithoutEventRequestsInput
+    connect?: LeagueMatchSheetWhereUniqueInput
+  }
+
+  export type LeagueMatchSheetUpdateOneRequiredWithoutEventRequestsNestedInput = {
+    create?: XOR<LeagueMatchSheetCreateWithoutEventRequestsInput, LeagueMatchSheetUncheckedCreateWithoutEventRequestsInput>
+    connectOrCreate?: LeagueMatchSheetCreateOrConnectWithoutEventRequestsInput
+    upsert?: LeagueMatchSheetUpsertWithoutEventRequestsInput
+    connect?: LeagueMatchSheetWhereUniqueInput
+    update?: XOR<XOR<LeagueMatchSheetUpdateToOneWithWhereWithoutEventRequestsInput, LeagueMatchSheetUpdateWithoutEventRequestsInput>, LeagueMatchSheetUncheckedUpdateWithoutEventRequestsInput>
   }
 
   export type MatchCreateNestedOneWithoutLeaguePostMatchSequenceInput = {
@@ -182273,6 +183653,7 @@ export namespace Prisma {
     updatedAt?: Date | string
     pairing?: LeaguePairingCreateNestedOneWithoutMatchSheetInput
     events?: LeagueMatchEventCreateNestedManyWithoutMatchSheetInput
+    eventRequests?: LeagueMatchEventRequestCreateNestedManyWithoutMatchSheetInput
   }
 
   export type LeagueMatchSheetUncheckedCreateWithoutCupPairingInput = {
@@ -182330,6 +183711,7 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     events?: LeagueMatchEventUncheckedCreateNestedManyWithoutMatchSheetInput
+    eventRequests?: LeagueMatchEventRequestUncheckedCreateNestedManyWithoutMatchSheetInput
   }
 
   export type LeagueMatchSheetCreateOrConnectWithoutCupPairingInput = {
@@ -182726,6 +184108,7 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     pairing?: LeaguePairingUpdateOneWithoutMatchSheetNestedInput
     events?: LeagueMatchEventUpdateManyWithoutMatchSheetNestedInput
+    eventRequests?: LeagueMatchEventRequestUpdateManyWithoutMatchSheetNestedInput
   }
 
   export type LeagueMatchSheetUncheckedUpdateWithoutCupPairingInput = {
@@ -182783,6 +184166,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     events?: LeagueMatchEventUncheckedUpdateManyWithoutMatchSheetNestedInput
+    eventRequests?: LeagueMatchEventRequestUncheckedUpdateManyWithoutMatchSheetNestedInput
   }
 
   export type CompetitionPredictionUpsertWithWhereUniqueWithoutCupPairingInput = {
@@ -191471,6 +192855,7 @@ export namespace Prisma {
     updatedAt?: Date | string
     cupPairing?: CupPairingCreateNestedOneWithoutMatchSheetInput
     events?: LeagueMatchEventCreateNestedManyWithoutMatchSheetInput
+    eventRequests?: LeagueMatchEventRequestCreateNestedManyWithoutMatchSheetInput
   }
 
   export type LeagueMatchSheetUncheckedCreateWithoutPairingInput = {
@@ -191528,6 +192913,7 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     events?: LeagueMatchEventUncheckedCreateNestedManyWithoutMatchSheetInput
+    eventRequests?: LeagueMatchEventRequestUncheckedCreateNestedManyWithoutMatchSheetInput
   }
 
   export type LeagueMatchSheetCreateOrConnectWithoutPairingInput = {
@@ -191870,6 +193256,7 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     cupPairing?: CupPairingUpdateOneWithoutMatchSheetNestedInput
     events?: LeagueMatchEventUpdateManyWithoutMatchSheetNestedInput
+    eventRequests?: LeagueMatchEventRequestUpdateManyWithoutMatchSheetNestedInput
   }
 
   export type LeagueMatchSheetUncheckedUpdateWithoutPairingInput = {
@@ -191927,6 +193314,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     events?: LeagueMatchEventUncheckedUpdateManyWithoutMatchSheetNestedInput
+    eventRequests?: LeagueMatchEventRequestUncheckedUpdateManyWithoutMatchSheetNestedInput
   }
 
   export type CompetitionPredictionUpsertWithWhereUniqueWithoutPairingInput = {
@@ -192554,6 +193942,27 @@ export namespace Prisma {
     data: LeagueMatchEventCreateManyMatchSheetInput | LeagueMatchEventCreateManyMatchSheetInput[]
   }
 
+  export type LeagueMatchEventRequestCreateWithoutMatchSheetInput = {
+    userId: string
+    mutationId: string
+    eventId: string
+  }
+
+  export type LeagueMatchEventRequestUncheckedCreateWithoutMatchSheetInput = {
+    userId: string
+    mutationId: string
+    eventId: string
+  }
+
+  export type LeagueMatchEventRequestCreateOrConnectWithoutMatchSheetInput = {
+    where: LeagueMatchEventRequestWhereUniqueInput
+    create: XOR<LeagueMatchEventRequestCreateWithoutMatchSheetInput, LeagueMatchEventRequestUncheckedCreateWithoutMatchSheetInput>
+  }
+
+  export type LeagueMatchEventRequestCreateManyMatchSheetInputEnvelope = {
+    data: LeagueMatchEventRequestCreateManyMatchSheetInput | LeagueMatchEventRequestCreateManyMatchSheetInput[]
+  }
+
   export type LeaguePairingUpsertWithoutMatchSheetInput = {
     update: XOR<LeaguePairingUpdateWithoutMatchSheetInput, LeaguePairingUncheckedUpdateWithoutMatchSheetInput>
     create: XOR<LeaguePairingCreateWithoutMatchSheetInput, LeaguePairingUncheckedCreateWithoutMatchSheetInput>
@@ -192674,6 +194083,32 @@ export namespace Prisma {
     occurredAt?: DateTimeFilter<"LeagueMatchEvent"> | Date | string
   }
 
+  export type LeagueMatchEventRequestUpsertWithWhereUniqueWithoutMatchSheetInput = {
+    where: LeagueMatchEventRequestWhereUniqueInput
+    update: XOR<LeagueMatchEventRequestUpdateWithoutMatchSheetInput, LeagueMatchEventRequestUncheckedUpdateWithoutMatchSheetInput>
+    create: XOR<LeagueMatchEventRequestCreateWithoutMatchSheetInput, LeagueMatchEventRequestUncheckedCreateWithoutMatchSheetInput>
+  }
+
+  export type LeagueMatchEventRequestUpdateWithWhereUniqueWithoutMatchSheetInput = {
+    where: LeagueMatchEventRequestWhereUniqueInput
+    data: XOR<LeagueMatchEventRequestUpdateWithoutMatchSheetInput, LeagueMatchEventRequestUncheckedUpdateWithoutMatchSheetInput>
+  }
+
+  export type LeagueMatchEventRequestUpdateManyWithWhereWithoutMatchSheetInput = {
+    where: LeagueMatchEventRequestScalarWhereInput
+    data: XOR<LeagueMatchEventRequestUpdateManyMutationInput, LeagueMatchEventRequestUncheckedUpdateManyWithoutMatchSheetInput>
+  }
+
+  export type LeagueMatchEventRequestScalarWhereInput = {
+    AND?: LeagueMatchEventRequestScalarWhereInput | LeagueMatchEventRequestScalarWhereInput[]
+    OR?: LeagueMatchEventRequestScalarWhereInput[]
+    NOT?: LeagueMatchEventRequestScalarWhereInput | LeagueMatchEventRequestScalarWhereInput[]
+    matchSheetId?: StringFilter<"LeagueMatchEventRequest"> | string
+    userId?: StringFilter<"LeagueMatchEventRequest"> | string
+    mutationId?: StringFilter<"LeagueMatchEventRequest"> | string
+    eventId?: StringFilter<"LeagueMatchEventRequest"> | string
+  }
+
   export type LeagueMatchSheetCreateWithoutEventsInput = {
     id?: string
     status?: string
@@ -192729,6 +194164,7 @@ export namespace Prisma {
     updatedAt?: Date | string
     pairing?: LeaguePairingCreateNestedOneWithoutMatchSheetInput
     cupPairing?: CupPairingCreateNestedOneWithoutMatchSheetInput
+    eventRequests?: LeagueMatchEventRequestCreateNestedManyWithoutMatchSheetInput
   }
 
   export type LeagueMatchSheetUncheckedCreateWithoutEventsInput = {
@@ -192786,6 +194222,7 @@ export namespace Prisma {
     casualtyRuleVersion?: number | null
     createdAt?: Date | string
     updatedAt?: Date | string
+    eventRequests?: LeagueMatchEventRequestUncheckedCreateNestedManyWithoutMatchSheetInput
   }
 
   export type LeagueMatchSheetCreateOrConnectWithoutEventsInput = {
@@ -192859,6 +194296,7 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     pairing?: LeaguePairingUpdateOneWithoutMatchSheetNestedInput
     cupPairing?: CupPairingUpdateOneWithoutMatchSheetNestedInput
+    eventRequests?: LeagueMatchEventRequestUpdateManyWithoutMatchSheetNestedInput
   }
 
   export type LeagueMatchSheetUncheckedUpdateWithoutEventsInput = {
@@ -192916,6 +194354,255 @@ export namespace Prisma {
     casualtyRuleVersion?: NullableIntFieldUpdateOperationsInput | number | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    eventRequests?: LeagueMatchEventRequestUncheckedUpdateManyWithoutMatchSheetNestedInput
+  }
+
+  export type LeagueMatchSheetCreateWithoutEventRequestsInput = {
+    id?: string
+    status?: string
+    revision?: number
+    contentRevision?: number
+    submittedByHomeAt?: Date | string | null
+    submittedByAwayAt?: Date | string | null
+    validatedAt?: Date | string | null
+    validatedById?: string | null
+    invalidatedAt?: Date | string | null
+    invalidationReason?: string | null
+    weatherTable?: string | null
+    weather?: string | null
+    popularityHome?: number | null
+    popularityAway?: number | null
+    forfeitSide?: string | null
+    tossWinner?: string | null
+    tossChoice?: string | null
+    inducementsHome?: NullableJsonNullValueInput | InputJsonValue
+    inducementsAway?: NullableJsonNullValueInput | InputJsonValue
+    inducementsDoneHomeAt?: Date | string | null
+    inducementsDoneAwayAt?: Date | string | null
+    prayersHome?: NullableJsonNullValueInput | InputJsonValue
+    prayersAway?: NullableJsonNullValueInput | InputJsonValue
+    scoreHome?: number
+    scoreAway?: number
+    winningsHome?: number
+    winningsAway?: number
+    winningsHomeManual?: number | null
+    winningsAwayManual?: number | null
+    dedicatedFansDeltaHome?: number | null
+    dedicatedFansDeltaAway?: number | null
+    rankingBonusHome?: number | null
+    rankingBonusAway?: number | null
+    sppBonus?: NullableJsonNullValueInput | InputJsonValue
+    costlyErrorsHome?: NullableJsonNullValueInput | InputJsonValue
+    costlyErrorsAway?: NullableJsonNullValueInput | InputJsonValue
+    motmPlayerIds?: JsonNullValueInput | InputJsonValue
+    purchasesHome?: NullableJsonNullValueInput | InputJsonValue
+    purchasesAway?: NullableJsonNullValueInput | InputJsonValue
+    firedPlayerIds?: NullableJsonNullValueInput | InputJsonValue
+    advancementsHome?: NullableJsonNullValueInput | InputJsonValue
+    advancementsAway?: NullableJsonNullValueInput | InputJsonValue
+    rosterSnapshotHome?: NullableJsonNullValueInput | InputJsonValue
+    rosterSnapshotAway?: NullableJsonNullValueInput | InputJsonValue
+    journeymenHome?: NullableJsonNullValueInput | InputJsonValue
+    journeymenAway?: NullableJsonNullValueInput | InputJsonValue
+    raisedDeadHome?: NullableJsonNullValueInput | InputJsonValue
+    raisedDeadAway?: NullableJsonNullValueInput | InputJsonValue
+    hateChoices?: NullableJsonNullValueInput | InputJsonValue
+    casualtyRuleVersion?: number | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    pairing?: LeaguePairingCreateNestedOneWithoutMatchSheetInput
+    cupPairing?: CupPairingCreateNestedOneWithoutMatchSheetInput
+    events?: LeagueMatchEventCreateNestedManyWithoutMatchSheetInput
+  }
+
+  export type LeagueMatchSheetUncheckedCreateWithoutEventRequestsInput = {
+    id?: string
+    pairingId?: string | null
+    cupPairingId?: string | null
+    status?: string
+    revision?: number
+    contentRevision?: number
+    submittedByHomeAt?: Date | string | null
+    submittedByAwayAt?: Date | string | null
+    validatedAt?: Date | string | null
+    validatedById?: string | null
+    invalidatedAt?: Date | string | null
+    invalidationReason?: string | null
+    weatherTable?: string | null
+    weather?: string | null
+    popularityHome?: number | null
+    popularityAway?: number | null
+    forfeitSide?: string | null
+    tossWinner?: string | null
+    tossChoice?: string | null
+    inducementsHome?: NullableJsonNullValueInput | InputJsonValue
+    inducementsAway?: NullableJsonNullValueInput | InputJsonValue
+    inducementsDoneHomeAt?: Date | string | null
+    inducementsDoneAwayAt?: Date | string | null
+    prayersHome?: NullableJsonNullValueInput | InputJsonValue
+    prayersAway?: NullableJsonNullValueInput | InputJsonValue
+    scoreHome?: number
+    scoreAway?: number
+    winningsHome?: number
+    winningsAway?: number
+    winningsHomeManual?: number | null
+    winningsAwayManual?: number | null
+    dedicatedFansDeltaHome?: number | null
+    dedicatedFansDeltaAway?: number | null
+    rankingBonusHome?: number | null
+    rankingBonusAway?: number | null
+    sppBonus?: NullableJsonNullValueInput | InputJsonValue
+    costlyErrorsHome?: NullableJsonNullValueInput | InputJsonValue
+    costlyErrorsAway?: NullableJsonNullValueInput | InputJsonValue
+    motmPlayerIds?: JsonNullValueInput | InputJsonValue
+    purchasesHome?: NullableJsonNullValueInput | InputJsonValue
+    purchasesAway?: NullableJsonNullValueInput | InputJsonValue
+    firedPlayerIds?: NullableJsonNullValueInput | InputJsonValue
+    advancementsHome?: NullableJsonNullValueInput | InputJsonValue
+    advancementsAway?: NullableJsonNullValueInput | InputJsonValue
+    rosterSnapshotHome?: NullableJsonNullValueInput | InputJsonValue
+    rosterSnapshotAway?: NullableJsonNullValueInput | InputJsonValue
+    journeymenHome?: NullableJsonNullValueInput | InputJsonValue
+    journeymenAway?: NullableJsonNullValueInput | InputJsonValue
+    raisedDeadHome?: NullableJsonNullValueInput | InputJsonValue
+    raisedDeadAway?: NullableJsonNullValueInput | InputJsonValue
+    hateChoices?: NullableJsonNullValueInput | InputJsonValue
+    casualtyRuleVersion?: number | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    events?: LeagueMatchEventUncheckedCreateNestedManyWithoutMatchSheetInput
+  }
+
+  export type LeagueMatchSheetCreateOrConnectWithoutEventRequestsInput = {
+    where: LeagueMatchSheetWhereUniqueInput
+    create: XOR<LeagueMatchSheetCreateWithoutEventRequestsInput, LeagueMatchSheetUncheckedCreateWithoutEventRequestsInput>
+  }
+
+  export type LeagueMatchSheetUpsertWithoutEventRequestsInput = {
+    update: XOR<LeagueMatchSheetUpdateWithoutEventRequestsInput, LeagueMatchSheetUncheckedUpdateWithoutEventRequestsInput>
+    create: XOR<LeagueMatchSheetCreateWithoutEventRequestsInput, LeagueMatchSheetUncheckedCreateWithoutEventRequestsInput>
+    where?: LeagueMatchSheetWhereInput
+  }
+
+  export type LeagueMatchSheetUpdateToOneWithWhereWithoutEventRequestsInput = {
+    where?: LeagueMatchSheetWhereInput
+    data: XOR<LeagueMatchSheetUpdateWithoutEventRequestsInput, LeagueMatchSheetUncheckedUpdateWithoutEventRequestsInput>
+  }
+
+  export type LeagueMatchSheetUpdateWithoutEventRequestsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    revision?: IntFieldUpdateOperationsInput | number
+    contentRevision?: IntFieldUpdateOperationsInput | number
+    submittedByHomeAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    submittedByAwayAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    validatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    validatedById?: NullableStringFieldUpdateOperationsInput | string | null
+    invalidatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    invalidationReason?: NullableStringFieldUpdateOperationsInput | string | null
+    weatherTable?: NullableStringFieldUpdateOperationsInput | string | null
+    weather?: NullableStringFieldUpdateOperationsInput | string | null
+    popularityHome?: NullableIntFieldUpdateOperationsInput | number | null
+    popularityAway?: NullableIntFieldUpdateOperationsInput | number | null
+    forfeitSide?: NullableStringFieldUpdateOperationsInput | string | null
+    tossWinner?: NullableStringFieldUpdateOperationsInput | string | null
+    tossChoice?: NullableStringFieldUpdateOperationsInput | string | null
+    inducementsHome?: NullableJsonNullValueInput | InputJsonValue
+    inducementsAway?: NullableJsonNullValueInput | InputJsonValue
+    inducementsDoneHomeAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    inducementsDoneAwayAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    prayersHome?: NullableJsonNullValueInput | InputJsonValue
+    prayersAway?: NullableJsonNullValueInput | InputJsonValue
+    scoreHome?: IntFieldUpdateOperationsInput | number
+    scoreAway?: IntFieldUpdateOperationsInput | number
+    winningsHome?: IntFieldUpdateOperationsInput | number
+    winningsAway?: IntFieldUpdateOperationsInput | number
+    winningsHomeManual?: NullableIntFieldUpdateOperationsInput | number | null
+    winningsAwayManual?: NullableIntFieldUpdateOperationsInput | number | null
+    dedicatedFansDeltaHome?: NullableIntFieldUpdateOperationsInput | number | null
+    dedicatedFansDeltaAway?: NullableIntFieldUpdateOperationsInput | number | null
+    rankingBonusHome?: NullableIntFieldUpdateOperationsInput | number | null
+    rankingBonusAway?: NullableIntFieldUpdateOperationsInput | number | null
+    sppBonus?: NullableJsonNullValueInput | InputJsonValue
+    costlyErrorsHome?: NullableJsonNullValueInput | InputJsonValue
+    costlyErrorsAway?: NullableJsonNullValueInput | InputJsonValue
+    motmPlayerIds?: JsonNullValueInput | InputJsonValue
+    purchasesHome?: NullableJsonNullValueInput | InputJsonValue
+    purchasesAway?: NullableJsonNullValueInput | InputJsonValue
+    firedPlayerIds?: NullableJsonNullValueInput | InputJsonValue
+    advancementsHome?: NullableJsonNullValueInput | InputJsonValue
+    advancementsAway?: NullableJsonNullValueInput | InputJsonValue
+    rosterSnapshotHome?: NullableJsonNullValueInput | InputJsonValue
+    rosterSnapshotAway?: NullableJsonNullValueInput | InputJsonValue
+    journeymenHome?: NullableJsonNullValueInput | InputJsonValue
+    journeymenAway?: NullableJsonNullValueInput | InputJsonValue
+    raisedDeadHome?: NullableJsonNullValueInput | InputJsonValue
+    raisedDeadAway?: NullableJsonNullValueInput | InputJsonValue
+    hateChoices?: NullableJsonNullValueInput | InputJsonValue
+    casualtyRuleVersion?: NullableIntFieldUpdateOperationsInput | number | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    pairing?: LeaguePairingUpdateOneWithoutMatchSheetNestedInput
+    cupPairing?: CupPairingUpdateOneWithoutMatchSheetNestedInput
+    events?: LeagueMatchEventUpdateManyWithoutMatchSheetNestedInput
+  }
+
+  export type LeagueMatchSheetUncheckedUpdateWithoutEventRequestsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    pairingId?: NullableStringFieldUpdateOperationsInput | string | null
+    cupPairingId?: NullableStringFieldUpdateOperationsInput | string | null
+    status?: StringFieldUpdateOperationsInput | string
+    revision?: IntFieldUpdateOperationsInput | number
+    contentRevision?: IntFieldUpdateOperationsInput | number
+    submittedByHomeAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    submittedByAwayAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    validatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    validatedById?: NullableStringFieldUpdateOperationsInput | string | null
+    invalidatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    invalidationReason?: NullableStringFieldUpdateOperationsInput | string | null
+    weatherTable?: NullableStringFieldUpdateOperationsInput | string | null
+    weather?: NullableStringFieldUpdateOperationsInput | string | null
+    popularityHome?: NullableIntFieldUpdateOperationsInput | number | null
+    popularityAway?: NullableIntFieldUpdateOperationsInput | number | null
+    forfeitSide?: NullableStringFieldUpdateOperationsInput | string | null
+    tossWinner?: NullableStringFieldUpdateOperationsInput | string | null
+    tossChoice?: NullableStringFieldUpdateOperationsInput | string | null
+    inducementsHome?: NullableJsonNullValueInput | InputJsonValue
+    inducementsAway?: NullableJsonNullValueInput | InputJsonValue
+    inducementsDoneHomeAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    inducementsDoneAwayAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    prayersHome?: NullableJsonNullValueInput | InputJsonValue
+    prayersAway?: NullableJsonNullValueInput | InputJsonValue
+    scoreHome?: IntFieldUpdateOperationsInput | number
+    scoreAway?: IntFieldUpdateOperationsInput | number
+    winningsHome?: IntFieldUpdateOperationsInput | number
+    winningsAway?: IntFieldUpdateOperationsInput | number
+    winningsHomeManual?: NullableIntFieldUpdateOperationsInput | number | null
+    winningsAwayManual?: NullableIntFieldUpdateOperationsInput | number | null
+    dedicatedFansDeltaHome?: NullableIntFieldUpdateOperationsInput | number | null
+    dedicatedFansDeltaAway?: NullableIntFieldUpdateOperationsInput | number | null
+    rankingBonusHome?: NullableIntFieldUpdateOperationsInput | number | null
+    rankingBonusAway?: NullableIntFieldUpdateOperationsInput | number | null
+    sppBonus?: NullableJsonNullValueInput | InputJsonValue
+    costlyErrorsHome?: NullableJsonNullValueInput | InputJsonValue
+    costlyErrorsAway?: NullableJsonNullValueInput | InputJsonValue
+    motmPlayerIds?: JsonNullValueInput | InputJsonValue
+    purchasesHome?: NullableJsonNullValueInput | InputJsonValue
+    purchasesAway?: NullableJsonNullValueInput | InputJsonValue
+    firedPlayerIds?: NullableJsonNullValueInput | InputJsonValue
+    advancementsHome?: NullableJsonNullValueInput | InputJsonValue
+    advancementsAway?: NullableJsonNullValueInput | InputJsonValue
+    rosterSnapshotHome?: NullableJsonNullValueInput | InputJsonValue
+    rosterSnapshotAway?: NullableJsonNullValueInput | InputJsonValue
+    journeymenHome?: NullableJsonNullValueInput | InputJsonValue
+    journeymenAway?: NullableJsonNullValueInput | InputJsonValue
+    raisedDeadHome?: NullableJsonNullValueInput | InputJsonValue
+    raisedDeadAway?: NullableJsonNullValueInput | InputJsonValue
+    hateChoices?: NullableJsonNullValueInput | InputJsonValue
+    casualtyRuleVersion?: NullableIntFieldUpdateOperationsInput | number | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    events?: LeagueMatchEventUncheckedUpdateManyWithoutMatchSheetNestedInput
   }
 
   export type MatchCreateWithoutLeaguePostMatchSequenceInput = {
@@ -208689,6 +210376,12 @@ export namespace Prisma {
     occurredAt?: Date | string
   }
 
+  export type LeagueMatchEventRequestCreateManyMatchSheetInput = {
+    userId: string
+    mutationId: string
+    eventId: string
+  }
+
   export type LeagueMatchEventUpdateWithoutMatchSheetInput = {
     id?: StringFieldUpdateOperationsInput | string
     kind?: StringFieldUpdateOperationsInput | string
@@ -208723,6 +210416,24 @@ export namespace Prisma {
     injurySeverity?: NullableStringFieldUpdateOperationsInput | string | null
     meta?: NullableJsonNullValueInput | InputJsonValue
     occurredAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type LeagueMatchEventRequestUpdateWithoutMatchSheetInput = {
+    userId?: StringFieldUpdateOperationsInput | string
+    mutationId?: StringFieldUpdateOperationsInput | string
+    eventId?: StringFieldUpdateOperationsInput | string
+  }
+
+  export type LeagueMatchEventRequestUncheckedUpdateWithoutMatchSheetInput = {
+    userId?: StringFieldUpdateOperationsInput | string
+    mutationId?: StringFieldUpdateOperationsInput | string
+    eventId?: StringFieldUpdateOperationsInput | string
+  }
+
+  export type LeagueMatchEventRequestUncheckedUpdateManyWithoutMatchSheetInput = {
+    userId?: StringFieldUpdateOperationsInput | string
+    mutationId?: StringFieldUpdateOperationsInput | string
+    eventId?: StringFieldUpdateOperationsInput | string
   }
 
   export type ProTeamCreateManyLeagueInput = {

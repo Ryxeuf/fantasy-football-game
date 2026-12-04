@@ -405,6 +405,8 @@ function domainError(res: Response, e: unknown): void {
               e.code === "invalid_status" ||
               e.code === "sheet_conflict" ||
               e.code === "sheet_reload_required" ||
+              e.code === "sheet_content_changed" ||
+              e.code === "sheet_event_duplicate" ||
               e.code === "invalidation_window_closed" ||
               e.code === "invalidation_failed" ||
               e.code === "raise_dead_not_allowed" ||
@@ -2554,6 +2556,7 @@ export async function handleSubmitMatchSheet(
       pairingId: req.params.pairingId,
       userId,
       side: body.side,
+      ...(body.contentRevision !== undefined && { contentRevision: body.contentRevision }),
     });
     sendSuccess(res, sheet);
   } catch (e: unknown) {

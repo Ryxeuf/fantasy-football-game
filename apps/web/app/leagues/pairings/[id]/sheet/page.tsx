@@ -195,6 +195,7 @@ interface SheetResponse {
     id: string;
     status: string;
     /** Soumissions des coachs (ISO). Lues par la double validation. */
+    contentRevision?: number;
     submittedByHomeAt?: string | null;
     submittedByAwayAt?: string | null;
     events?: MatchEvent[];
@@ -474,6 +475,8 @@ export default function MatchSheetPage() {
   const [kickoffEvent, setKickoffEvent] = useState("");
   const [eventHalf, setEventHalf] = useState<1 | 2>(1);
   const [eventTurn, setEventTurn] = useState<string>("");
+  const eventAttempt = useRef<{ payload: string; id: string } | null>(null);
+  const [possibleDuplicate, setPossibleDuplicate] = useState<{ id: string; payload: string } | null>(null);
 
   // Double propriétaire : côté pour lequel il saisit, persistant dans l'URL
   // (`?side=`). Lu à l'initialisation (pas de `useSearchParams` : la page
@@ -578,54 +581,6 @@ export default function MatchSheetPage() {
       }),
     );
 
-  const addEvent = () =>
-    run(() =>
-      apiRequest(`/leagues/pairings/${pairingId}/sheet/events`, {
-        method: "POST",
-        body: JSON.stringify({
-          kind,
-          team,
-          actorPlayerId: actorPlayerId || undefined,
-          // A62 — pas de cible pour les évènements qui n'en portent pas.
-          // FDM — sur une passe réussie, ce champ porte le réceptionneur
-          // (coéquipier) au lieu d'une cible adverse — sauf en saisie
-          // simplifiée, qui ne le demande pas.
-          targetPlayerId:
-            hasTargetField(kind) &&
-            (profile.passReceiver || !RECEIVER_BEARING_KINDS.has(kind))
-              ? targetPlayerId || undefined
-              : undefined,
-          injurySeverity:
-            profile.injuryDetails && INJURY_BEARING_KINDS.has(kind)
-              ? injurySeverity || undefined
-              : undefined,
-          half: profile.halfAndTurn ? eventHalf : undefined,
-          turn:
-            profile.halfAndTurn && eventTurn ? Number(eventTurn) : undefined,
-          // A68 — la Séquelle porte la caractéristique affectée.
-          // A56 — le coup d'envoi porte le résultat de la table 2D6.
-          // Saisie simplifiée : une agression n'est retenue que si elle SORT
-          // sa cible, marquée faute de gravité à saisir.
-          meta:
-            profile.markAggressionEliminated && kind === "aggression"
-              ? { eliminated: true }
-              : profile.injuryDetails &&
-                  injurySeverity === "stat_loss" &&
-                  injuryStat
-                ? { stat: injuryStat }
-                : kind === "kickoff" && kickoffEvent
-                  ? { kickoffEvent }
-                  : undefined,
-        }),
-      }),
-    ).then(() => {
-      setActorPlayerId("");
-      setTargetPlayerId("");
-      setInjurySeverity("");
-      setInjuryStat("");
-      setKickoffEvent("");
-    });
-
   const removeEvent = (eventId: string) =>
     run(() =>
       apiRequest(`/leagues/pairings/${pairingId}/sheet/events/${eventId}`, {
@@ -639,7 +594,10 @@ export default function MatchSheetPage() {
     run(() =>
       apiRequest(`/leagues/pairings/${pairingId}/sheet/submit`, {
         method: "POST",
-        body: JSON.stringify(mySide ? { side: mySide } : {}),
+        body: JSON.stringify({
+          ...(mySide && { side: mySide }),
+          contentRevision: data?.sheet.contentRevision,
+        }),
       }),
     );
   const unsubmit = () =>
@@ -882,6 +840,72 @@ export default function MatchSheetPage() {
   const hateTeamNames: Record<string, string> = {};
   if (home?.teamId) hateTeamNames[home.teamId] = home.name ?? "Domicile";
   if (away?.teamId) hateTeamNames[away.teamId] = away.name ?? "Extérieur";
+  const eventPayload = {
+    kind,
+    team,
+    actorPlayerId: actorPlayerId || undefined,
+    // A62 — pas de cible pour les évènements qui n'en portent pas.
+    // FDM — sur une passe réussie, ce champ porte le réceptionneur
+    // (coéquipier) au lieu d'une cible adverse — sauf en saisie
+    // simplifiée, qui ne le demande pas.
+    targetPlayerId:
+      hasTargetField(kind) &&
+      (profile.passReceiver || !RECEIVER_BEARING_KINDS.has(kind))
+        ? targetPlayerId || undefined
+        : undefined,
+    injurySeverity:
+      profile.injuryDetails && INJURY_BEARING_KINDS.has(kind)
+        ? injurySeverity || undefined
+        : undefined,
+    half: profile.halfAndTurn ? eventHalf : undefined,
+    turn:
+      profile.halfAndTurn && eventTurn ? Number(eventTurn) : undefined,
+    // A68 — la Séquelle porte la caractéristique affectée.
+    // A56 — le coup d'envoi porte le résultat de la table 2D6.
+    // Saisie simplifiée : une agression n'est retenue que si elle SORT
+    // sa cible, marquée faute de gravité à saisir.
+    meta:
+      profile.markAggressionEliminated && kind === "aggression"
+        ? { eliminated: true }
+        : profile.injuryDetails &&
+            injurySeverity === "stat_loss" &&
+            injuryStat
+          ? { stat: injuryStat }
+          : kind === "kickoff" && kickoffEvent
+            ? { kickoffEvent }
+            : undefined,
+  };
+  const formattedEventPayload = JSON.stringify(eventPayload);
+
+  const addEvent = async (confirmDuplicateOf?: string) => {
+    if (writing.current) return;
+    if (eventAttempt.current?.payload !== formattedEventPayload) {
+      eventAttempt.current = { payload: formattedEventPayload, id: crypto.randomUUID() };
+    }
+    const mutationId = eventAttempt.current.id;
+    setPossibleDuplicate(null);
+    const error = await performWrite(() =>
+      apiRequest(`/leagues/pairings/${pairingId}/sheet/events`, {
+        method: "POST",
+        body: JSON.stringify({ ...eventPayload, mutationId, confirmDuplicateOf }),
+      }),
+    );
+    if (error instanceof ApiClientError && error.code === "sheet_event_duplicate") {
+      const details = error.details as { event?: { id?: string } } | undefined;
+      if (details?.event?.id) {
+        setPossibleDuplicate({ id: details.event.id, payload: formattedEventPayload });
+      }
+    }
+    if (!error) {
+      eventAttempt.current = null;
+      setActorPlayerId("");
+      setTargetPlayerId("");
+      setInjurySeverity("");
+      setInjuryStat("");
+      setKickoffEvent("");
+    }
+  };
+
   const role = data?.viewerRole ?? "none";
   // `myTeamId` doit refléter l'équipe possédée par le viewer, y compris quand
   // il est commissaire ET participant (viewerRole="commissioner"). On lit
@@ -1683,7 +1707,7 @@ export default function MatchSheetPage() {
               <button
                 type="button"
                 className="rounded bg-blue-600 px-3 py-2 text-sm text-white disabled:opacity-50"
-                onClick={addEvent}
+                onClick={() => void addEvent()}
                 disabled={
                   busy ||
                   (profile.injuryDetails &&
@@ -1694,6 +1718,19 @@ export default function MatchSheetPage() {
               >
                 Ajouter l&apos;évènement
               </button>
+              {possibleDuplicate?.payload === formattedEventPayload && (
+                <div role="alert" className="space-y-2 rounded border border-amber-400 bg-amber-50 p-2 text-sm">
+                  <p>Un évènement similaire figure déjà dans le journal. Gardez les deux entrées si elles correspondent à deux actions distinctes.</p>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" className="rounded border px-2 py-1" onClick={() => setPossibleDuplicate(null)}>
+                      Annuler l’ajout
+                    </button>
+                    <button type="button" className="rounded border px-2 py-1" disabled={busy} onClick={() => void addEvent(possibleDuplicate.id)}>
+                      Ajouter une action distincte
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

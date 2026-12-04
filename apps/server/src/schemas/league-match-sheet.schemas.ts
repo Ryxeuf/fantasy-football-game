@@ -6,6 +6,8 @@ import { z } from "zod";
 
 export const addEventSchema = z
   .object({
+    mutationId: z.string().min(8).max(64).optional(),
+    confirmDuplicateOf: z.string().min(1).max(96).optional(),
     kind: z.enum([
       "kickoff",
       "touchdown",
@@ -378,7 +380,10 @@ export type HateChoicesBody = z.infer<typeof hateChoicesSchema>;
  */
 export const sheetSideSchema = z.preprocess(
   (v) => v ?? {},
-  z.object({ side: z.enum(["home", "away"]).optional() }),
+  z.object({
+    side: z.enum(["home", "away"]).optional(),
+    contentRevision: z.number().int().nonnegative().optional(),
+  }),
 );
 export type SheetSideBody = z.infer<typeof sheetSideSchema>;
 

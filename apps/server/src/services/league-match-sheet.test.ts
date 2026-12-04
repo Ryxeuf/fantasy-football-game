@@ -25,6 +25,7 @@ vi.mock("../prisma", () => ({
       findMany: vi.fn(),
       delete: vi.fn(),
     },
+    leagueMatchEventRequest: { findUnique: vi.fn(), create: vi.fn() },
     team: { findMany: vi.fn() },
     match: { findFirst: vi.fn() },
     // E30 — `loadLeagueSPPContext` lit la règle « Bagarreurs Brutaux » du
@@ -678,6 +679,39 @@ describe("Lot G — league-match-sheet", () => {
   });
 
   describe("addEvent", () => {
+    it("replays a successful request without adding the goal again", async () => {
+      mockPrisma.leagueMatchSheet.findUnique.mockResolvedValue({ id: "ms1", status: "draft" });
+      mockPrisma.leagueMatchEventRequest.findUnique.mockResolvedValue({ eventId: "e1" });
+      mockPrisma.leagueMatchEvent.findUnique.mockResolvedValue({ id: "e1" });
+
+      await expect(addEvent({
+        pairingId: "pair-1",
+        userId: HOME,
+        event: { kind: "touchdown", team: "home", mutationId: "one-request" },
+      })).resolves.toMatchObject({ id: "e1" });
+      expect(mockPrisma.leagueMatchEvent.create).not.toHaveBeenCalled();
+    });
+
+    it("requires confirmation when the opposing coach already logged the goal", async () => {
+      mockPrisma.leagueMatchSheet.findUnique.mockResolvedValue({ id: "ms1", status: "draft" });
+      mockPrisma.leagueMatchEvent.findMany.mockResolvedValue([
+        { id: "e1", kind: "touchdown", team: "home", meta: { half: 1, turn: 3 } },
+      ]);
+      const event = { kind: "touchdown", team: "home", mutationId: "away-request", half: 1, turn: 3 } as const;
+      await expect(addEvent({ pairingId: "pair-1", userId: AWAY, event }))
+        .rejects.toMatchObject({
+          code: "sheet_event_duplicate",
+          details: { event: { id: "e1" } },
+        });
+      expect(mockPrisma.leagueMatchEvent.create).not.toHaveBeenCalled();
+
+      mockPrisma.leagueMatchEvent.create.mockResolvedValue({ id: "e2" });
+      await expect(addEvent({
+        pairingId: "pair-1",
+        userId: AWAY,
+        event: { ...event, confirmDuplicateOf: "e1" },
+      })).resolves.toMatchObject({ id: "e2" });
+    });
     it("rejects invalid kind", async () => {
       await expect(
         addEvent({
@@ -891,6 +925,15 @@ describe("Lot G — league-match-sheet", () => {
   });
 
   describe("submitByCoach", () => {
+    it("refuses approval of content that changed after the coach read it", async () => {
+      mockPrisma.leagueMatchSheet.findUnique.mockResolvedValue({
+        id: "ms1", status: "draft", contentRevision: 7,
+      });
+      await expect(submitByCoach({
+        pairingId: "pair-1", userId: HOME, contentRevision: 6,
+      })).rejects.toMatchObject({ code: "sheet_content_changed" });
+      expect(mockPrisma.leagueMatchSheet.update).not.toHaveBeenCalled();
+    });
     it("preserves both approvals and the original timestamp on repeated submit", async () => {
       const sheet = {
         id: "ms1",
