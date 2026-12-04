@@ -19,6 +19,7 @@
  */
 
 import type { GameState, RNG } from '../core/types';
+import type { BlockPushChoices } from '../mechanics/blocking';
 // S27.8.15 — `setPlayerAction` consomme uniquement par `block-handler.ts`
 // (handleBlock). Plus d'import direct ici.
 import { isAdjacent } from '../mechanics/movement';
@@ -42,10 +43,15 @@ export { handleBlock };
  * conditionnel depuis `applyMove` apres chaque handler susceptible de
  * terminer un push.
  */
-export function resolveFrenzyBlock(state: GameState, rng: RNG): GameState {
+export function resolveFrenzyBlock(
+  state: GameState,
+  rng: RNG,
+  blockPushChoices?: BlockPushChoices,
+): GameState {
   if (!state.pendingFrenzyBlock) return state;
   // Ne pas resoudre tant qu'un choix de push ou follow-up est en attente
   if (state.pendingPushChoice || state.pendingFollowUpChoice) return state;
+  if (blockPushChoices && (state.pendingApothecary || state.pendingDumpOff)) return state;
 
   const { attackerId, targetId } = state.pendingFrenzyBlock;
   const attacker = state.players.find((p) => p.id === attackerId);
@@ -64,6 +70,7 @@ export function resolveFrenzyBlock(state: GameState, rng: RNG): GameState {
   };
 
   // Conditions pour le second bloc : attaquant et cible debout et adjacents
+  if (blockPushChoices && (state.gamePhase !== 'playing' || state.isTurnover)) return next;
   if (!attacker || !target) return next;
   if (attacker.stunned || target.stunned) return next;
   if (!isAdjacent(attacker.pos, target.pos)) return next;
@@ -83,6 +90,7 @@ export function resolveFrenzyBlock(state: GameState, rng: RNG): GameState {
     next,
     { type: 'BLOCK', playerId: attackerId, targetId },
     rng,
+    { blockPushChoices },
   );
 }
 

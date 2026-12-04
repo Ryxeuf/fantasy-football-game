@@ -1,6 +1,7 @@
 import { applyMove } from '../actions/actions';
-import type { BlockResult, Move, RNG, TeamId } from '../core/types';
+import type { BlockResult, GameState, Move, Position, RNG, TeamId } from '../core/types';
 import { BLOCK_DIE_FACE_INFO } from '../mechanics/block-dice-faces';
+import type { BlockPushChoices } from '../mechanics/blocking';
 import { canDumpOff, getDumpOffReceivers } from '../mechanics/dump-off';
 import { hasFrenzy } from '../mechanics/frenzy';
 import { needsActivationRoll } from '../mechanics/negative-traits';
@@ -8,10 +9,13 @@ import { blockResultFromRoll } from '../utils/dice';
 import { validateMove } from '../utils/referee';
 import { resumeResolution, startResolution } from './command-runner';
 import {
+  isPosition,
   isRecord,
   ResolutionIntegrityError,
   type DecisionAnswer,
   type DecisionOption,
+  type DecisionSpec,
+  type ResolutionContext,
   type ResolutionResult,
   type ResolutionRunner,
   type ResolutionStart,
@@ -20,6 +24,7 @@ import { createReplayDice } from './replay-dice';
 
 // Bump this version when the reconstructed state, dice or decisions can change.
 const BLOCK_RESOLUTION_VERSION = 'block-v1';
+const PUSH_RESOLUTION_VERSION = 'block-v2';
 
 export type BlockResolutionStart = Omit<ResolutionStart, 'command'> & {
   command: Extract<Move, { type: 'BLOCK' }>;
@@ -27,9 +32,90 @@ export type BlockResolutionStart = Omit<ResolutionStart, 'command'> & {
 export type BlockResolutionResult = ResolutionResult | { status: 'unsupported' };
 export type BlockResolutionToken = Pick<DecisionAnswer, 'decisionId' | 'expectedRevision'>;
 
-function blockRunner(rng: RNG): ResolutionRunner {
+function pushOptionId(position: Position) {
+  return `push:${position.x},${position.y}`;
+}
+
+function coachFor(state: GameState, playerId: string): TeamId {
+  const coach = state.players.find(player => player.id === playerId)?.team;
+  if (!coach)
+    throw new ResolutionIntegrityError('trace-divergence', 'Missing block decision maker');
+  return coach;
+}
+
+function bindPushChoices(
+  context: ResolutionContext,
+  decide: (spec: Omit<DecisionSpec, 'key'>) => DecisionOption
+): BlockPushChoices {
   return {
-    engineVersion: BLOCK_RESOLUTION_VERSION,
+    chooseSkill(state, player, standFirm, squares) {
+      context.state = state;
+      const options: DecisionOption[] = squares.map(position => ({
+        id: `sidestep:${position.x},${position.y}`,
+        kind: 'square',
+        position,
+      }));
+      if (standFirm) options.unshift({ id: 'stand-firm', kind: 'accept' });
+      options.push({ id: 'decline', kind: 'decline' });
+      const selected = decide({ rule: 'push-skill', coach: player.team, required: false, options });
+      if (selected.kind === 'accept') return { kind: 'stand-firm' };
+      if (selected.kind === 'square') return { kind: 'sidestep', square: selected.position };
+    },
+    chooseDirection(state, pending) {
+      const target = state.players.find(player => player.id === pending.targetId);
+      if (!target) throw new ResolutionIntegrityError('trace-divergence', 'Missing push target');
+      context.state = { ...state, pendingPushChoice: pending };
+      const selected = decide({
+        rule: 'push-direction',
+        coach: coachFor(state, pending.attackerId),
+        required: true,
+        options: pending.availableDirections.map(direction => ({
+          id: pushOptionId(direction),
+          kind: 'square',
+          position: { x: target.pos.x + direction.x, y: target.pos.y + direction.y },
+        })),
+      });
+      const direction = pending.availableDirections.find(
+        option => pushOptionId(option) === selected.id
+      );
+      if (!direction)
+        throw new ResolutionIntegrityError('trace-divergence', 'Missing push direction');
+      return direction;
+    },
+    chooseFend(state, player) {
+      context.state = state;
+      return (
+        decide({
+          rule: 'push-fend',
+          coach: player.team,
+          required: false,
+          options: [
+            { id: 'fend', kind: 'accept' },
+            { id: 'decline', kind: 'decline' },
+          ],
+        }).kind === 'accept'
+      );
+    },
+    chooseFollowUp(state, pending) {
+      context.state = { ...state, pendingFollowUpChoice: pending };
+      return (
+        decide({
+          rule: 'follow-up',
+          coach: coachFor(state, pending.attackerId),
+          required: false,
+          options: [
+            { id: 'follow', kind: 'accept' },
+            { id: 'stay', kind: 'decline' },
+          ],
+        }).kind === 'accept'
+      );
+    },
+  };
+}
+
+function blockRunner(rng: RNG, interactivePush = false): ResolutionRunner {
+  return {
+    engineVersion: interactivePush ? PUSH_RESOLUTION_VERSION : BLOCK_RESOLUTION_VERSION,
     // As with the dodge pilot, preserve bounded legacy chains of ball bounces.
     maxSteps: 1024,
     rng,
@@ -49,48 +135,63 @@ function blockRunner(rng: RNG): ResolutionRunner {
         if (die.purpose === 'block')
           rolled.push({ id: die.id, result: blockResultFromRoll(die.value) });
       });
-      context.state = applyMove(context.state, command, dice);
-      const pending = context.state.pendingBlock;
-      if (!pending) return;
-      if (
-        pending.options.length !== rolled.length ||
-        pending.options.some((result, index) => result !== rolled[index].result)
-      ) {
-        throw new ResolutionIntegrityError(
-          'trace-divergence',
-          'Offered block results differ from the dice'
+      let decisionIndex = 0;
+      const decide = (spec: Omit<DecisionSpec, 'key'>) =>
+        context.decide({
+          ...spec,
+          key: interactivePush ? `block/${spec.rule}/${decisionIndex++}` : 'block/die-choice',
+        });
+      const choices = interactivePush ? bindPushChoices(context, decide) : undefined;
+      context.state = applyMove(context.state, command, dice, choices);
+      while (context.state.pendingBlock) {
+        const pending = context.state.pendingBlock;
+        // A second Frenzy block can add a new pool during the preceding applyMove.
+        const pool = interactivePush
+          ? rolled.slice(rolled.length - pending.options.length)
+          : rolled;
+        if (
+          pending.options.length !== pool.length ||
+          pending.options.some((result, index) => result !== pool[index].result)
+        ) {
+          throw new ResolutionIntegrityError(
+            'trace-divergence',
+            'Offered block results differ from the dice'
+          );
+        }
+        const chooserId = pending.chooser === 'attacker' ? pending.attackerId : pending.targetId;
+        const seen = new Set<BlockResult>();
+        const options: DecisionOption[] = pool.map(({ id, result }, index) => {
+          // The first occurrence is also the option for legacy clients that send a face.
+          const optionId = seen.has(result) ? `${result}/${index}` : result;
+          seen.add(result);
+          return { id: optionId, kind: 'die', dieId: id };
+        });
+        const selected = decide({
+          rule: 'block-die-choice',
+          coach: coachFor(context.state, chooserId),
+          required: true,
+          options,
+        });
+        const die = selected.kind === 'die' && pool.find(({ id }) => id === selected.dieId);
+        if (!die)
+          throw new ResolutionIntegrityError(
+            'trace-divergence',
+            'Missing block die for selected option'
+          );
+        context.state = applyMove(
+          context.state,
+          { ...command, type: 'BLOCK_CHOOSE', result: die.result },
+          dice,
+          choices
         );
+        if (!interactivePush) break;
+        if (context.state.pendingBlock === pending) {
+          throw new ResolutionIntegrityError(
+            'trace-divergence',
+            'Block die choice did not advance the action'
+          );
+        }
       }
-      const chooserId = pending.chooser === 'attacker' ? pending.attackerId : pending.targetId;
-      const coach = context.state.players.find(player => player.id === chooserId)?.team;
-      if (!coach)
-        throw new ResolutionIntegrityError('trace-divergence', 'Missing block decision maker');
-
-      const seen = new Set<BlockResult>();
-      const options: DecisionOption[] = rolled.map(({ id, result }, index) => {
-        // The first occurrence is also the option for legacy clients that send a face.
-        const optionId = seen.has(result) ? `${result}/${index}` : result;
-        seen.add(result);
-        return { id: optionId, kind: 'die', dieId: id };
-      });
-      const selected = context.decide({
-        key: 'block/die-choice',
-        rule: 'block-die-choice',
-        coach,
-        required: true,
-        options,
-      });
-      const die = selected.kind === 'die' && rolled.find(({ id }) => id === selected.dieId);
-      if (!die)
-        throw new ResolutionIntegrityError(
-          'trace-divergence',
-          'Missing block die for selected option'
-        );
-      context.state = applyMove(
-        context.state,
-        { ...command, type: 'BLOCK_CHOOSE', result: die.result },
-        dice
-      );
     },
   };
 }
@@ -101,7 +202,25 @@ export function startBlockResolution(
   actor: TeamId,
   rng: RNG
 ): BlockResolutionResult {
-  const runner = blockRunner(rng);
+  return startBlock(start, actor, rng, false);
+}
+
+/** Start an opt-in block that journals push and follow-up decisions in the same resolution. */
+export function startBlockPushResolution(
+  start: BlockResolutionStart,
+  actor: TeamId,
+  rng: RNG
+): BlockResolutionResult {
+  return startBlock(start, actor, rng, true);
+}
+
+function startBlock(
+  start: BlockResolutionStart,
+  actor: TeamId,
+  rng: RNG,
+  interactivePush: boolean
+): BlockResolutionResult {
+  const runner = blockRunner(rng, interactivePush);
   let unsupported = false;
   const result = startResolution(start, actor, {
     ...runner,
@@ -116,7 +235,7 @@ export function startBlockResolution(
             state.pendingFrenzyBlock ||
             state.pendingMultipleBlock
         ) ||
-        hasFrenzy(attacker) ||
+        (!interactivePush && hasFrenzy(attacker)) ||
         needsActivationRoll(state, attacker) ||
         (canDumpOff(state, target) && getDumpOffReceivers(state, target).length > 0);
       return !unsupported;
@@ -131,7 +250,8 @@ export function resumeBlockResolution(
   answer: unknown,
   rng: RNG
 ): ResolutionResult {
-  return resumeResolution(saved, actor, answer, blockRunner(rng));
+  const interactivePush = isRecord(saved) && saved.engineVersion === PUSH_RESOLUTION_VERSION;
+  return resumeResolution(saved, actor, answer, blockRunner(rng, interactivePush));
 }
 
 /** Adapt a legacy BLOCK_CHOOSE, which identifies the face rather than the die. */
@@ -142,12 +262,23 @@ export function resumeLegacyBlockChoice(
   move: unknown,
   rng: RNG
 ): ResolutionResult {
+  if (!isRecord(move)) return { status: 'rejected', code: 'invalid-option' };
+  let rule: string;
+  let optionId: string;
   if (
-    !isRecord(move) ||
-    move.type !== 'BLOCK_CHOOSE' ||
-    typeof move.result !== 'string' ||
-    !Object.hasOwn(BLOCK_DIE_FACE_INFO, move.result)
+    move.type === 'BLOCK_CHOOSE' &&
+    typeof move.result === 'string' &&
+    Object.hasOwn(BLOCK_DIE_FACE_INFO, move.result)
   ) {
+    rule = 'block-die-choice';
+    optionId = move.result;
+  } else if (move.type === 'PUSH_CHOOSE' && isPosition(move.direction)) {
+    rule = 'push-direction';
+    optionId = pushOptionId(move.direction);
+  } else if (move.type === 'FOLLOW_UP_CHOOSE' && typeof move.followUp === 'boolean') {
+    rule = 'follow-up';
+    optionId = move.followUp ? 'follow' : 'stay';
+  } else {
     return { status: 'rejected', code: 'invalid-option' };
   }
   if (!isRecord(saved) || !isRecord(saved.command) || saved.command.type !== 'BLOCK') {
@@ -160,5 +291,18 @@ export function resumeLegacyBlockChoice(
   if (move.playerId !== saved.command.playerId || move.targetId !== saved.command.targetId) {
     return { status: 'rejected', code: 'invalid-option' };
   }
-  return resumeBlockResolution(saved, actor, { ...token, optionId: move.result }, rng);
+  if (saved.engineVersion === PUSH_RESOLUTION_VERSION && Array.isArray(saved.journal)) {
+    const pending = saved.journal.at(-1);
+    if (
+      isRecord(pending) &&
+      pending.kind === 'decision' &&
+      isRecord(pending.spec) &&
+      pending.spec.rule !== rule
+    ) {
+      return { status: 'rejected', code: 'invalid-option' };
+    }
+  } else if (rule !== 'block-die-choice') {
+    return { status: 'rejected', code: 'invalid-option' };
+  }
+  return resumeBlockResolution(saved, actor, { ...token, optionId }, rng);
 }

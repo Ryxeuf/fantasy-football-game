@@ -40,6 +40,7 @@ import {
 import {
   resolveBlockResult,
   applyChainPush,
+  type BlockPushChoices,
 } from '../mechanics/blocking';
 import { isFendActiveForFollowUp } from '../mechanics/fend';
 import { hasFrenzy } from '../mechanics/frenzy';
@@ -68,6 +69,7 @@ export function handleBlockChoose(
     result: BlockResult;
   },
   rng: RNG,
+  blockPushChoices?: BlockPushChoices,
 ): GameState {
   const attacker = state.players.find((p) => p.id === move.playerId);
   const target = state.players.find((p) => p.id === move.targetId);
@@ -97,6 +99,7 @@ export function handleBlockChoose(
     { ...state, pendingBlock: undefined, lastDiceResult: undefined },
     blockResult,
     rng,
+    blockPushChoices,
   );
 
   // Determiner si c'etait un blitz ou un blocage normal

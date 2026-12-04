@@ -38,6 +38,7 @@ import {
   calculateBlockDiceCount,
   getBlockDiceChooser,
   resolveBlockResult,
+  type BlockPushChoices,
 } from '../mechanics/blocking';
 import { canDumpOff, getDumpOffReceivers } from '../mechanics/dump-off';
 import { checkFoulAppearance } from '../mechanics/negative-traits';
@@ -58,7 +59,7 @@ export function handleBlock(
   state: GameState,
   move: { type: 'BLOCK'; playerId: string; targetId: string },
   rng: RNG,
-  options: { skipDumpOff?: boolean } = {},
+  options: { skipDumpOff?: boolean; blockPushChoices?: BlockPushChoices } = {},
 ): GameState {
   const attacker = state.players.find((p) => p.id === move.playerId);
   const target = state.players.find((p) => p.id === move.targetId);
@@ -250,7 +251,7 @@ export function handleBlock(
     );
     newState.gameLog = [...newState.gameLog, blockLogEntry];
 
-    return resolveBlockResult(newState, blockDiceResult, rng);
+    return resolveBlockResult(newState, blockDiceResult, rng, options.blockPushChoices);
   } else {
     // Plusieurs des : enregistrer un choix en attente
     const options = rollBlockDiceManyWithNotification(
