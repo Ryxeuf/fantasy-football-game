@@ -94,14 +94,10 @@ describe("AuthBar — session state", () => {
         : Promise.resolve(jsonResponse(200, {})),
     );
 
-    const { container } = renderAuthBar();
+    renderAuthBar();
 
-    await waitFor(() => {
-      expect(
-        container.querySelector('button[aria-label="Menu utilisateur"]'),
-      ).not.toBeNull();
-    });
-    expect(screen.getByText("coach@nuffle.fr")).toBeTruthy();
+    expect(await screen.findByText("coach@nuffle.fr")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Menu utilisateur" })).toBeTruthy();
     expect(mockRefresh).not.toHaveBeenCalled();
   });
 
