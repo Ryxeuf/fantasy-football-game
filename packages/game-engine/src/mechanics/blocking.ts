@@ -17,7 +17,7 @@ import { isAdjacent, inBounds, isPositionOccupied } from './movement';
 import { checkGuard, checkBlockNegatesBothDown, checkDodgeNegatesStumble, getMightyBlowBonusFromRegistry, checkWrestleOnBothDown, getArmorSkillContext, getInjurySkillModifiers, consumeOncePerMatchSkills } from '../skills/skill-bridge';
 import { hasSkill } from '../skills/skill-effects';
 import { collectModifiers } from '../skills/skill-registry';
-import { performArmorRoll, roll2D6 } from '../utils/dice';
+import { performArmorRoll, rollDie } from '../utils/dice';
 import { performArmorRollWithNotification } from '../utils/dice-notifications';
 import { createLogEntry } from '../utils/logging';
 import { canTeamBlitz } from '../core/game-state';
@@ -139,7 +139,7 @@ function armorAndInjuryWithMightyBlow(
   rng: RNG
 ): GameState {
   const mbBonusRaw = getMightyBlowBonusFromRegistry(attacker, state);
-  const diceRoll = roll2D6(rng);
+  const diceRoll = rollDie(rng, 6, 'armour', victim.id) + rollDie(rng, 6, 'armour', victim.id);
 
   // Claws: armor breaks on 8+ regardless of AV (unless defender has Iron Hard Skin)
   // Iron Hard Skin: bloque les modificateurs positifs de l'attaquant sur le jet

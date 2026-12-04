@@ -21,7 +21,7 @@
  */
 
 import { RNG, Player, DiceResult, BlockResult } from '../core/types';
-import { performArmorRoll, performDodgeRoll, performPickupRoll } from './dice';
+import { blockResultFromRoll, performArmorRoll, performDodgeRoll, performPickupRoll, rollDie } from './dice';
 
 // Type pour les callbacks de notification
 export type DiceNotificationCallback = (playerName: string, diceResult: DiceResult) => void;
@@ -162,35 +162,10 @@ export function performArmorRollWithNotification(
 /**
  * Lance un dé de blocage avec notification
  */
-export function rollBlockDiceWithNotification(rng: RNG, playerName: string): BlockResult {
-  const roll = Math.floor(rng() * 6) + 1;
-
-  let blockResult: BlockResult;
-  switch (roll) {
-    case 1:
-      blockResult = 'PLAYER_DOWN';
-      break;
-    case 2:
-      blockResult = 'BOTH_DOWN';
-      break;
-    case 3:
-      blockResult = 'PUSH_BACK';
-      break;
-    case 4:
-      blockResult = 'STUMBLE';
-      break;
-    case 5:
-      blockResult = 'POW';
-      break;
-    case 6:
-      blockResult = 'PUSH_BACK';
-      break;
-    default:
-      blockResult = 'PUSH_BACK';
-  }
-
-  notifyBlockDiceResult(playerName, blockResult);
-  return blockResult;
+export function rollBlockDiceWithNotification(rng: RNG, playerName: string, playerId?: string): BlockResult {
+  const result = blockResultFromRoll(rollDie(rng, 6, 'block', playerId));
+  if (!rng.rollDie) notifyBlockDiceResult(playerName, result);
+  return result;
 }
 
 /**
@@ -199,12 +174,13 @@ export function rollBlockDiceWithNotification(rng: RNG, playerName: string): Blo
 export function rollBlockDiceManyWithNotification(
   rng: RNG,
   count: number,
-  playerName: string
+  playerName: string,
+  playerId?: string,
 ): BlockResult[] {
   const results: BlockResult[] = [];
 
   for (let i = 0; i < count; i++) {
-    const result = rollBlockDiceWithNotification(rng, playerName);
+    const result = rollBlockDiceWithNotification(rng, playerName, playerId);
     results.push(result);
   }
 

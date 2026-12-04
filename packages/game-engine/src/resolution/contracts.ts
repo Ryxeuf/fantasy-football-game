@@ -80,6 +80,7 @@ export interface ReplayContext extends ResolutionStart {
 }
 
 export interface ResolutionContext {
+  readonly commandId: string;
   state: GameState;
   readonly ruleset: GameRuleset;
   readonly format: GameFormat;
@@ -131,6 +132,14 @@ export class ResolutionIntegrityError extends Error {
     super(message);
     this.name = 'ResolutionIntegrityError';
   }
+}
+
+export function resolutionStepId(
+  commandId: string,
+  kind: JournalEntry['kind'],
+  key: string
+): string {
+  return JSON.stringify([commandId, kind, key]);
 }
 
 export function isId(value: unknown): value is string {

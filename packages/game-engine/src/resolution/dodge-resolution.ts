@@ -1,15 +1,14 @@
 import { applyMove } from '../actions/actions';
-import { hasPlayerActed } from '../core/game-state';
-import type { GameState, Move, Player, RNG, TeamId } from '../core/types';
+import type { Move, RNG, TeamId } from '../core/types';
 import { requiresDodgeRoll } from '../mechanics/movement';
-import { hasSkill } from '../skills/skill-effects';
+import { needsActivationRoll } from '../mechanics/negative-traits';
 import { validateMove } from '../utils/referee';
 import { resumeResolution, startResolution } from './command-runner';
+import { createReplayDice } from './replay-dice';
 import {
   isRecord,
   ResolutionIntegrityError,
   type DecisionAnswer,
-  type ResolutionContext,
   type ResolutionResult,
   type ResolutionRunner,
   type ResolutionStart,
@@ -19,56 +18,12 @@ import {
 const DODGE_RESOLUTION_VERSION = 'dodge-v1';
 const ACCEPT = 'accept-reroll';
 const DECLINE = 'decline-reroll';
-const ACTIVATION_TRAITS = [
-  'bone-head',
-  'really-stupid',
-  'really-stupid-2',
-  'wild-animal',
-  'animal-savagery',
-  'take-root',
-  'bloodlust',
-  'bloodlust-2',
-  'bloodlust-3',
-];
 
 export type DodgeResolutionStart = Omit<ResolutionStart, 'command'> & {
   command: Extract<Move, { type: 'MOVE' }>;
 };
 export type DodgeResolutionResult = ResolutionResult | { status: 'unsupported' };
 export type DodgeResolutionToken = Pick<DecisionAnswer, 'decisionId' | 'expectedRevision'>;
-
-function hasUnsupportedActivation(state: GameState, player: Player): boolean {
-  return (
-    !hasPlayerActed(state, player.id) && ACTIVATION_TRAITS.some(trait => hasSkill(player, trait))
-  );
-}
-
-function replayDice(context: ResolutionContext, command: DodgeResolutionStart['command']): RNG {
-  const rng: RNG = () => {
-    throw new ResolutionIntegrityError(
-      'trace-divergence',
-      'Unclassified random draw during dodge resolution'
-    );
-  };
-  const occurrences = new Map<string, number>();
-  rng.rollDie = (faces, purpose, actor = command.playerId) => {
-    const group = JSON.stringify([purpose, actor]);
-    const occurrence = occurrences.get(group) ?? 0;
-    occurrences.set(group, occurrence + 1);
-    const key = JSON.stringify([
-      command.playerId,
-      command.to.x,
-      command.to.y,
-      purpose,
-      actor,
-      occurrence,
-    ]);
-    const value = context.roll({ key, faces, purpose, actor });
-    context.emit({ key, type: 'die-rolled', payload: { faces, purpose, actor, value } });
-    return value;
-  };
-  return rng;
-}
 
 function dodgeRunner(rng: RNG): ResolutionRunner {
   return {
@@ -88,7 +43,7 @@ function dodgeRunner(rng: RNG): ResolutionRunner {
       if (command.type !== 'MOVE') {
         throw new ResolutionIntegrityError('invalid-context', 'Expected a dodge movement command');
       }
-      const dice = replayDice(context, command);
+      const dice = createReplayDice(context, [command.playerId, command.to.x, command.to.y]);
       context.state = applyMove(context.state, command, dice);
       const pending = context.state.pendingReroll;
       if (pending?.rollType !== 'dodge') return;
@@ -127,7 +82,7 @@ export function startDodgeResolution(
       if (!player) return false;
       unsupported =
         player.pm <= 0 ||
-        hasUnsupportedActivation(state, player) ||
+        needsActivationRoll(state, player) ||
         Boolean(state.pendingFrenzyBlock || state.pendingMultipleBlock) ||
         !requiresDodgeRoll(state, player.pos, command.to, player.team);
       return !unsupported;
