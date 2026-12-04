@@ -70,7 +70,7 @@ function canUseApothecary(state: GameState, player: Player): boolean {
   const journeymen = state.preMatch?.journeymen?.[teamKey]?.players;
   return (
     isApothecaryAvailable(state, player.id) &&
-    !(isSeason2Rules(state.ruleset) && journeymen?.includes(player.id))
+    !(isSeason2Rules(state.ruleset) && (player.isJourneyman || journeymen?.includes(player.id)))
   );
 }
 

@@ -5,6 +5,7 @@ import {
   resumeBlockResolution,
   resumeLegacyBlockChoice,
   setup,
+  setupPreMatchWithTeams,
   startBlockInjuryResolution,
   startBlockReactionResolution,
 } from '../index';
@@ -323,6 +324,32 @@ describe('I02 — ordre de Régénération par édition', () => {
       receivingTeam: 'A',
       journeymen: { teamA: { count: 0, players: [] }, teamB: { count: 1, players: ['B1'] } },
     };
+    const final = finish(answer(pow(state), 'stay', rng(...breach, ...ko)));
+    expect(final.state.dugouts.teamB.zones.knockedOut.players).toContain('B1');
+    expect(final.state.apothecaryAvailable.teamB).toBe(1);
+  });
+
+  it('conserve l’éligibilité d’un journalier fourni avec l’effectif initial', () => {
+    const rosterPlayer = {
+      id: 'roster-a',
+      number: 1,
+      name: 'A',
+      position: 'Lineman',
+      ma: 6,
+      st: 3,
+      ag: 3,
+      pa: 4,
+      av: 8,
+      skills: '',
+    };
+    const roster = setupPreMatchWithTeams(
+      [rosterPlayer],
+      [{ ...rosterPlayer, id: 'journeyman-B-1', name: 'B', isJourneyman: true }],
+      'A',
+      'B'
+    );
+    const state = origin('season_2');
+    state.players[1] = { ...roster.players[1], pos: state.players[1].pos };
     const final = finish(answer(pow(state), 'stay', rng(...breach, ...ko)));
     expect(final.state.dugouts.teamB.zones.knockedOut.players).toContain('B1');
     expect(final.state.apothecaryAvailable.teamB).toBe(1);

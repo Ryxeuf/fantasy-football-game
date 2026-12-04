@@ -211,6 +211,7 @@ export async function acceptAndMaybeStartMatch(
           const number = teamAData.length + i + 1;
           teamAData.push({
             id: `journeyman-A-${number}`,
+            isJourneyman: true,
             name: `Journeyman A${i + 1}`,
             position: linemanStatsA.position,
             number,
@@ -231,6 +232,7 @@ export async function acceptAndMaybeStartMatch(
           const number = teamBData.length + i + 1;
           teamBData.push({
             id: `journeyman-B-${number}`,
+            isJourneyman: true,
             name: `Journeyman B${i + 1}`,
             position: linemanStatsB.position,
             number,

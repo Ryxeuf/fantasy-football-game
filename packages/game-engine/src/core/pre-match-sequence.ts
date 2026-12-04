@@ -191,6 +191,7 @@ export function addJourneymen(
     const journeymanId = `JA${i + 1}`;
     newPlayers.push({
       id: journeymanId,
+      isJourneyman: true,
       team: 'A',
       name: `Joueur de passage A${i + 1}`,
       number: teamAPlayers.length + i + 1,
@@ -215,6 +216,7 @@ export function addJourneymen(
     const journeymanId = `JB${i + 1}`;
     newPlayers.push({
       id: journeymanId,
+      isJourneyman: true,
       team: 'B',
       name: `Joueur de passage B${i + 1}`,
       number: teamBPlayers.length + i + 1,
