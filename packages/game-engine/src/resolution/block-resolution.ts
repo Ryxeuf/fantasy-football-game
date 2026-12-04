@@ -1,6 +1,9 @@
 import { applyMove } from '../actions/actions';
 import type { BlockResult, GameState, Move, Position, RNG, TeamId } from '../core/types';
+import { applyApothecaryChoice } from '../mechanics/apothecary';
+import { checkTouchdowns, isInOpponentEndzone } from '../mechanics/ball';
 import { BLOCK_DIE_FACE_INFO } from '../mechanics/block-dice-faces';
+import type { BlockReactionChoices } from '../mechanics/block-reactions';
 import type { BlockPushChoices } from '../mechanics/blocking';
 import { canDumpOff, getDumpOffReceivers } from '../mechanics/dump-off';
 import { hasFrenzy } from '../mechanics/frenzy';
@@ -26,6 +29,11 @@ import { createReplayDice } from './replay-dice';
 // Bump this version when the reconstructed state, dice or decisions can change.
 const BLOCK_RESOLUTION_VERSION = 'block-v1';
 const PUSH_RESOLUTION_VERSION = 'block-v2';
+const REACTION_RESOLUTION_VERSION = 'block-v3';
+type BlockVersion =
+  | typeof BLOCK_RESOLUTION_VERSION
+  | typeof PUSH_RESOLUTION_VERSION
+  | typeof REACTION_RESOLUTION_VERSION;
 
 export type BlockResolutionStart = Omit<ResolutionStart, 'command'> & {
   command: Extract<Move, { type: 'BLOCK' }>;
@@ -35,6 +43,89 @@ export type BlockResolutionToken = Pick<DecisionAnswer, 'decisionId' | 'expected
 
 function pushOptionId(position: Position) {
   return `push:${position.x},${position.y}`;
+}
+
+function dumpOffOptionId(receiverId: string | null) {
+  return receiverId === null ? 'decline-dump-off' : `dump-off:${receiverId}`;
+}
+
+function bindReactionChoices(
+  context: ResolutionContext,
+  decide: (spec: Omit<DecisionSpec, 'key'>) => DecisionOption
+): BlockReactionChoices {
+  let deferredScorer: string | undefined;
+  return {
+    chooseFirst(state, defender) {
+      context.state = state;
+      const selected = decide({
+        rule: 'block-reaction-order',
+        coach: defender.team,
+        required: false,
+        options: [
+          { id: 'reaction-trickster', kind: 'accept' },
+          { id: 'reaction-dump-off', kind: 'accept' },
+          { id: 'decline-reactions', kind: 'decline' },
+        ],
+      });
+      if (selected.id === 'reaction-trickster') return 'trickster';
+      if (selected.id === 'reaction-dump-off') return 'dump-off';
+    },
+    chooseReceiver(state, attacker, defender, receivers) {
+      context.state = {
+        ...state,
+        pendingDumpOff: {
+          attackerId: attacker.id,
+          targetId: defender.id,
+          receiverOptions: receivers.map(player => player.id),
+          pendingBlockMove: { type: 'BLOCK', playerId: attacker.id, targetId: defender.id },
+        },
+      };
+      const options: DecisionOption[] = receivers.map(player => ({
+        id: dumpOffOptionId(player.id),
+        kind: 'player',
+        playerId: player.id,
+      }));
+      options.push({ id: dumpOffOptionId(null), kind: 'decline' });
+      const selected = decide({ rule: 'dump-off', coach: defender.team, required: false, options });
+      return selected.kind === 'player' ? selected.playerId : null;
+    },
+    choosePlacement(state, defender, squares) {
+      context.state = state;
+      const options: DecisionOption[] = squares.map(position => ({
+        id: `trickster:${position.x},${position.y}`,
+        kind: 'square',
+        position,
+      }));
+      options.push({ id: 'decline-trickster', kind: 'decline' });
+      const selected = decide({
+        rule: 'trickster',
+        coach: defender.team,
+        required: false,
+        options,
+      });
+      if (selected.kind === 'square') {
+        deferredScorer = isInOpponentEndzone(state, { ...defender, pos: selected.position })
+          ? defender.id
+          : undefined;
+        return selected.position;
+      }
+    },
+    choosePickup(state, defender) {
+      context.state = state;
+      return (
+        decide({
+          rule: 'trickster-pickup',
+          coach: defender.team,
+          required: false,
+          options: [
+            { id: 'trickster-pick-up', kind: 'accept' },
+            { id: 'decline-trickster-pickup', kind: 'decline' },
+          ],
+        }).kind === 'accept'
+      );
+    },
+    deferredScorer: () => deferredScorer,
+  };
 }
 
 function coachFor(state: GameState, playerId: string): TeamId {
@@ -130,9 +221,10 @@ function bindPushChoices(
   };
 }
 
-function blockRunner(rng: RNG, interactivePush = false): ResolutionRunner {
+function blockRunner(rng: RNG, engineVersion: BlockVersion): ResolutionRunner {
+  const interactivePush = engineVersion !== BLOCK_RESOLUTION_VERSION;
   return {
-    engineVersion: interactivePush ? PUSH_RESOLUTION_VERSION : BLOCK_RESOLUTION_VERSION,
+    engineVersion,
     // As with the dodge pilot, preserve bounded legacy chains of ball bounces.
     maxSteps: 1024,
     rng,
@@ -159,6 +251,9 @@ function blockRunner(rng: RNG, interactivePush = false): ResolutionRunner {
           key: interactivePush ? `block/${spec.rule}/${decisionIndex++}` : 'block/die-choice',
         });
       const choices = interactivePush ? bindPushChoices(context, decide) : undefined;
+      if (choices && engineVersion === REACTION_RESOLUTION_VERSION) {
+        choices.reactions = bindReactionChoices(context, decide);
+      }
       context.state = applyMove(context.state, command, dice, choices);
       while (context.state.pendingBlock) {
         const pending = context.state.pendingBlock;
@@ -209,6 +304,33 @@ function blockRunner(rng: RNG, interactivePush = false): ResolutionRunner {
           );
         }
       }
+      const deferredScorer = choices?.reactions?.deferredScorer();
+      const deferredTouchdown =
+        deferredScorer !== undefined &&
+        context.state.players.some(
+          player =>
+            player.id === deferredScorer &&
+            player.hasBall &&
+            !player.stunned &&
+            isInOpponentEndzone(context.state, player)
+        );
+      if (deferredTouchdown) {
+        const apothecary = context.state.pendingApothecary;
+        if (apothecary) {
+          // Une blessure du blocage doit être entièrement résolue avant de valider le touchdown.
+          const option = decide({
+            rule: 'block-apothecary',
+            coach: apothecary.team,
+            required: false,
+            options: [
+              { id: 'use-block-apothecary', kind: 'accept' },
+              { id: 'decline-block-apothecary', kind: 'decline' },
+            ],
+          });
+          context.state = applyApothecaryChoice(context.state, option.kind === 'accept', dice);
+        }
+        context.state = checkTouchdowns(context.state);
+      }
     },
   };
 }
@@ -219,7 +341,7 @@ export function startBlockResolution(
   actor: TeamId,
   rng: RNG
 ): BlockResolutionResult {
-  return startBlock(start, actor, rng, false);
+  return startBlock(start, actor, rng, BLOCK_RESOLUTION_VERSION);
 }
 
 /** Start an opt-in block that journals push and follow-up decisions in the same resolution. */
@@ -228,16 +350,25 @@ export function startBlockPushResolution(
   actor: TeamId,
   rng: RNG
 ): BlockResolutionResult {
-  return startBlock(start, actor, rng, true);
+  return startBlock(start, actor, rng, PUSH_RESOLUTION_VERSION);
+}
+
+/** Start an opt-in block with pre-block reactions, pushes and follow-up in the same journal. */
+export function startBlockReactionResolution(
+  start: BlockResolutionStart,
+  actor: TeamId,
+  rng: RNG
+): BlockResolutionResult {
+  return startBlock(start, actor, rng, REACTION_RESOLUTION_VERSION);
 }
 
 function startBlock(
   start: BlockResolutionStart,
   actor: TeamId,
   rng: RNG,
-  interactivePush: boolean
+  engineVersion: BlockVersion
 ): BlockResolutionResult {
-  const runner = blockRunner(rng, interactivePush);
+  const runner = blockRunner(rng, engineVersion);
   let unsupported = false;
   const result = startResolution(start, actor, {
     ...runner,
@@ -252,9 +383,11 @@ function startBlock(
             state.pendingFrenzyBlock ||
             state.pendingMultipleBlock
         ) ||
-        (hasFrenzy(attacker) && (!interactivePush || hasSkill(target, 'dump-off'))) ||
+        (hasFrenzy(attacker) && engineVersion === BLOCK_RESOLUTION_VERSION) ||
         needsActivationRoll(state, attacker) ||
-        (canDumpOff(state, target) && getDumpOffReceivers(state, target).length > 0);
+        (engineVersion !== REACTION_RESOLUTION_VERSION &&
+          ((hasFrenzy(attacker) && hasSkill(target, 'dump-off')) ||
+            (canDumpOff(state, target) && getDumpOffReceivers(state, target).length > 0)));
       return !unsupported;
     },
   });
@@ -267,8 +400,12 @@ export function resumeBlockResolution(
   answer: unknown,
   rng: RNG
 ): ResolutionResult {
-  const interactivePush = isRecord(saved) && saved.engineVersion === PUSH_RESOLUTION_VERSION;
-  return resumeResolution(saved, actor, answer, blockRunner(rng, interactivePush));
+  const savedVersion = isRecord(saved) ? saved.engineVersion : undefined;
+  const version =
+    savedVersion === PUSH_RESOLUTION_VERSION || savedVersion === REACTION_RESOLUTION_VERSION
+      ? savedVersion
+      : BLOCK_RESOLUTION_VERSION;
+  return resumeResolution(saved, actor, answer, blockRunner(rng, version));
 }
 
 /** Adapt legacy block moves to the distinct option IDs of each decision. */
@@ -291,6 +428,11 @@ export function resumeLegacyBlockChoice(
     optionId = pushOptionId(move.direction);
   } else if (move.type === 'FOLLOW_UP_CHOOSE' && typeof move.followUp === 'boolean') {
     optionId = move.followUp ? 'follow' : 'stay';
+  } else if (
+    move.type === 'DUMP_OFF_CHOOSE' &&
+    (move.receiverId === null || typeof move.receiverId === 'string')
+  ) {
+    optionId = dumpOffOptionId(move.receiverId);
   } else {
     return { status: 'rejected', code: 'invalid-option' };
   }
@@ -301,7 +443,14 @@ export function resumeLegacyBlockChoice(
       message: 'Expected a saved block command',
     };
   }
-  if (move.playerId !== saved.command.playerId || move.targetId !== saved.command.targetId) {
+  if (move.type === 'DUMP_OFF_CHOOSE') {
+    if (
+      saved.engineVersion !== REACTION_RESOLUTION_VERSION ||
+      move.passerId !== saved.command.targetId
+    ) {
+      return { status: 'rejected', code: 'invalid-option' };
+    }
+  } else if (move.playerId !== saved.command.playerId || move.targetId !== saved.command.targetId) {
     return { status: 'rejected', code: 'invalid-option' };
   }
   if (saved.engineVersion === BLOCK_RESOLUTION_VERSION && move.type !== 'BLOCK_CHOOSE') {

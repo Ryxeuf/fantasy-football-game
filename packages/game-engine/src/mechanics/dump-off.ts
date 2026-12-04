@@ -61,10 +61,8 @@ export function getDumpOffReceivers(state: GameState, passer: Player): Player[] 
 /**
  * Exécute une Passe Rapide de Dump-off depuis `passerId` vers `receiverId`.
  *
- * IMPORTANT : cette fonction ré-utilise `executePass` pour la mécanique
- * mais force `isTurnover = false` à la sortie. Le Dump-off ne provoque
- * jamais de turnover côté attaquant (qui effectue le blocage), ni côté
- * défenseur (qui n'est pas en phase active).
+ * La passe ne provoque pas de turnover en cas d'échec. Un touchdown
+ * termine le drive comme lors d'une passe ordinaire.
  */
 export function executeDumpOff(
   state: GameState,
@@ -83,31 +81,10 @@ export function executeDumpOff(
     passer.team,
     { skill: 'dump-off' },
   );
-  let newState: GameState = {
+  const announced: GameState = {
     ...state,
     gameLog: [...state.gameLog, announceLog],
   };
 
-  // Snapshot du drapeau de turnover avant la passe pour le restaurer si la
-  // passe échoue (Dump-off ne cause PAS de turnover).
-  const turnoverBefore = newState.isTurnover;
-
-  newState = executePass(newState, passer, receiver, rng);
-
-  // Dump-off ne provoque jamais de turnover (règle explicite). On restaure
-  // l'état initial de `isTurnover` pour annuler les éventuels flags levés
-  // par `executePass` en cas d'échec de passe/réception/interception.
-  if (newState.isTurnover && !turnoverBefore) {
-    newState = { ...newState, isTurnover: false };
-    const noTurnoverLog = createLogEntry(
-      'info',
-      `Délestage — pas de turnover (règle Dump-off)`,
-      passer.id,
-      passer.team,
-      { skill: 'dump-off' },
-    );
-    newState = { ...newState, gameLog: [...newState.gameLog, noTurnoverLog] };
-  }
-
-  return newState;
+  return executePass(announced, passer, receiver, rng, { causesTurnover: false });
 }

@@ -27,6 +27,7 @@ export {
 export {
   startBlockResolution,
   startBlockPushResolution,
+  startBlockReactionResolution,
   resumeBlockResolution,
   resumeLegacyBlockChoice,
   type BlockResolutionResult,

@@ -1,0 +1,309 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { GameState, Position, TeamId } from '../core/types';
+import {
+  applyMove,
+  resumeBlockResolution,
+  resumeLegacyBlockChoice,
+  setup,
+  startBlockPushResolution,
+  startBlockReactionResolution,
+} from '../index';
+import type { BlockResolutionResult } from './block-resolution';
+
+const command = { type: 'BLOCK', playerId: 'A1', targetId: 'B1' } as const;
+
+function origin(skills: string[], receiver: Position = { x: 13, y: 7 }, hasBall = true): GameState {
+  const state = setup();
+  state.players = [
+    { ...state.players[0], skills: [], st: 3, pos: { x: 10, y: 7 } },
+    { ...state.players[2], skills, st: 3, pa: 3, pos: { x: 11, y: 7 }, hasBall },
+    { ...state.players[3], skills: [], ag: 3, pos: receiver },
+  ];
+  state.ball = hasBall ? { x: 11, y: 7 } : { x: 5, y: 5 };
+  return state;
+}
+
+function rng(...values: number[]) {
+  return vi.fn(() => {
+    const value = values.shift();
+    if (value === undefined) throw new Error('Unexpected random draw');
+    return value;
+  });
+}
+
+function request(state: GameState) {
+  return {
+    origin: state,
+    command,
+    commandId: 'reactions-1',
+    originRevision: 20,
+    format: 'bb11',
+  } as const;
+}
+
+function wait(result: BlockResolutionResult, rule: string, coach: TeamId = 'B') {
+  if (result.status !== 'waiting') throw new Error(JSON.stringify(result));
+  expect(result.decision).toMatchObject({ rule, coach });
+  return result;
+}
+
+function finish(result: BlockResolutionResult) {
+  if (result.status !== 'completed') throw new Error(JSON.stringify(result));
+  return result;
+}
+
+function answer(
+  pause: ReturnType<typeof wait>,
+  optionId: string,
+  samples = rng(),
+  coach = pause.decision.coach
+) {
+  return resumeBlockResolution(
+    JSON.parse(JSON.stringify(pause.replay)),
+    coach,
+    {
+      decisionId: pause.decision.id,
+      expectedRevision: pause.revision,
+      optionId,
+    },
+    samples
+  );
+}
+
+function launch(state: GameState, samples = rng()) {
+  return startBlockReactionResolution(request(state), 'A', samples);
+}
+
+function diePurposes(journal: ReturnType<typeof finish>['journal']) {
+  return journal.flatMap(entry => (entry.kind === 'die' ? [entry.spec.purpose] : []));
+}
+
+function acceptDumpOff(
+  pause: ReturnType<typeof wait>,
+  samples: ReturnType<typeof rng>,
+  receiverId: string | null = 'B2'
+) {
+  return resumeLegacyBlockChoice(
+    JSON.parse(JSON.stringify(pause.replay)),
+    'B',
+    {
+      decisionId: pause.decision.id,
+      expectedRevision: pause.revision,
+    },
+    { type: 'DUMP_OFF_CHOOSE', passerId: 'B1', receiverId },
+    samples
+  );
+}
+
+describe('Délestage avant les dés', () => {
+  it('donne le choix au défenseur et rejoue une passe acceptée avant le blocage', () => {
+    const initial = wait(launch(origin(['dump-off'])), 'dump-off');
+    expect(initial.replay.engineVersion).toBe('block-v3');
+    expect(initial.decision.options).toContainEqual({
+      id: 'dump-off:B2',
+      kind: 'player',
+      playerId: 'B2',
+    });
+    expect(diePurposes(initial.replay.journal)).toEqual([]);
+    expect(answer(initial, 'dump-off:B2', rng(), 'A')).toMatchObject({ code: 'wrong-coach' });
+    expect(acceptDumpOff(initial, rng(), 'A1')).toMatchObject({ code: 'invalid-option' });
+    const push = wait(acceptDumpOff(initial, rng(0.9, 0.9, 0.35)), 'push-direction', 'A');
+    const follow = wait(answer(push, 'push:1,0'), 'follow-up', 'A');
+    const result = finish(answer(follow, 'stay'));
+    expect(result.state.players.find(player => player.id === 'B2')?.hasBall).toBe(true);
+    expect(diePurposes(result.journal)).toEqual(['pass', 'catch', 'block']);
+    expect(result.state.pendingDumpOff).toBeUndefined();
+  });
+
+  it('poursuit après un refus, avec les seuls dés du blocage', () => {
+    const initial = wait(launch(origin(['dump-off'])), 'dump-off');
+    const pushed = wait(acceptDumpOff(initial, rng(0.35), null), 'push-direction', 'A');
+    expect(pushed.state.players[1].hasBall).toBe(true);
+    expect(diePurposes(pushed.replay.journal)).toEqual(['block']);
+  });
+
+  it('poursuit après une passe ratée sans turnover ni jet en double', () => {
+    const initial = wait(launch(origin(['dump-off'])), 'dump-off');
+    const pushed = wait(answer(initial, 'dump-off:B2', rng(0, 0, 0.35)), 'push-direction', 'A');
+    expect(pushed.state.isTurnover).toBe(false);
+    expect(pushed.state.ball).toEqual({ x: 11, y: 6 });
+    expect(diePurposes(pushed.replay.journal)).toEqual(['pass', 'ball-direction', 'block']);
+    expect(pushed.state.gameLog.some(entry => entry.type === 'turnover')).toBe(false);
+  });
+
+  it('journalise une interception sans arrêter le blocage', () => {
+    const state = origin(['dump-off'], { x: 8, y: 7 });
+    const initial = wait(launch(state), 'dump-off');
+    const push = wait(answer(initial, 'dump-off:B2', rng(0.99, 0.35)), 'push-direction', 'A');
+    expect(push.state.players[0].hasBall).toBe(true);
+    expect(push.state.isTurnover).toBe(false);
+    expect(diePurposes(push.replay.journal)).toEqual(['interception', 'block']);
+  });
+
+  it.each([3, 8])('termine le drive si Délestage marque avant le blocage au round %s', turn => {
+    const state = origin(['dump-off'], { x: 0, y: 7 });
+    state.turn = turn;
+    state.halfKickingTeam = 'B';
+    state.players[0].pos.x = 3;
+    state.players[1].pos.x = 2;
+    state.ball = { x: 2, y: 7 };
+    const initial = wait(launch(state), 'dump-off');
+    const result = finish(answer(initial, 'dump-off:B2', rng(0.9, 0.9)));
+    expect(result.state).toMatchObject({
+      gamePhase: 'post-td',
+      score: { teamB: 1 },
+      isTurnover: true,
+    });
+    expect(diePurposes(result.journal)).toEqual(['pass', 'catch']);
+    const next = applyMove(result.state, { type: 'END_TURN' }, () => 0.5);
+    if (turn === 8) {
+      expect(next).toMatchObject({ gamePhase: 'halftime', half: 2, turn: 1 });
+    } else {
+      expect(next).toMatchObject({ currentPlayer: 'A', turn: turn + 1 });
+    }
+  });
+
+  it('la Répulsion peut annuler le blocage avant toute réaction', () => {
+    const result = finish(launch(origin(['dump-off', 'trickster', 'foul-appearance']), rng(0)));
+    expect(diePurposes(result.journal)).toEqual(['foul-appearance']);
+    expect(result.state.players[1].hasBall).toBe(true);
+  });
+
+  it('joue le Délestage du second blocage de Frénésie dans le même journal', () => {
+    const state = origin(['dump-off'], { x: 15, y: 7 });
+    state.players[0].skills = ['frenzy'];
+    const push = wait(launch(state, rng(0.35)), 'push-direction', 'A');
+    const reaction = wait(answer(push, 'push:1,0'), 'dump-off');
+    expect(reaction.state.players[0].pos).toEqual({ x: 11, y: 7 });
+    const secondPush = wait(
+      answer(reaction, 'dump-off:B2', rng(0.9, 0.9, 0.35)),
+      'push-direction',
+      'A'
+    );
+    const result = finish(answer(secondPush, 'push:1,0'));
+    expect(diePurposes(result.journal)).toEqual(['block', 'pass', 'catch', 'block']);
+    expect(result.state.players.map(player => player.pos.x)).toEqual([12, 13, 15]);
+  });
+});
+
+describe('Farceur et réactions successives', () => {
+  it('recalcule le soutien après placement et libère le joueur croqué', () => {
+    const state = origin(['trickster'], { x: 13, y: 7 }, false);
+    state.players[1].chompedBy = ['A1'];
+    state.players[2].pos = { x: 9, y: 7 };
+    const initial = wait(launch(state), 'trickster');
+    expect(answer(initial, 'trickster:9,7')).toMatchObject({ code: 'invalid-option' });
+    expect(answer(initial, 'trickster:11,7')).toMatchObject({ code: 'invalid-option' });
+    const die = wait(answer(initial, 'trickster:10,6', rng(0.35, 0.35)), 'block-die-choice');
+    expect(die.state.players[1]).toMatchObject({ pos: { x: 10, y: 6 } });
+    expect(die.state.players[1].chompedBy).toBeUndefined();
+    expect(die.state.pendingBlock).toMatchObject({
+      defensiveAssists: 1,
+      totalStrength: 3,
+      targetStrength: 4,
+    });
+  });
+
+  it('réévalue les receveurs après Farceur et garde le même défenseur', () => {
+    const state = origin(['trickster', 'dump-off'], { x: 14, y: 7 });
+    const both = wait(launch(state), 'block-reaction-order');
+    const place = wait(answer(both, 'reaction-trickster'), 'trickster');
+    const result = wait(answer(place, 'trickster:9,6', rng(0.35)), 'push-direction', 'A');
+    expect(result.state.players[1]).toMatchObject({ id: 'B1', pos: { x: 9, y: 6 }, hasBall: true });
+    expect(
+      result.replay.journal.filter(entry => entry.kind === 'decision').map(entry => entry.spec.rule)
+    ).toEqual(['block-reaction-order', 'trickster', 'push-direction']);
+  });
+
+  it('enchaîne Délestage puis Farceur et relit les jets de passe déjà enregistrés', () => {
+    const initial = wait(launch(origin(['trickster', 'dump-off'])), 'block-reaction-order');
+    const reaction = wait(answer(initial, 'reaction-dump-off'), 'dump-off');
+    const place = wait(answer(reaction, 'dump-off:B2', rng(0.9, 0.9)), 'trickster');
+    expect(place.state.players[2].hasBall).toBe(true);
+    const pushed = wait(answer(place, 'trickster:10,6', rng(0.35)), 'push-direction', 'A');
+    expect(diePurposes(pushed.replay.journal)).toEqual(['pass', 'catch', 'block']);
+  });
+
+  it('Farceur peut ramasser le ballon en Saison 3 et ouvrir Délestage', () => {
+    const state = origin(['trickster', 'dump-off'], { x: 13, y: 7 }, false);
+    state.ball = { x: 11, y: 6 };
+    const start = wait(launch(state), 'trickster');
+    const pickup = wait(answer(start, 'trickster:11,6'), 'trickster-pickup');
+    const reaction = wait(answer(pickup, 'trickster-pick-up', rng(0.9)), 'dump-off');
+    expect(reaction.state.players[1].hasBall).toBe(true);
+    expect(diePurposes(reaction.replay.journal)).toEqual(['trickster-pickup']);
+  });
+
+  it('Farceur fait rebondir la balle en Saison 2 avant de poursuivre le blocage', () => {
+    const state = {
+      ...origin(['trickster'], { x: 13, y: 7 }, false),
+      ruleset: 'season_2' as const,
+    };
+    state.ball = { x: 11, y: 6 };
+    const start = wait(launch(state), 'trickster');
+    const push = wait(answer(start, 'trickster:11,6', rng(0, 0.35)), 'push-direction', 'A');
+    expect(push.state.ball).toEqual({ x: 11, y: 5 });
+    expect(diePurposes(push.replay.journal)).toEqual(['ball-direction', 'block']);
+  });
+
+  it('Farceur attend le résultat du blocage avant de valider un touchdown', () => {
+    const state = origin(['trickster', 'stand-firm']);
+    state.players[0].pos.x = 1;
+    state.players[1].pos.x = 2;
+    state.ball = { x: 2, y: 7 };
+    const place = wait(launch(state), 'trickster');
+    const stand = wait(answer(place, 'trickster:0,7', rng(0.35)), 'push-skill');
+    expect(stand.state.gamePhase).toBe('playing');
+    expect(stand.state.score.teamB).toBe(0);
+    const result = finish(answer(stand, 'stand-firm'));
+    expect(result.state).toMatchObject({ gamePhase: 'post-td', score: { teamB: 1 } });
+    expect(diePurposes(result.journal)).toEqual(['block']);
+  });
+
+  it('résout le choix d’apothicaire du blocage avant le touchdown de Farceur', () => {
+    const state = origin(['trickster']);
+    state.players[0].pos.x = 1;
+    state.players[1].pos.x = 2;
+    state.ball = { x: 2, y: 7 };
+    state.apothecaryAvailable.teamA = 1;
+    const place = wait(launch(state), 'trickster');
+    const apothecary = wait(
+      answer(place, 'trickster:0,7', rng(0, 0.99, 0.99, 0.99, 0.99, 0.99)),
+      'block-apothecary',
+      'A'
+    );
+    expect(apothecary.state.gamePhase).toBe('playing');
+    expect(apothecary.state.score.teamB).toBe(0);
+    const result = finish(answer(apothecary, 'decline-block-apothecary'));
+    expect(result.state).toMatchObject({ gamePhase: 'post-td', score: { teamB: 1 } });
+    expect(result.state.pendingApothecary).toBeUndefined();
+  });
+
+  it('Farceur rompt aussi les Croquements appliqués par le joueur replacé', () => {
+    const state = origin(['trickster', 'monstrous-mouth', 'block'], { x: 13, y: 7 }, false);
+    state.players[0].skills = ['block'];
+    state.players[0].chompedBy = ['B1'];
+    const place = wait(launch(state), 'trickster');
+    const result = finish(answer(place, 'trickster:10,6', rng(0.2)));
+    expect(result.state.players[0].chompedBy).toBeUndefined();
+  });
+
+  it('empêche un joueur Distrait de répondre et ignore les receveurs hors du terrain', () => {
+    const state = origin(['dump-off', 'trickster']);
+    state.hypnotizedPlayers = ['B1'];
+    const push = wait(launch(state, rng(0.35)), 'push-direction', 'A');
+    expect(diePurposes(push.replay.journal)).toEqual(['block']);
+
+    const atEdge = origin(['dump-off'], { x: -1, y: -1 });
+    atEdge.players[0].pos = { x: 1, y: 1 };
+    atEdge.players[1].pos = { x: 2, y: 1 };
+    atEdge.ball = { x: 2, y: 1 };
+    wait(launch(atEdge, rng(0.35)), 'push-direction', 'A');
+  });
+
+  it('continue de réserver Délestage au moteur historique avec block-v2', () => {
+    expect(startBlockPushResolution(request(origin(['dump-off'])), 'A', rng())).toEqual({
+      status: 'unsupported',
+    });
+  });
+});

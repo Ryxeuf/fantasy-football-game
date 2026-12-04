@@ -6,7 +6,7 @@
 import { GameState, Player, Position, TeamId, RNG, DiceResult } from '../core/types';
 import { cloneGameState } from '../core/clone-state';
 import { isSeason2Rules, type GameRuleset } from '../core/ruleset';
-import { rollD6 } from '../utils/dice';
+import { rollDie } from '../utils/dice';
 import { samePos, isAdjacent, getAdjacentOpponents } from './movement';
 import { createLogEntry } from '../utils/logging';
 import { bounceBall, checkTouchdowns, isInOpponentEndzone, awardTouchdown } from './ball';
@@ -111,7 +111,7 @@ export function calculatePassModifiers(
  * Effectue un jet de passe
  */
 export function performPassRoll(passer: Player, rng: RNG, modifiers: number): DiceResult {
-  const diceRoll = rollD6(rng);
+  const diceRoll = rollDie(rng, 6, 'pass', passer.id);
   // BB3 S3 PA (Passing Ability) : target de base ajuste par les
   // modificateurs. BUG fix : si pa = 0 (joueur sans stat passing, ex.
   // certaines positions Big Guy), le clamp `Math.max(2, ...)` rendait
@@ -234,7 +234,7 @@ export function performPassRollWithSkill(
 }
 
 export function performCatchRoll(catcher: Player, rng: RNG, modifiers: number): DiceResult {
-  const diceRoll = rollD6(rng);
+  const diceRoll = rollDie(rng, 6, 'catch', catcher.id);
   const targetNumber = Math.max(2, Math.min(6, catcher.ag - modifiers));
   const success = diceRoll >= targetNumber;
 
@@ -302,7 +302,7 @@ export function performInterceptionRoll(
   rng: RNG,
   state?: GameState,
 ): DiceResult {
-  const diceRoll = rollD6(rng);
+  const diceRoll = rollDie(rng, 6, 'interception', interceptor.id);
   const dpModifier = state
     ? getDisturbingPresenceModifier(state, interceptor.pos, interceptor.team)
     : 0;
@@ -331,9 +331,11 @@ export function executePass(
   state: GameState,
   passer: Player,
   target: Player,
-  rng: RNG
+  rng: RNG,
+  { causesTurnover = true }: { causesTurnover?: boolean } = {},
 ): GameState {
   const newState = cloneGameState(state);
+  const lossLogType = causesTurnover ? 'turnover' : 'action';
 
   // Retirer le ballon du passeur
   newState.players = newState.players.map(p =>
@@ -397,13 +399,13 @@ export function executePass(
       newState.matchStats[interceptor.id].interceptions += 1;
 
       const interceptSuccessLog = createLogEntry(
-        'turnover',
-        `Interception par ${interceptor.name} ! Turnover !`,
+        lossLogType,
+        `Interception par ${interceptor.name} !${causesTurnover ? ' Turnover !' : ''}`,
         interceptor.id,
         interceptor.team
       );
       newState.gameLog = [...newState.gameLog, interceptSuccessLog];
-      newState.isTurnover = true;
+      if (causesTurnover) newState.isTurnover = true;
 
       return checkTouchdowns(newState);
     }
@@ -463,16 +465,16 @@ export function executePass(
     // au bout du terrain au lieu de rester aux pieds du passeur).
     const isFumble = passResult.diceRoll === 1;
     const failLog = createLogEntry(
-      'turnover',
+      lossLogType,
       isFumble
-        ? `Passe ratée (fumble) — ballon aux pieds de ${passer.name}. Turnover !`
-        : `Passe ratée (inaccurate) — Turnover !`,
+        ? `Passe ratée (fumble) — ballon aux pieds de ${passer.name}.${causesTurnover ? ' Turnover !' : ''}`
+        : `Passe ratée (inaccurate)${causesTurnover ? ' — Turnover !' : ''}`,
       passer.id,
       passer.team,
       { fumble: isFumble },
     );
     newState.gameLog = [...newState.gameLog, failLog];
-    newState.isTurnover = true;
+    if (causesTurnover) newState.isTurnover = true;
     // Le passeur perd la balle dans les deux cas.
     newState.players = newState.players.map(p =>
       p.id === passer.id ? { ...p, hasBall: false } : p
@@ -508,13 +510,13 @@ export function executePass(
       { skill: 'no-hands' }
     );
     const failLog = createLogEntry(
-      'turnover',
-      `Réception impossible (Sans Ballon) - Turnover !`,
+      lossLogType,
+      `Réception impossible (Sans Ballon)${causesTurnover ? ' - Turnover !' : ''}`,
       target.id,
       target.team
     );
     newState.gameLog = [...newState.gameLog, noHandsLog, failLog];
-    newState.isTurnover = true;
+    if (causesTurnover) newState.isTurnover = true;
     newState.ball = { ...target.pos };
     return bounceBall(newState, rng);
   }
@@ -573,13 +575,13 @@ export function executePass(
   } else {
     // Réception ratée : turnover, le ballon rebondit
     const failCatchLog = createLogEntry(
-      'turnover',
-      `Réception ratée par ${target.name} - Turnover !`,
+      lossLogType,
+      `Réception ratée par ${target.name}${causesTurnover ? ' - Turnover !' : ''}`,
       target.id,
       target.team
     );
     newState.gameLog = [...newState.gameLog, failCatchLog];
-    newState.isTurnover = true;
+    if (causesTurnover) newState.isTurnover = true;
     newState.ball = { ...target.pos };
     return bounceBall(newState, rng);
   }
