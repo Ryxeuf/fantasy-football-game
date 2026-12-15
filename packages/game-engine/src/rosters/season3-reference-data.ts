@@ -210,8 +210,8 @@ export const SEASON_3_REFERENCE: Record<string, ReferenceRoster> = {
     keyPositions: [
       { nameEn: 'Bretonnian Squire', cost: 50, max: 16, ma: 6, st: 3, ag: 3, pa: 4, av: 8, skills: ['wrestle'] },
       { nameEn: 'Bretonnian Knight Thrower', cost: 80, max: 2, ma: 6, st: 3, ag: 3, pa: 3, av: 9, skills: ['dauntless', 'nerves-of-steel', 'pass'] },
-      { nameEn: 'Bretonnian Knight Catcher', cost: 85, max: 2, ma: 7, st: 3, ag: 3, pa: 4, av: 9, skills: ['catch', 'dauntless', 'nerves-of-steel'] },
-      { nameEn: 'Grail Knight', cost: 95, max: 2, ma: 7, st: 3, ag: 3, pa: 4, av: 10, skills: ['block', 'dauntless', 'surefoot'] },
+      { nameEn: 'Bretonnian Knight Catcher', cost: 90, max: 2, ma: 7, st: 3, ag: 3, pa: 4, av: 9, skills: ['catch', 'dauntless', 'hit-and-run', 'nerves-of-steel'] },
+      { nameEn: 'Grail Knight', cost: 100, max: 2, ma: 7, st: 4, ag: 3, pa: 4, av: 10, skills: ['block', 'dauntless', 'surefoot'] },
     ],
   },
 

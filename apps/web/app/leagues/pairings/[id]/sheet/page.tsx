@@ -987,15 +987,6 @@ export default function MatchSheetPage() {
     home: home?.name,
     away: away?.name,
   });
-  // Coups de pouce : le commissaire saisit les deux côtés, un coach ses
-  // équipes (les deux pour un double propriétaire).
-  const inducementSides: ReadonlyArray<"home" | "away"> = isCommissioner
-    ? ["home", "away"]
-    : bothSidesOwned
-      ? ["home", "away"]
-      : mySide
-        ? [mySide]
-        : [];
   useSheetAutoRefresh(
     data !== null && editable && (isCoach || isCommissioner),
     () => {
@@ -1306,7 +1297,7 @@ export default function MatchSheetPage() {
               <JourneymenPanel
                 team={home}
                 side="home"
-                editable={editable && (mySide === "home" || isCommissioner)}
+                editable={canEdit}
                 onChoose={(index, slug) =>
                   saveJourneymanPosition("home", index, slug)
                 }
@@ -1314,7 +1305,7 @@ export default function MatchSheetPage() {
               <JourneymenPanel
                 team={away}
                 side="away"
-                editable={editable && (mySide === "away" || isCommissioner)}
+                editable={canEdit}
                 onChoose={(index, slug) =>
                   saveJourneymanPosition("away", index, slug)
                 }
@@ -1330,7 +1321,7 @@ export default function MatchSheetPage() {
               <RaiseDeadPanel
                 team={home}
                 side="home"
-                editable={editable && (mySide === "home" || isCommissioner)}
+                editable={canEdit}
                 onChoose={(victimId, position) =>
                   saveRaiseDead("home", victimId, position)
                 }
@@ -1338,7 +1329,7 @@ export default function MatchSheetPage() {
               <RaiseDeadPanel
                 team={away}
                 side="away"
-                editable={editable && (mySide === "away" || isCommissioner)}
+                editable={canEdit}
                 onChoose={(victimId, position) =>
                   saveRaiseDead("away", victimId, position)
                 }
@@ -1464,7 +1455,6 @@ export default function MatchSheetPage() {
             forfeitOnly={profile.preMatch === "forfeit-only"}
             cupBudget={isCup}
             inducementsLocked={inducementsLocked}
-            editableInducementSides={inducementSides}
             inducementOrder={data.inducementOrder ?? null}
             onInducementsDone={saveInducementsDone}
           />
@@ -1919,7 +1909,7 @@ export default function MatchSheetPage() {
                   ? (home?.name ?? "Domicile")
                   : (away?.name ?? "Extérieur")
               }
-              canEdit={(side) => isCommissioner || mySide === side}
+              canEdit={() => canEdit}
               onChoose={saveHateChoice}
             />
             <HateRollsRecap
@@ -1954,7 +1944,6 @@ export default function MatchSheetPage() {
               away={away}
               disabled={!editable}
               onSave={savePostMatch}
-              editableSides={inducementSides}
               onDirtyChange={setPostDirty}
               computedSpp={computedSpp}
               autoWinnings={{

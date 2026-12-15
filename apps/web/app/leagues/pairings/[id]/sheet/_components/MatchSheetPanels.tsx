@@ -1249,11 +1249,7 @@ export function PreMatchPanel({
    * l'avant-match ne vend rien, l'éditeur de coups de pouce disparaît.
    */
   inducementsLocked?: boolean;
-  /**
-   * Côtés dont le viewer saisit les coups de pouce (un coach : ses équipes ;
-   * le commissaire : les deux). L'autre côté s'affiche en lecture seule — il
-   * se met à jour à chaque relecture de la feuille.
-   */
+  /** Les deux coachs peuvent saisir les deux côtés par défaut. */
   editableInducementSides?: ReadonlyArray<"home" | "away">;
   /** Ordre d'achat servi par la feuille (absent : serveur antérieur). */
   inducementOrder?: InducementOrderView | null;

@@ -3487,6 +3487,25 @@ describe("Lot G — league-match-sheet", () => {
       ).resolves.toBeDefined();
     });
 
+    it("un coach peut saisir les coups de pouce des deux côtés avec une base", async () => {
+      mockTeamsForBudget();
+      const home = [{ slug: "wizard", cost: 150_000, qty: 1 }];
+      const away = [{ slug: "bribe", cost: 100_000, qty: 1 }];
+      await updatePreMatch({
+        pairingId: "pair-1",
+        userId: HOME,
+        payload: {
+          base: { inducementsHome: [], inducementsAway: [] },
+          inducementsHome: home,
+          inducementsAway: away,
+        },
+      });
+      expect(mockPrisma.leagueMatchSheet.update.mock.calls[0][0].data).toMatchObject({
+        inducementsHome: home,
+        inducementsAway: away,
+      });
+    });
+
     it("le commissaire écrit les deux côtés", async () => {
       mockTeamsForBudget();
       await updatePreMatch({
@@ -3543,11 +3562,11 @@ describe("Lot G — league-match-sheet", () => {
       ).toEqual({ inducementsDoneHomeAt: null });
     });
 
-    it("un coach ne confirme pas pour l'adversaire (403)", async () => {
-      await expect(
-        setInducementsDone({ pairingId: "pair-1", userId: HOME, side: "away", done: true }),
-      ).rejects.toMatchObject({ code: "forbidden" });
-      expect(mockPrisma.leagueMatchSheet.update).not.toHaveBeenCalled();
+    it("un coach peut confirmer les achats adverses", async () => {
+      await setInducementsDone({ pairingId: "pair-1", userId: HOME, side: "away", done: true });
+      expect(mockPrisma.leagueMatchSheet.update.mock.calls[0][0].data).toEqual({
+        inducementsDoneAwayAt: expect.any(Date),
+      });
     });
 
     it("le commissaire désigne le côté (sinon 400 side_required)", async () => {
@@ -3627,17 +3646,6 @@ describe("Lot G — league-match-sheet", () => {
     const awayActions: ReadonlyArray<
       [string, (userId: string) => Promise<unknown>, string]
     > = [
-      [
-        "relever un mort côté extérieur",
-        (userId) =>
-          updateRaisedDead({
-            pairingId: "pair-1",
-            userId,
-            side: "away",
-            victimId: "h1",
-          }),
-        "raise_dead_wrong_side",
-      ],
       [
         "évolutions côté extérieur",
         (userId) =>

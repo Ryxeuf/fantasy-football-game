@@ -1709,14 +1709,14 @@ export async function updatePreMatch(input: {
     ensureEditable(sheet.status);
     requireSheetVersion(input.payload, input.requireVersion);
 
-    // Un coach n'écrit que les coups de pouce de SES équipes : la liste
-    // adverse qu'un client renvoie (souvent périmée) est ignorée et la valeur
-    // stockée conservée. Le commissaire écrit les deux côtés.
-    const sides = writableInducementSides({
-        commissioner,
-        ownsHome: input.userId === ctx.homeOwnerId,
-        ownsAway: input.userId === ctx.awayOwnerId,
-    });
+    // Les anciens clients sans version renvoient aussi la liste adverse périmée.
+    const sides = input.payload.base || input.payload.contentRevision !== undefined
+      ? (["home", "away"] as const)
+      : writableInducementSides({
+          commissioner,
+          ownsHome: input.userId === ctx.homeOwnerId,
+          ownsAway: input.userId === ctx.awayOwnerId,
+        });
     checkContentRevision(input.payload.contentRevision, sheet.contentRevision);
     const p = restrictInducementPayload(
       checkedSheetPatch(input.payload, sheet, sides, preMatchGroups),
@@ -2011,7 +2011,7 @@ export async function updatePreMatch(input: {
 
 /**
  * Ordre d'achat des coups de pouce — « J'ai fini mes achats » (ou son
- * retrait, `done: false`). Coach du côté ou commissaire, feuille non
+ * retrait, `done: false`). Coach participant ou commissaire, feuille non
  * validée. Un coach qui possède les deux équipes désigne le côté ; un coach
  * d'un seul côté peut l'omettre. Aucun verrou : la confirmation ne sert
  * qu'à dire à l'outsider que son budget est définitif.
@@ -2036,12 +2036,6 @@ export async function setInducementsDone(input: {
       "Précisez le côté (domicile ou extérieur) concerné.",
     );
   }
-  if (!commissioner && !owned.includes(side)) {
-    throw new MatchSheetError(
-      "forbidden",
-      "Vous ne pouvez confirmer que les achats de votre équipe.",
-    );
-  }
   return withSheetWrite(ctx, async () => {
     const sheet = await loadSheetOrThrow(ctx);
     ensureEditable(sheet.status);
@@ -2063,8 +2057,7 @@ export async function setInducementsDone(input: {
  * contre les candidats du moment (l'auteur de la sortie a pu être corrigé
  * depuis). `keyword: null` retire le choix — retour au premier mot-clé.
  *
- * Chaque coach ne choisit que pour SON équipe : le trait est un acquis de son
- * joueur. Le commissaire corrige les deux côtés. Le PATCH FUSIONNE avec les
+ * Les choix sont fusionnés avec les
  * choix déjà posés — écraser la colonne effacerait celui de l'adversaire.
  */
 export async function updateHateChoices(input: {
@@ -2094,12 +2087,6 @@ export async function updateHateChoices(input: {
         throw new MatchSheetError(
           "hate_invalid_candidate",
           `Le joueur ${entry.victimPlayerId} n'est pas candidat au jet de Haine sur cette feuille`,
-        );
-      }
-      if (!commissioner && !ownsSide(ctx, input.userId, candidate.side)) {
-        throw new MatchSheetError(
-          "hate_wrong_side",
-          "Chaque coach ne choisit le Mot-cle hai que pour ses propres joueurs",
         );
       }
       if (entry.keyword === null) continue;
@@ -2137,8 +2124,8 @@ export async function updateHateChoices(input: {
  * releve) ; `position` le Trois-quart choisi quand la fiche en offre
  * plusieurs (Morts-Vivants : Zombie ou Squelette), defaut = Trois-quart de
  * base. Le serveur verifie : une regle de releve du cote (Maitres de la
- * Non-vie lue base d'abord, ou un porteur du Trait Contagieux), le cote du
- * coach, l'eligibilite du mort selon la regle et le poste. Une fois par
+ * Non-vie lue base d'abord, ou un porteur du Trait Contagieux),
+ * l'eligibilite du mort selon la regle et le poste. Une fois par
  * match : la feuille ne stocke qu'UN choix par cote — un second releve le
  * remplace.
  *
@@ -2159,12 +2146,6 @@ export async function updateRaisedDead(input: {
   const commissioner = await isCommissioner(ctx, input.userId);
   if (!side && !commissioner) {
     throw new MatchSheetError("forbidden", "Action reservee aux participants");
-  }
-  if (!commissioner && !ownsSide(ctx, input.userId, input.side)) {
-    throw new MatchSheetError(
-      "raise_dead_wrong_side",
-      "Chaque coach ne releve un mort que pour sa propre equipe",
-    );
   }
   return withSheetWrite(ctx, async () => {
     const sheet = await loadSheetOrThrow(ctx);
@@ -2369,7 +2350,7 @@ export async function updatePostMatch(input: {
     if (payload.base && postMatchPlayerLists.some((list) => payload[list.column] !== undefined)) {
       throw new MatchSheetError("sheet_reload_required", "Rechargez la feuille avant de reprendre la saisie");
     }
-    const sides = commissioner ? ["home", "away"] as const : ownedSides(ctx, input.userId);
+    const sides = ["home", "away"] as const;
     const players = await postMatchPlayerSides(ctx, sheet, payload);
     const scoped = expandPostMatchFields(payload, sheet, players);
     const p = checkedSheetPatch(payload, scoped.current, sides);

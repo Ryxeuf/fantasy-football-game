@@ -140,7 +140,7 @@ export const SKILL_ACCESS_SEASON3: Record<string, PositionSkillAccessS3> = {
   "old_world_alliance_trois_quart_nain": { primary: "G,K", secondary: "S" },
   "old_world_alliance_tueur_de_trolls_nain": { primary: "G,S", secondary: "A" },
   "orc_blitzer_orque": { primary: "G,S", secondary: "A,K" },
-  "orc_bloqueur_kosto": { primary: "G,S", secondary: "A,K" },
+  "orc_bloqueur_kosto": { primary: "S", secondary: "A,G,K" },
   "orc_lanceur_orque": { primary: "G,P", secondary: "A,S,K" },
   "orc_trois_quart_gobelin": { primary: "A,K", secondary: "G,P,K" },
   "orc_trois_quart_orque": { primary: "G,S", secondary: "A,K" },
