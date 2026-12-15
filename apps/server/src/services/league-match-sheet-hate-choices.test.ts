@@ -329,8 +329,7 @@ describe("updateHateChoices", () => {
     expect(writtenHateChoices()).toContain("Zombie");
   });
 
-  // Le trait est un acquis du blessé : le coach adverse n'a pas à le choisir.
-  it("refuse (403) le coach de l'autre côté", async () => {
+  it("accepte le coach de l'autre côté", async () => {
     mockMatch();
     await expect(
       updateHateChoices({
@@ -338,7 +337,8 @@ describe("updateHateChoices", () => {
         userId: HOME,
         choices: [{ victimPlayerId: "a1", keyword: "Zombie" }],
       }),
-    ).rejects.toMatchObject({ code: "hate_wrong_side" });
+    ).resolves.toBeDefined();
+    expect(writtenHateChoices()).toContain("Zombie");
   });
 
   // Un coach qui possède les DEUX équipes choisit aussi pour l'extérieur :

@@ -112,7 +112,7 @@ function preMatchBody(): Record<string, unknown> {
 }
 
 describe("avant-match — coups de pouce par côté", () => {
-  it("un coach n'envoie que ses coups de pouce", async () => {
+  it("un coach envoie uniquement le côté modifié", async () => {
     serve(sheetResponse("home"));
     render(<MatchSheetPage />);
     fireEvent.click(await screen.findByTestId("tab-before"));
@@ -123,8 +123,8 @@ describe("avant-match — coups de pouce par côté", () => {
     expect(preMatchBody()).not.toHaveProperty("inducementsAway");
   });
 
-  it("le commissaire envoie les deux côtés", async () => {
-    serve(sheetResponse("commissioner"));
+  it.each(["home", "away", "commissioner"] as const)("%s peut saisir les deux côtés", async (role) => {
+    serve(sheetResponse(role));
     render(<MatchSheetPage />);
     fireEvent.click(await screen.findByTestId("tab-before"));
     fireEvent.change(screen.getByTestId("inducements-home-add"), { target: { value: "wizard" } });

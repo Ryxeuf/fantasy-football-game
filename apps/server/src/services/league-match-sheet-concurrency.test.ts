@@ -183,14 +183,14 @@ describe.runIf(process.env.MATCH_SHEET_DB_TEST === "1")(
       await createMatchSheet(match.homeInput);
       await Promise.all([
         updatePostMatch({
-          ...match.homeInput,
+          ...match.awayInput,
           payload: {
             winningsHomeManual: 40_000,
             base: { winningsHomeManual: null },
           },
         }),
         updatePostMatch({
-          ...match.awayInput,
+          ...match.homeInput,
           payload: {
             winningsAwayManual: 50_000,
             base: { winningsAwayManual: null },

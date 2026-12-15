@@ -389,7 +389,7 @@ describe("updateRaisedDead", () => {
     });
   });
 
-  it("refuse le coach adverse (raise_dead_wrong_side) mais accepte le commissaire", async () => {
+  it("accepte le coach adverse et le commissaire", async () => {
     mockMatch();
     await expect(
       updateRaisedDead({
@@ -398,14 +398,14 @@ describe("updateRaisedDead", () => {
         side: "home",
         victimId: "a1",
       }),
-    ).rejects.toMatchObject({ code: "raise_dead_wrong_side" });
+    ).resolves.toBeDefined();
     await updateRaisedDead({
       pairingId: "pair-1",
       userId: COMMISH,
       side: "home",
       victimId: "a1",
     });
-    expect(mockPrisma.leagueMatchSheet.update).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.leagueMatchSheet.update).toHaveBeenCalledTimes(2);
   });
 
   it("refuse un tiers (forbidden)", async () => {
