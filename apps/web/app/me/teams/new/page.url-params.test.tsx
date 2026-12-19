@@ -8,7 +8,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { render, screen, waitFor } from "@testing-library/react";
+import { apiRequest } from "../../../lib/api-client";
+import { act, render, screen, waitFor } from "@testing-library/react";
 
 
 vi.mock("next/navigation", () => ({
@@ -28,6 +29,7 @@ import { LanguageProvider } from "../../../contexts/LanguageContext";
 
 const ROSTERS = [
   { slug: "skaven", name: "Skavens" },
+  { slug: "underworld", name: "Bas-Fonds" },
   { slug: "goblin", name: "Gobelins" },
 ];
 
@@ -123,4 +125,24 @@ describe("Builder — paramètres d'URL", () => {
       /useEffect\(\(\) => \{\s*const params = readBuilderParams\(\s*window\.location\.search,?\s*\);/,
     );
   });
+});
+
+it("conserve les Bas-Fonds si les Skavens par défaut arrivent en dernier", async () => {
+  const response = (slug: string) => ({
+    roster: { positions: [{ slug, displayName: slug, min: 0, max: 16, cost: 40, skills: "" }] },
+  });
+  let resolveSlow!: (data: ReturnType<typeof response>) => void;
+  const slow = new Promise<ReturnType<typeof response>>(resolve => { resolveSlow = resolve; });
+  vi.mocked(apiRequest).mockImplementation(async (path) =>
+    String(path).includes("/skaven") ? slow : response("underworld_gobelin_des_bas_fond"),
+  );
+  try {
+    renderAt("?roster=underworld");
+    await screen.findAllByText("underworld_gobelin_des_bas_fond");
+    await act(async () => { resolveSlow(response("skaven_rat_des_clans_skaven")); });
+    expect(screen.queryAllByText("skaven_rat_des_clans_skaven")).toHaveLength(0);
+    expect(screen.getAllByText("underworld_gobelin_des_bas_fond").length).toBeGreaterThan(0);
+  } finally {
+    vi.mocked(apiRequest).mockResolvedValue({ roster: { positions: [], specialRules: [] } });
+  }
 });

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { apiRequest } from "../../../../lib/api-client";
+import CommissionerRosterEditor from "../../../../components/CommissionerRosterEditor";
 import TeamRosterPanel, {
   type RosterPlayer,
   type RosterTeam,
@@ -109,6 +110,14 @@ export default function LeagueTeamRosterPage() {
           {error}
         </p>
       ) : data ? (
+        <>
+        {data.viewerIsCommissioner && (
+          <CommissionerRosterEditor
+            base={`/leagues/${leagueId}/teams/${teamId}`}
+            players={data.players}
+            onSaved={() => setRefreshKey(k => k + 1)}
+          />
+        )}
         <TeamRosterPanel
           testId="league-roster-page"
           team={data.team}
@@ -117,6 +126,7 @@ export default function LeagueTeamRosterPage() {
           removingPlayerId={removingPlayerId}
           onRemoveDeadPlayer={(p) => void handleRemoveDeadPlayer(p)}
         />
+        </>
       ) : null}
     </main>
   );

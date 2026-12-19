@@ -35,6 +35,7 @@ interface TeamValuePlayerRow {
   dead?: boolean | null;
   firedAt?: Date | null;
   missNextMatch?: boolean | null;
+  valueOverride?: number | null;
   advancements?: string | null;
 }
 
@@ -261,7 +262,7 @@ export function buildTeamValueData(
         );
       } catch { /* ignore parse errors */ }
       return {
-        cost: baseCost + advSurcharge,
+        cost: player.valueOverride ?? (baseCost + advSurcharge),
         // VEA = VE - valeur des joueurs absents : un joueur qui rate le
         // prochain match (missNextMatch, blessure "Absent") compte dans
         // la VE mais est exclu de la VEA.
@@ -349,7 +350,7 @@ export async function computePlayerValuesFor(
   alive.forEach((player, index) => {
     const valued = data.players[index];
     if (!player.id || !valued) return;
-    const hireCost = valued.hireCost ?? valued.cost;
+    const hireCost = Math.min(valued.hireCost ?? valued.cost, valued.cost);
     out[player.id] = {
       hireCost,
       advancementsCost: valued.cost - hireCost,

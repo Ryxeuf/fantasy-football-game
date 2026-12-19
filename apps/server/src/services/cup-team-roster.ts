@@ -152,6 +152,7 @@ export interface CupRosterPlayerView {
 }
 
 export interface CupRosterView {
+  readonly viewerIsCommissioner?: boolean;
   readonly cup: { readonly id: string; readonly name: string };
   /** `registration` = roster d'inscription ; `live` = repli équipe en direct. */
   readonly source: "registration" | "live";
@@ -253,7 +254,7 @@ export function buildCupRosterView(input: BuildCupRosterViewInput): CupRosterVie
           advancements: p.advancements ?? null,
           spp: p.spp,
           dead: false,
-          value: meta.playerValue(p.position, p.advancements),
+          value: p.valueOverride ?? meta.playerValue(p.position, p.advancements),
           note: null,
         },
         statsOf(p.id, p.name),
@@ -319,13 +320,14 @@ export function buildCupRosterView(input: BuildCupRosterViewInput): CupRosterVie
  * inscrite (404 côté route : rien à consulter).
  */
 export async function loadCupTeamRosterView(input: {
+  readonly viewerId?: string;
   readonly cupId: string;
   readonly teamId: string;
 }): Promise<CupRosterView> {
   const cup = (await prisma.cup.findUnique({
     where: { id: input.cupId },
-    select: { id: true, name: true },
-  })) as { id: string; name: string } | null;
+    select: { id: true, name: true, creatorId: true },
+  })) as { id: string; name: string; creatorId: string } | null;
   if (!cup) throw new CupTeamRosterError("cup_not_found", "Coupe introuvable");
 
   const participant = (await prisma.cupParticipant.findFirst({
@@ -403,8 +405,8 @@ export async function loadCupTeamRosterView(input: {
     regionalLeague: team.regionalLeague ?? null,
   });
 
-  return buildCupRosterView({
-    cup,
+  const view = buildCupRosterView({
+    cup: { id: cup.id, name: cup.name },
     team: {
       id: team.id,
       name: team.name,
@@ -419,4 +421,5 @@ export async function loadCupTeamRosterView(input: {
     tallies: cupTeamTallies(input.teamId, matches),
     meta,
   });
+  return { ...view, viewerIsCommissioner: !!input.viewerId && input.viewerId === cup.creatorId };
 }
