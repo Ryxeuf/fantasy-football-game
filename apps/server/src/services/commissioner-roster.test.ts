@@ -161,6 +161,17 @@ describe.runIf(
               },
             }),
           ).toBe(1);
+          expect(
+            await prisma.teamAuditEvent.count({
+              where: {
+                teamId,
+                entityId: player.id,
+                actorUserId: creatorId,
+                actorRole: "commissioner",
+                action: "commissioner.team.roster",
+              },
+            }),
+          ).toBe(kind === "league" ? 1 : 0);
           await commissionerRoster(target, { ...current, valueOverride: null });
           expect((await read()).valueOverride).toBeNull();
           throw rollback;

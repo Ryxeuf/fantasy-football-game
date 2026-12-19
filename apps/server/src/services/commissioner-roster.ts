@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { captureTeamState, recordTeamAudit } from "./team-audit";
 import { recordAdminAction } from "./audit-log";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -197,6 +198,7 @@ export async function commissionerRoster(target: Target, body?: unknown) {
       });
       if (!result.count) conflict();
     } else {
+      const beforeTeam = await captureTeamState(prisma, teamId);
       const result = await prisma.teamPlayer.updateMany({
         where: {
           id: playerId,
@@ -211,6 +213,19 @@ export async function commissionerRoster(target: Target, body?: unknown) {
       });
       if (!result.count) conflict();
       await updateTeamValues(prisma, teamId);
+      await recordTeamAudit(prisma, {
+        teamId,
+        action: "commissioner.team.roster",
+        entity: "TeamPlayer",
+        entityId: playerId,
+        actor: { userId, role: "commissioner" },
+        before: beforeTeam,
+        details: {
+          leagueId: competitionId,
+          beforeState: before,
+          afterState: { ...fields, skills },
+        },
+      });
     }
     await recordAdminAction(prisma, {
       userId,

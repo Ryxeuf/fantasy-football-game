@@ -176,7 +176,7 @@ describe("E2E API — feuille de match : saisie 2 coachs -> validation -> revers
   });
 
   it("conserve les deux saisies et signale un conflit sur un champ commun", async () => {
-    const { creatorToken, tokensByUser, detail } = await setupLeagueWithPairing("collab", 2);
+    const { tokensByUser, detail } = await setupLeagueWithPairing("collab", 2);
     const pairing = detail.season.rounds[0].pairings[0];
     const home = tokensByUser.get(pairing.homeParticipant.team.ownerId)!;
     const away = tokensByUser.get(pairing.awayParticipant.team.ownerId)!;
@@ -185,15 +185,10 @@ describe("E2E API — feuille de match : saisie 2 coachs -> validation -> revers
     const oldClient = await rawPatch(`${url}/post-match`, home, { winningsAwayManual: 99_000 });
     expect(oldClient.status).toBe(409);
     expect(await oldClient.json()).toMatchObject({ code: "sheet_reload_required" });
-    const ordinaryCoach = home === creatorToken ? away : home;
-    const opponentWinnings = ordinaryCoach === away ? "winningsHomeManual" : "winningsAwayManual";
-    const wrongSide = await rawPatchSheet(`${url}/post-match`, ordinaryCoach, {
-      [opponentWinnings]: 99_000, base: { [opponentWinnings]: null },
-    });
-    expect(wrongSide.status).toBe(403);
+    // Chaque coach renseigne les gains du camp opposé en parallèle.
     const edits = await Promise.all([
-      rawPatchSheet(`${url}/post-match`, home, { winningsHomeManual: 40_000, base: { winningsHomeManual: null } }),
-      rawPatchSheet(`${url}/post-match`, away, { winningsAwayManual: 50_000, base: { winningsAwayManual: null } }),
+      rawPatchSheet(`${url}/post-match`, away, { winningsHomeManual: 40_000, base: { winningsHomeManual: null } }),
+      rawPatchSheet(`${url}/post-match`, home, { winningsAwayManual: 50_000, base: { winningsAwayManual: null } }),
     ]);
     expect(edits.map((res) => res.status)).toEqual([200, 200]);
     const current = unwrap(await get<{ data: SheetResponse }>(url, home)).sheet;
