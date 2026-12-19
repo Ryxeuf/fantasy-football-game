@@ -589,6 +589,8 @@ model TeamPlayer {
   missNextMatch    Boolean @default(false) // Must sit out next match (seriously_hurt+)
 
   // Advancement tracking (level-up history)
+  /// Valeur totale fixée par le commissaire (po). Null rétablit le calcul automatique.
+  valueOverride Int?
   advancements String @default("[]") // JSON array of PlayerAdvancement objects
 
   // Player death tracking

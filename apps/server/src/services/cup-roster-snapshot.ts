@@ -35,6 +35,7 @@ export interface SnapshotPlayer {
   readonly skills: string;
   readonly spp: number;
   /** JSON string des advancements (tel que stocké sur TeamPlayer). */
+  readonly valueOverride?: number | null;
   readonly advancements: string;
 }
 
@@ -103,6 +104,7 @@ export interface TeamForSnapshot {
     av: number;
     skills: string;
     spp: number;
+    valueOverride?: number | null;
     advancements: string;
   }>;
   readonly starPlayers: ReadonlyArray<{ starPlayerSlug: string; cost: number }>;
@@ -145,6 +147,7 @@ export function buildRosterSnapshot(
       av: p.av,
       skills: p.skills,
       spp: p.spp,
+      ...(p.valueOverride != null ? { valueOverride: p.valueOverride } : {}),
       advancements: p.advancements,
     })),
     starPlayers: team.starPlayers.map((sp) => ({

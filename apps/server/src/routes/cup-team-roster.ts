@@ -10,6 +10,7 @@
  * classement, tops par joueur). Une équipe non inscrite est un 404.
  */
 
+import { rosterHandler } from "./commissioner-roster";
 import { Router } from "express";
 import type { Response } from "express";
 import { authUser, type AuthenticatedRequest } from "../middleware/authUser";
@@ -31,6 +32,7 @@ export async function handleGetCupTeamRoster(
   }
   try {
     const view = await loadCupTeamRosterView({
+      viewerId: req.user.id,
       cupId: req.params.id,
       teamId: req.params.teamId,
     });
@@ -53,5 +55,8 @@ router.get(
   requireVisibleCup(),
   handleGetCupTeamRoster,
 );
+
+router.get("/:id/teams/:teamId/players/:playerId/correction", authUser, requireVisibleCup(), rosterHandler("cup"));
+router.patch("/:id/teams/:teamId/players/:playerId/correction", authUser, requireVisibleCup(), rosterHandler("cup"));
 
 export default router;

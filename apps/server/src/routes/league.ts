@@ -7,6 +7,7 @@
  * service — les handlers s'occupent de l'auth, du parse et du format.
  */
 
+import { rosterHandler } from "./commissioner-roster";
 import { Router } from "express";
 import type { Response } from "express";
 import {
@@ -1781,6 +1782,7 @@ export async function handleGetLeagueTeamRoster(
         missNextMatch: true,
         nigglingInjuries: true,
         // Valeur du joueur = cout de base + surcout des ameliorations.
+        valueOverride: true,
         advancements: true,
         maReduction: true,
         stReduction: true,
@@ -1801,6 +1803,7 @@ export async function handleGetLeagueTeamRoster(
       matchesPlayed: number;
       missNextMatch: boolean;
       nigglingInjuries: number;
+      valueOverride?: number | null;
       advancements: string | null;
       maReduction: number;
       stReduction: number;
@@ -1868,7 +1871,7 @@ export async function handleGetLeagueTeamRoster(
       const career = careers.get(p.id);
       return {
         ...p,
-        value: view.playerValue(p.position, s?.advancements ?? null),
+        value: s?.valueOverride ?? view.playerValue(p.position, s?.advancements ?? null),
         // Brut : l'écran signale d'un dé les compétences tirées au hasard.
         advancements: s?.advancements ?? null,
         positionName: view.positionName(p.position),
@@ -3532,6 +3535,9 @@ router.get(
 );
 
 // Lot I — edition ex-post des equipes par le commissaire.
+router.get("/:leagueId/teams/:teamId/players/:playerId/correction", authUser, rosterHandler("league"));
+router.patch("/:leagueId/teams/:teamId/players/:playerId/correction", authUser, rosterHandler("league"));
+
 router.get("/:leagueId/teams/:teamId/roster", authUser, handleGetTeamForEdit);
 router.post(
   "/:leagueId/teams/:teamId/players/:playerId/spp",

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { apiRequest } from "../../../../lib/api-client";
 import { dynamicRoute } from "../../../../lib/typed-route";
+import CommissionerRosterEditor from "../../../../components/CommissionerRosterEditor";
 import TeamRosterPanel, {
   formatGold,
   type RosterPlayer,
@@ -16,6 +17,7 @@ import TeamRosterPanel, {
 // que rejoue chaque rencontre de la coupe.
 
 interface CupRosterResponse {
+  viewerIsCommissioner?: boolean;
   cup: { id: string; name: string };
   /** `registration` = roster d'inscription ; `live` = repli équipe en direct. */
   source: "registration" | "live";
@@ -59,6 +61,7 @@ export default function CupTeamRosterPage() {
   const cupId = typeof params.id === "string" ? params.id : "";
   const teamId = typeof params.teamId === "string" ? params.teamId : "";
 
+  const [refreshKey, setRefreshKey] = useState(0);
   const [data, setData] = useState<CupRosterResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -81,7 +84,7 @@ export default function CupTeamRosterPage() {
     return () => {
       cancelled = true;
     };
-  }, [cupId, teamId]);
+  }, [cupId, teamId, refreshKey]);
 
   const inducements = data?.inducements ?? [];
 
@@ -104,6 +107,14 @@ export default function CupTeamRosterPage() {
           {error}
         </p>
       ) : data ? (
+        <>
+        {data.viewerIsCommissioner && (
+          <CommissionerRosterEditor
+            base={`/cup/${cupId}/teams/${teamId}`}
+            players={data.players}
+            onSaved={() => setRefreshKey(k => k + 1)}
+          />
+        )}
         <TeamRosterPanel
           testId="cup-roster-page"
           competition="cup"
@@ -135,6 +146,7 @@ export default function CupTeamRosterPage() {
             </section>
           ) : null}
         </TeamRosterPanel>
+        </>
       ) : null}
     </main>
   );

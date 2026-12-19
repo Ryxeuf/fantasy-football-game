@@ -264,19 +264,15 @@ describe("E2E API — Trait Contagieux : du blocage mortel au recrutement au pri
       victimId: fouled.id,
     });
     expect(fromFoul.status).toBe(400);
-    // Le coach skaven ne relève pas pour l'autre camp… ni pour le sien.
-    const wrongCoach = await rawPatch(raiseUrl, s.ratToken, {
-      side: s.side,
-      victimId: victim.id,
-    });
-    expect(wrongCoach.status).toBe(403);
+    // Le coach adverse peut saisir le choix pour le camp éligible.
+    // Son propre camp reste soumis à la règle de recrutement.
     const noRule = await rawPatch(raiseUrl, s.ratToken, {
       side: s.otherSide,
       victimId: rotter.id,
     });
     expect(noRule.status).toBe(409);
 
-    const raise = await rawPatch(raiseUrl, s.plagueToken, {
+    const raise = await rawPatch(raiseUrl, s.ratToken, {
       side: s.side,
       victimId: victim.id,
     });

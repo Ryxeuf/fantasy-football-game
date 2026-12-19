@@ -112,6 +112,24 @@ function preMatchBody(): Record<string, unknown> {
 }
 
 describe("avant-match — coups de pouce par côté", () => {
+  it("permet chaque quantité de cheerleaders sans forcer le maximum", async () => {
+    const response = sheetResponse("home");
+    response.reference.inducements.home.push({
+      slug: "cheerleaders", name: "Cheerleaders", cost: 5_000, maxQuantity: 5,
+    });
+    serve(response);
+    render(<MatchSheetPage />);
+    fireEvent.click(await screen.findByTestId("tab-before"));
+    fireEvent.change(screen.getByTestId("inducements-home-add"), { target: { value: "cheerleaders" } });
+    const quantity = screen.getByLabelText("Quantité — Cheerleaders") as HTMLSelectElement;
+    for (const value of ["2", "5", "1", "4", "3"]) {
+      fireEvent.change(quantity, { target: { value } });
+      expect(quantity.value).toBe(value);
+    }
+    fireEvent.click(screen.getByTestId("save-pre-match"));
+    await waitFor(() => expect(preMatchBody()).toHaveProperty("inducementsHome.0.qty", 3));
+  });
+
   it("un coach envoie uniquement le côté modifié", async () => {
     serve(sheetResponse("home"));
     render(<MatchSheetPage />);
@@ -129,10 +147,11 @@ describe("avant-match — coups de pouce par côté", () => {
     fireEvent.click(await screen.findByTestId("tab-before"));
     fireEvent.change(screen.getByTestId("inducements-home-add"), { target: { value: "wizard" } });
     fireEvent.change(screen.getByTestId("inducements-away-add"), { target: { value: "bribe" } });
+    fireEvent.change(screen.getByLabelText("Quantité — Pot-de-vin"), { target: { value: "2" } });
     fireEvent.click(screen.getByTestId("save-pre-match"));
     await waitFor(() => expect(preMatchBody()).toBeTruthy());
     expect(preMatchBody()).toHaveProperty("inducementsHome");
-    expect(preMatchBody()).toHaveProperty("inducementsAway");
+    expect(preMatchBody()).toHaveProperty("inducementsAway.0.qty", 2);
   });
 });
 

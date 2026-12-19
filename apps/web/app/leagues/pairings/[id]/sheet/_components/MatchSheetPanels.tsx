@@ -1123,23 +1123,18 @@ function InducementEditor({
               )}
             </span>
             {maxQty > 1 ? (
-              <input
-                type="number"
-                min={1}
-                max={maxQty}
+              <select
+                aria-label={`Quantité — ${it.name}`}
                 value={it.qty}
-                onChange={(e) =>
-                  update(i, {
-                    qty: Math.max(
-                      1,
-                      Math.min(maxQty, Number(e.target.value) || 1),
-                    ),
-                  })
-                }
+                onChange={(e) => update(i, { qty: Number(e.target.value) })}
                 disabled={disabled}
                 title={`Quantité (max ${maxQty})`}
                 className="w-14 rounded border px-2 py-1 text-sm"
-              />
+              >
+                {Array.from({ length: maxQty }, (_, n) => (
+                  <option key={n + 1} value={n + 1}>{n + 1}</option>
+                ))}
+              </select>
             ) : (
               <span className="w-8 text-center text-xs text-slate-400">×1</span>
             )}

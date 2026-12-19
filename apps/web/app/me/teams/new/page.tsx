@@ -381,6 +381,7 @@ export default function NewTeamBuilder() {
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
     const lang = language === "en" ? "en" : "fr";
     // Passe par le proxy ISR taggé (`/api/builder-rosters`) plutôt qu'un fetch
     // direct vers l'API publique : pas de cache navigateur, fraîcheur pilotée
@@ -390,6 +391,7 @@ export default function NewTeamBuilder() {
     })
       .then((r) => r.json())
       .then((data) => {
+        if (cancelled) return;
         const rostersList = (data.rosters || []).map(
           (r: {
             slug: string;
@@ -422,18 +424,26 @@ export default function NewTeamBuilder() {
         }
       })
       .catch((err) => {
+        if (cancelled) return;
         console.error("Erreur lors du chargement des rosters:", err);
         setLoadingRosters(false);
       });
+    return () => { cancelled = true; };
   }, [language, ruleset]);
 
   useEffect(() => {
+    // Une réponse du roster par défaut peut arriver après celle du lien partagé.
+    let cancelled = false;
+    setPositions([]);
+    setSpecialRules([]);
+    setCounts({});
     const query = ruleset ? `?ruleset=${encodeURIComponent(ruleset)}` : "";
     apiRequest<{
       roster: { positions?: Position[]; specialRules?: RosterSpecialRule[] };
       ruleset: string;
     }>(`/team/rosters/${rosterId}${query}`)
       .then((d) => {
+        if (cancelled) return;
         const pos = d.roster.positions || [];
         setPositions(pos);
         setSpecialRules(d.roster.specialRules || []);
@@ -450,7 +460,10 @@ export default function NewTeamBuilder() {
         setCounts(init);
         if (useBase) baseCountsRef.current = null; // consommé une seule fois
       })
-      .catch(() => setError(t.teams.errorLoadingRoster));
+      .catch(() => {
+        if (!cancelled) setError(t.teams.errorLoadingRoster);
+      });
+    return () => { cancelled = true; };
   }, [rosterId, ruleset, t]);
 
   // Flow B — charge la config de la coupe et force le mode avancé + le ruleset.
