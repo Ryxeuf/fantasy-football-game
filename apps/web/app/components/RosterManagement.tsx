@@ -503,18 +503,7 @@ export default function RosterManagement({
                         {actions[String(h.after.action)] ?? "Correction joueur"}{" "}
                         · {h.userId}
                       </summary>
-                      {[h.before, h.after].map((v, i) => (
-                        <div key={i}>
-                          <strong>{i ? "Après" : "Avant"}</strong>
-                          <pre className="whitespace-pre-wrap break-all">
-                            {JSON.stringify(
-                              "value" in v ? v.value : v,
-                              null,
-                              2,
-                            )}
-                          </pre>
-                        </div>
-                      ))}
+                      <CorrectionDetails entry={h} />
                     </details>
                   ))
                 ) : (
@@ -523,6 +512,72 @@ export default function RosterManagement({
             </fieldset>
           )}
         </>
+      )}
+    </div>
+  );
+}
+
+const labels: Record<string, string> = {
+  ...resources,
+  apothecary: "Apothicaire",
+  name: "Nom",
+  number: "Numéro",
+  position: "Poste",
+  ma: "Mouvement",
+  st: "Force",
+  ag: "Agilité",
+  pa: "Passe",
+  av: "Armure",
+  spp: "PSP",
+  valueOverride: "Valeur forcée",
+  skills: "Compétences",
+  advancements: "Améliorations",
+  quantity: "Quantité",
+  unitCost: "Prix unitaire",
+  cost: "Prix",
+  starPlayerSlug: "Champion",
+  slug: "Référence",
+};
+function display(value: unknown) {
+  if (value == null || value === "") return "—";
+  if (typeof value === "boolean") return value ? "Oui" : "Non";
+  if (Array.isArray(value)) return value.join(", ") || "—";
+  return String(value);
+}
+function CorrectionDetails({ entry }: { entry: Data["history"][number] }) {
+  const values = (v: Record<string, unknown>) =>
+    ("value" in v ? (v.value ?? {}) : v) as Record<string, unknown>;
+  const before = values(entry.before),
+    after = values(entry.after);
+  const changes = Object.keys(labels).filter(
+    (k) => display(before[k]) !== display(after[k]),
+  );
+  return (
+    <div className="overflow-x-auto">
+      {typeof entry.after.playerId === "string" && (
+        <p>Joueur {entry.after.playerId}</p>
+      )}
+      {changes.length ? (
+        <table className="w-full text-left">
+          <thead>
+            <tr>
+              <th>Champ</th>
+              <th>Avant</th>
+              <th>Après</th>
+            </tr>
+          </thead>
+          <tbody>
+            {changes.map((k) => (
+              <tr key={k} className="border-t">
+                <th scope="row">{labels[k]}</th>
+                <td className="p-1">{display(before[k])}</td>
+                <td className="p-1">{display(after[k])}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p>Aucune valeur modifiée.</p>
       )}
     </div>
   );
