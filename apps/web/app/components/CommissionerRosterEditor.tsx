@@ -145,7 +145,7 @@ function PlayerForm({
                 name={key}
                 type="number"
                 min={key === "spp" ? 0 : 1}
-                max={key === "spp" ? 99999 : 10}
+                max={key === "spp" ? 99999 : key === "av" ? 2147483647 : 10}
                 required={key !== "pa"}
                 defaultValue={data.before[key] ?? ""}
                 placeholder="—"

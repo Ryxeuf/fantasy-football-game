@@ -7,7 +7,7 @@ vi.mock("../lib/api-client", () => ({ apiRequest: vi.fn() }));
 
 it("enregistre les corrections du joueur sélectionné puis recharge la fiche", async () => {
   const onSaved = vi.fn();
-  const stats = { ma: 7, st: 3, ag: 3, pa: 4, av: 8, spp: 10 };
+  const stats = { ma: 7, st: 3, ag: 3, pa: 4, av: 11, spp: 10 };
   const player = {
     ...stats,
     id: "p",

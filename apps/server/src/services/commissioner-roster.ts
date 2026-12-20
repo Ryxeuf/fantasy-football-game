@@ -23,7 +23,7 @@ const correction = z
     st: stat,
     ag: stat,
     pa: stat.nullable(),
-    av: stat,
+    av: z.number().int().positive().max(2147483647),
     spp: z.number().int().min(0).max(99999),
     valueOverride: z.number().int().min(0).max(10000000).nullable(),
     skills: z.array(z.string().min(1).max(120)).max(100),

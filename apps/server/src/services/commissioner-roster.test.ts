@@ -49,7 +49,7 @@ describe.runIf(
               st: 3,
               ag: 3,
               pa: 4,
-              av: 8,
+              av: 11,
               skills: "block",
               advancements: JSON.stringify([
                 { type: "primary", skillSlug: "block" },
@@ -129,6 +129,7 @@ describe.runIf(
             { status: 409 },
           );
           const current = await read();
+          expect(current.av).toBe(11);
           expect(current).toMatchObject({
             st: 4,
             pa: null,
