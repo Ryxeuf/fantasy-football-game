@@ -1115,7 +1115,7 @@ function InducementEditor({
       {list.map((it, i) => {
         const opt = optBySlug.get(it.slug);
         const maxQty = it.slug === "star_player" || !opt ? 1 :
-          Math.max(it.qty, opt.maxQuantity - purchased(it.slug) + it.qty);
+          Math.max(1, opt.maxQuantity - (purchased(it.slug) - it.qty));
         return (
           <div
             key={i}
@@ -1132,7 +1132,7 @@ function InducementEditor({
                 </span>
               )}
             </span>
-            {maxQty > 1 ? (
+            {maxQty > 1 || it.qty > 1 ? (
               <select
                 aria-label={`Quantité — ${it.name}`}
                 value={it.qty}
@@ -1141,6 +1141,7 @@ function InducementEditor({
                 title={`Quantité (max ${maxQty})`}
                 className="w-14 rounded border px-2 py-1 text-sm"
               >
+                {it.qty > maxQty && <option disabled value={it.qty}>{it.qty}</option>}
                 {Array.from({ length: maxQty }, (_, n) => (
                   <option key={n + 1} value={n + 1}>{n + 1}</option>
                 ))}
