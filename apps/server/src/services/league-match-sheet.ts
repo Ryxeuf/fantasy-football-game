@@ -1890,11 +1890,12 @@ export async function updatePreMatch(input: {
       };
       // A55 — le budget de l'underdog inclut la dépense adverse : on évalue
       // les deux sélections (payload prioritaire, sinon valeur déjà stockée).
-      const { budget } = await buildMatchSheetReference(
+      const { list: inducementList, pack } = await loadLeagueInducementRules(input.pairingId);
+      const { budget, inducements } = await buildMatchSheetReference(
         teams,
-        null,
+        inducementList,
         sheetInducementSpend(sheet as SheetInducementColumns, p),
-        null,
+        pack,
         new Set(),
         { kind: ctx.kind, inducementMode: ctx.rules.inducementMode },
       );
@@ -1903,9 +1904,8 @@ export async function updatePreMatch(input: {
       // dépendent des rosters / règles régionales, pas de l'allowlist).
       // Liste RÉSOLUE de la compétition : en ligue, celle du règlement bornée
       // par l'allowlist ; en coupe, celle du commissaire (ajouts compris).
-      const { list: inducementList } = await loadLeagueInducementRules(
-        input.pairingId,
-      );
+      assertQuantities(p.inducementsHome, inducements.home);
+      assertQuantities(p.inducementsAway, inducements.away);
       assertInducementsAllowed(
         p.inducementsHome,
         inducementList.allowed,
@@ -5262,6 +5262,22 @@ function assertStarsNotRegistered(
  * Star Players, slug "star_player"). No-op si `allowlist` est null (tous
  * autorisés) ou si la sélection est absente.
  */
+export function assertQuantities(selection: unknown, options: readonly InducementOption[]) {
+  if (!Array.isArray(selection)) return;
+  const totals = new Map<string, number>();
+  for (const { slug, qty = 1 } of selection) {
+    if (!Number.isSafeInteger(qty) || qty < 1)
+      throw new MatchSheetError("inducement_not_allowed", "Quantité incorrecte");
+    if (slug === "star_player") continue;
+    const option = options.find(o => o.slug === slug);
+    if (!option) continue; // achats historiques hors catalogue
+    const total = (totals.get(slug) ?? 0) + qty;
+    if (total > option.maxQuantity)
+      throw new MatchSheetError("inducement_not_allowed", option.name + " : maximum " + option.maxQuantity);
+    totals.set(slug, total);
+  }
+}
+
 function assertInducementsAllowed(
   selection: unknown,
   allowlist: readonly string[] | null,

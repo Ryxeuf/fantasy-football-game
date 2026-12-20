@@ -112,6 +112,31 @@ function preMatchBody(): Record<string, unknown> {
 }
 
 describe("avant-match — coups de pouce par côté", () => {
+  it.each(["league", "cup"])("conserve trois prières et trois cheerleaders en %s", async (kind) => {
+    const response = sheetResponse("commissioner");
+    response.competitionKind = kind;
+    response.reference.inducements.home.push({slug:"temp_agency_cheerleaders", name:"Cheerleaders", cost:5000, maxQuantity:5});
+    response.reference.inducements.away.push({slug:"prayers_to_nuffle", name:"Prières", cost:10000, maxQuantity:3});
+    serve(response);
+    const view = render(<MatchSheetPage />);
+    fireEvent.click(await screen.findByTestId("tab-before"));
+    for (const [side, slug, name] of [["home","temp_agency_cheerleaders","Cheerleaders"],["away","prayers_to_nuffle","Prières"]]) {
+      fireEvent.change(screen.getByTestId("inducements-"+side+"-add"), {target:{value:slug}});
+      fireEvent.change(screen.getByLabelText("Quantité — "+name), {target:{value:"3"}});
+    }
+    fireEvent.click(screen.getByTestId("save-pre-match"));
+    await waitFor(() => expect(preMatchBody()).toHaveProperty("inducementsHome.0.qty",3));
+    const body = preMatchBody();
+    expect(body.inducementsHome).toHaveLength(1);
+    expect(body.inducementsAway).toHaveLength(1);
+    Object.assign(response.sheet,body);
+    view.unmount();
+    render(<MatchSheetPage />);
+    fireEvent.click(await screen.findByTestId("tab-before"));
+    for (const name of ["Cheerleaders","Prières"])
+      expect((screen.getByLabelText("Quantité — "+name) as HTMLSelectElement).value).toBe("3");
+  });
+
   it("permet chaque quantité de cheerleaders sans forcer le maximum", async () => {
     const response = sheetResponse("home");
     response.reference.inducements.home.push({

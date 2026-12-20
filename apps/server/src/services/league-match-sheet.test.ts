@@ -5529,3 +5529,12 @@ describe("collectFatalFlighters", () => {
     expect(set.size).toBe(0);
   });
 });
+
+it("cumule les lignes d'un même coup de pouce avant de vérifier le plafond", async () => {
+  const { assertQuantities } = await import("./league-match-sheet");
+  const slug = "prayers_to_nuffle";
+  const options = [{ slug, name: "Prières", cost: 10000, maxQuantity: 3, description: "" }];
+  expect(() => assertQuantities([{ slug }, { slug, qty: 2 }], options)).not.toThrow();
+  for (const qty of [3, 0, 1.5, "2"])
+    expect(() => assertQuantities([{ slug }, { slug, qty }], options)).toThrow();
+});

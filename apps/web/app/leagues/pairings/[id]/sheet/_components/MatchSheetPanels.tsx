@@ -1025,6 +1025,9 @@ function InducementEditor({
   const update = (i: number, patch: Partial<Inducement>) =>
     onChange(list.map((it, idx) => (idx === i ? { ...it, ...patch } : it)));
 
+  // Les anciennes feuilles peuvent contenir plusieurs achats du même type.
+  const purchased = (slug: string) =>
+    list.reduce((sum, item) => sum + (item.slug === slug ? item.qty : 0), 0);
   const addPick = (value: string) => {
     if (!value) return;
     if (value.startsWith("star:")) {
@@ -1044,7 +1047,13 @@ function InducementEditor({
       }
     } else {
       const opt = optBySlug.get(value);
-      if (opt) {
+      if (opt && purchased(opt.slug) < opt.maxQuantity) {
+        const existing = list.findIndex(item => item.slug === opt.slug);
+        if (existing >= 0 && !opt.variableCost) {
+          update(existing, { qty: list[existing].qty + 1 });
+          setPick("");
+          return;
+        }
         onChange([
           ...list,
           { slug: opt.slug, name: opt.name, cost: opt.cost, qty: 1 },
@@ -1105,7 +1114,8 @@ function InducementEditor({
       )}
       {list.map((it, i) => {
         const opt = optBySlug.get(it.slug);
-        const maxQty = it.slug === "star_player" ? 1 : (opt?.maxQuantity ?? 1);
+        const maxQty = it.slug === "star_player" || !opt ? 1 :
+          Math.max(it.qty, opt.maxQuantity - purchased(it.slug) + it.qty);
         return (
           <div
             key={i}
@@ -1181,7 +1191,7 @@ function InducementEditor({
           <option value="">+ Ajouter un coup de pouce…</option>
           <optgroup label="Coups de pouce">
             {catalogue.map((o) => (
-              <option key={o.slug} value={o.slug}>
+              <option key={o.slug} value={o.slug} disabled={purchased(o.slug) >= o.maxQuantity}>
                 {o.name} — {formatGold(o.cost)}
               </option>
             ))}
