@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { apiRequest } from "../lib/api-client";
 import type { RosterPlayer } from "./TeamRosterPanel";
+import RosterManagement from "./RosterManagement";
 
 interface EditorData {
   revision: string;
@@ -40,6 +41,7 @@ export default function CommissionerRosterEditor({
   const player = players.find((p) => p.id === id);
   return (
     <section className="my-4 space-y-3 rounded-xl border border-amber-300 bg-white p-4">
+      <RosterManagement key={base} base={base} onSaved={onSaved} />
       <label className="block font-semibold">
         Corriger le roster · Commissaire
         <select

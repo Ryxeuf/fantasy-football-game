@@ -59,3 +59,56 @@ it("enregistre les corrections du joueur sélectionné puis recharge la fiche", 
     revision: "version",
   });
 });
+
+it("modifie les relances sans toucher à la trésorerie et affiche le tarif bretonnien", async () => {
+  const data = {
+    revision: "v1",
+    team: {
+      ruleset: "season_3",
+      treasury: 30000,
+      rerolls: 2,
+      players: [
+        {
+          number: 1,
+          name: "Yves",
+          position: "bretonnian_receveur_chevalier",
+          valueOverride: 95000,
+        },
+      ],
+      starPlayers: [],
+    },
+    positions: [
+      {
+        slug: "bretonnian_receveur_chevalier",
+        displayName: "Receveur",
+        cost: 90,
+      },
+    ],
+    history: [],
+    stars: [],
+    options: [],
+  };
+  vi.mocked(apiRequest).mockReset().mockResolvedValue(data);
+  const onSaved = vi.fn();
+  render(
+    <CommissionerRosterEditor
+      base="/cup/c/teams/t"
+      players={[]}
+      onSaved={onSaved}
+    />,
+  );
+  fireEvent.click(screen.getByText("Gérer le roster"));
+  expect(await screen.findByText(/base S3 attendue/)).toBeTruthy();
+  fireEvent.click(screen.getByText("Staff et ressources"));
+  fireEvent.change(screen.getByLabelText("Relances"), {
+    target: { value: "4" },
+  });
+  fireEvent.click(screen.getByText("Enregistrer les ressources"));
+  await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+  const [url, init] = vi.mocked(apiRequest).mock.calls[1];
+  expect(url).toBe("/cup/c/teams/t/correction");
+  expect(JSON.parse(String(init?.body))).toMatchObject({
+    revision: "v1",
+    change: { action: "staff", rerolls: 4, treasury: 30000 },
+  });
+});
