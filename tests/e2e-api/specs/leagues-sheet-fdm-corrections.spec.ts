@@ -84,6 +84,7 @@ interface TeamDetailDTO {
 }
 
 interface Ctx {
+  leagueId: string;
   seasonId: string;
   /** Jeton de chaque coach de la saison, par `ownerId` d'équipe. */
   tokensByUser: Map<string, string>;
@@ -174,6 +175,7 @@ async function setupPairing(
   );
   const pairing = detail.season.rounds[0].pairings[0];
   return {
+    leagueId: league.id,
     seasonId: season.id,
     tokensByUser: tokens,
     pairingId: pairing.id,
@@ -289,12 +291,33 @@ describe("E2E API — corrections FDM", () => {
     expect(res.status).toBe(400);
   });
 
-  // A156 — un Star Player engagé JOUE le match : il doit être proposé aux
-  // évènements, donc figurer dans la charge utile de la feuille.
-  it("un Star Player engagé est exposé comme joueur de la feuille et peut marquer", async () => {
-    const ctx = await setupPairing("star", { distinctValues: true });
-    const url = sheetUrl(ctx.pairingId);
+  it("réserve les corrections au commissaire et rejette une révision périmée", async () => {
+    const ctx = await setupPairing("correction");
+    const path = `/leagues/${ctx.leagueId}/teams/${ctx.homeTeamId}/correction`;
+    const load = async () => unwrap(await get<{ data: {
+      revision: string;
+      team: { players: SheetPlayer[] };
+      history: unknown[];
+    } }>(path, ctx.commissionerToken));
+    const { revision, team } = await load();
+    const first = team.players[0];
+    const change = {
+      action: "identity", name: "Nouveau nom", playerId: first.id,
+      number: first.number, position: first.position,
+    };
+    const other = ctx.homeToken === ctx.commissionerToken ? ctx.awayToken : ctx.homeToken;
+    const save = (token: string) => rawPatch(path, token, {revision, change});
+    expect((await save(other)).status).toBe(403);
+    const saved = await save(ctx.commissionerToken);
+    expect(saved.status, await bodyOf(saved)).toBe(200);
+    expect((await save(ctx.commissionerToken)).status).toBe(409);
+    const after = await load();
+    expect(after.team.players[0].name).toBe(change.name);
+    expect(after.history).toHaveLength(1);
+  });
 
+  async function openWithTreasury(ctx: Ctx) {
+    const url = sheetUrl(ctx.pairingId);
     // Le budget de coups de pouce est borné par petty cash + trésorerie, et
     // la trésorerie est FIGÉE à l'ouverture de la feuille : le « coup de
     // mécène » (100 000 po) se joue donc AVANT de l'ouvrir.
@@ -312,6 +335,35 @@ describe("E2E API — corrections FDM", () => {
     expect(played.status, await bodyOf(played)).toBe(200);
 
     await post(url, ctx.homeToken, {});
+  }
+
+  it("relit trois cheerleaders et trois prières sans retour à cinq ou à un", async () => {
+    const ctx = await setupPairing("quantites", { distinctValues: true });
+    const url = sheetUrl(ctx.pairingId);
+    await openWithTreasury(ctx);
+    const purchases = [
+      { slug: "temp_agency_cheerleaders", name: "Cheerleaders", cost: 5000, qty: 3 },
+      { slug: "prayers_to_nuffle", name: "Prières", cost: 10000, qty: 3 },
+    ];
+    const saved = await rawPatchSheet(url + "/pre-match", ctx.homeToken, {
+      inducementsHome: purchases,
+    });
+    expect(saved.status, await bodyOf(saved)).toBe(200);
+    const read = unwrap(await get<{ data: SheetResponse }>(url, ctx.homeToken));
+    expect(read.sheet).toMatchObject({ inducementsHome: purchases });
+    const excess = await rawPatchSheet(url + "/pre-match", ctx.homeToken, {
+      inducementsHome: [...purchases, { ...purchases[1], qty: 1 }],
+    });
+    expect(excess.status, await bodyOf(excess)).toBe(400);
+  });
+
+  // A156 — un Star Player engagé JOUE le match : il doit être proposé aux
+  // évènements, donc figurer dans la charge utile de la feuille.
+  it("un Star Player engagé est exposé comme joueur de la feuille et peut marquer", async () => {
+    const ctx = await setupPairing("star", { distinctValues: true });
+    const url = sheetUrl(ctx.pairingId);
+
+    await openWithTreasury(ctx);
     const pre = await rawPatchSheet(`${url}/pre-match`, ctx.homeToken, {
       inducementsHome: [
         {

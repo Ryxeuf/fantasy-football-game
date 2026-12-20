@@ -1,4 +1,10 @@
-import { Prisma } from "@prisma/client";
+import {
+  conflict,
+  rosterAccess,
+  CorrectionError,
+  type Target,
+} from "./commissioner-access";
+export { CorrectionError } from "./commissioner-access";
 import { captureTeamState, recordTeamAudit } from "./team-audit";
 import { recordAdminAction } from "./audit-log";
 import { createHash } from "node:crypto";
@@ -9,11 +15,7 @@ import {
   computeTeamValueBreakdownFor,
   updateTeamValues,
 } from "../utils/team-values";
-import {
-  captureRosterSnapshot,
-  parseRosterSnapshot,
-  type SnapshotPlayer,
-} from "./cup-roster-snapshot";
+import { type SnapshotPlayer } from "./cup-roster-snapshot";
 
 const stat = z.number().int().min(1).max(10);
 const correction = z
@@ -23,36 +25,12 @@ const correction = z
     st: stat,
     ag: stat,
     pa: stat.nullable(),
-    av: stat,
+    av: z.number().int().positive().max(2147483647),
     spp: z.number().int().min(0).max(99999),
     valueOverride: z.number().int().min(0).max(10000000).nullable(),
     skills: z.array(z.string().min(1).max(120)).max(100),
   })
   .strict();
-
-export class CorrectionError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
-
-interface Target {
-  kind: "league" | "cup";
-  competitionId: string;
-  teamId: string;
-  playerId: string;
-  userId: string;
-}
-
-function conflict(): never {
-  throw new CorrectionError(
-    409,
-    "Roster modifié entre-temps. Rechargez la fiche.",
-  );
-}
 
 function editable(p: SnapshotPlayer) {
   const { ma, st, ag, pa, av, spp } = p;
@@ -75,39 +53,10 @@ export async function commissionerRoster(target: Target, body?: unknown) {
   const { kind, competitionId, teamId, playerId, userId } = target;
   const cup = kind === "cup";
   return inPrismaTransaction(prisma, async () => {
-    const competition = await prisma[kind].findUnique({
-      where: { id: competitionId },
-      select: { creatorId: true },
-    });
-    if (!competition || competition.creatorId !== userId)
-      throw new CorrectionError(403, "Accès réservé au commissaire");
-
-    const participant = cup
-      ? await prisma.cupParticipant.findFirst({
-          where: { cupId: competitionId, teamId, team: { deletedAt: null } },
-          select: { id: true, rosterSnapshot: true },
-        })
-      : await prisma.leagueParticipant.findFirst({
-          where: {
-            season: { leagueId: competitionId },
-            teamId,
-            status: "active",
-            team: { deletedAt: null },
-          },
-          select: { id: true },
-        });
-    if (!participant)
-      throw new CorrectionError(404, "Équipe non inscrite ou supprimée");
-
-    // Une ancienne inscription sans copie est figée au premier enregistrement.
-    const raw = participant.rosterSnapshot;
-    const snapshot = !cup
-      ? null
-      : raw == null
-        ? await captureRosterSnapshot(teamId)
-        : parseRosterSnapshot(raw);
-    if (cup && !snapshot)
-      throw new CorrectionError(409, "Inscription illisible");
+    const { participant, snapshot, saveSnapshot } = await rosterAccess(
+      target,
+      body !== undefined,
+    );
     const player: SnapshotPlayer | undefined = snapshot
       ? snapshot.players.find(
           (p) => (p.id ?? `snapshot-${p.number}`) === playerId,
@@ -133,7 +82,15 @@ export async function commissionerRoster(target: Target, body?: unknown) {
     const before = editable(player);
     const revision = createHash("sha256")
       .update(
-        JSON.stringify([target, participant.id, before, player.advancements]),
+        JSON.stringify([
+          target,
+          participant.id,
+          before,
+          player.advancements,
+          player.name,
+          player.number,
+          player.position,
+        ]),
       )
       .digest("hex");
     if (body === undefined) return { before, revision, catalogue };
@@ -182,21 +139,7 @@ export async function commissionerRoster(target: Target, body?: unknown) {
         currentValue:
           snapshot.currentValue + newCost.currentValue - oldCost.currentValue,
       };
-      const result = await prisma.cupParticipant.updateMany({
-        where: {
-          id: participant.id,
-          cupId: competitionId,
-          teamId,
-          rosterSnapshot:
-            process.env.TEST_SQLITE === "1"
-              ? raw
-              : {
-                  equals: raw ?? Prisma.DbNull,
-                },
-        },
-        data: { rosterSnapshot: JSON.stringify(updated) },
-      });
-      if (!result.count) conflict();
+      await saveSnapshot(updated);
     } else {
       const beforeTeam = await captureTeamState(prisma, teamId);
       const result = await prisma.teamPlayer.updateMany({

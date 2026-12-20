@@ -1,3 +1,4 @@
+import { manageRoster } from "./commissioner-management";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { prisma } from "../prisma";
@@ -49,7 +50,7 @@ describe.runIf(
               st: 3,
               ag: 3,
               pa: 4,
-              av: 8,
+              av: 11,
               skills: "block",
               advancements: JSON.stringify([
                 { type: "primary", skillSlug: "block" },
@@ -129,6 +130,7 @@ describe.runIf(
             { status: 409 },
           );
           const current = await read();
+          expect(current.av).toBe(11);
           expect(current).toMatchObject({
             st: 4,
             pa: null,
@@ -174,6 +176,105 @@ describe.runIf(
           ).toBe(kind === "league" ? 1 : 0);
           await commissionerRoster(target, { ...current, valueOverride: null });
           expect((await read()).valueOverride).toBeNull();
+          await expect(
+            manageRoster({ ...target, userId: "other" }),
+          ).rejects.toMatchObject({ status: 403 });
+          await prisma.starPlayer.create({
+            data: {
+              slug: uid,
+              displayName: uid,
+              ruleset: "season_3",
+              cost: 120000,
+              ma: 6,
+              st: 3,
+              ag: 3,
+              av: 9,
+            },
+          });
+          const load = async () => {
+            const result = await manageRoster(target);
+            if (!result.team) throw new Error("Équipe absente");
+            return result;
+          };
+          const save = async (change: unknown) =>
+            manageRoster(target, { revision: (await load()).revision, change });
+          const initial = await load();
+          const add = {
+            action: "add",
+            name: "Deux",
+            position: player.position,
+            number: 2,
+          };
+          await expect(save({ ...add, number: 1 })).rejects.toMatchObject({
+            status: 400,
+          });
+          await save(add);
+          await expect(
+            manageRoster(target, { revision: initial.revision, change: add }),
+          ).rejects.toMatchObject({ status: 409 });
+          const added = (await load()).team;
+          expect(added.players).toHaveLength(2);
+          expect(added.teamValue).toBe(initial.team.teamValue + 50000);
+          const playerId = added.players[1].id;
+          await save({
+            ...add,
+            action: "identity",
+            playerId,
+            number: 3,
+            name: "Trois",
+          });
+          expect((await load()).team.players[1].name).toBe("Trois");
+          await save({ action: "remove", playerId });
+          await save({
+            action: "staff",
+            treasury: 30000,
+            initialBudget: 1100000,
+            startingPspPool: 10,
+            rerolls: 4,
+            assistants: 2,
+            cheerleaders: 3,
+            apothecary: true,
+            dedicatedFans: 2,
+          });
+          await save({ action: "star", slug: uid, selected: true });
+          await save({
+            action: "inducement",
+            slug: "prayers_to_nuffle",
+            quantity: 3,
+          });
+          const edited = await load();
+          expect(edited.history).toHaveLength(8);
+          expect(edited.team).toMatchObject({
+            rerolls: 4,
+            treasury: 30000,
+            starPlayers: [{ starPlayerSlug: uid }],
+            inducements: [{ quantity: 3 }],
+          });
+          expect(edited.team.players).toHaveLength(1);
+          expect(edited.team.teamValue).toBeGreaterThan(initial.team.teamValue);
+          await save({ action: "star", slug: uid, selected: false });
+          await save({
+            action: "inducement",
+            slug: "prayers_to_nuffle",
+            quantity: 0,
+          });
+          expect((await load()).team).toMatchObject({
+            starPlayers: [],
+            inducements: [],
+            treasury: 30000,
+          });
+          const other =
+            kind === "cup"
+              ? await captureRosterSnapshot(teamId)
+              : parseRosterSnapshot(
+                  (
+                    await prisma.cupParticipant.findUniqueOrThrow({
+                      where: { id: participant.id },
+                    })
+                  ).rosterSnapshot,
+                );
+          expect(other?.rerolls).toBe(snapshot.rerolls);
+          expect(other?.teamValue).toBe(snapshot.teamValue);
           throw rollback;
         });
       } catch (e) {

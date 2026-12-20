@@ -1,3 +1,4 @@
+import { manageRoster } from "../services/commissioner-management";
 import type { Response } from "express";
 import type { AuthenticatedRequest } from "../middleware/authUser";
 import { sendError, sendSuccess } from "../utils/api-response";
@@ -12,7 +13,8 @@ export function rosterHandler(kind: "league" | "cup") {
     if (!req.user?.id) return void sendError(res, "Non authentifié", 401);
     const { leagueId, id, teamId, playerId } = req.params;
     try {
-      const result = await commissionerRoster(
+      const handle = playerId ? commissionerRoster : manageRoster;
+      const result = await handle(
         {
           kind,
           competitionId: kind === "cup" ? id : leagueId,

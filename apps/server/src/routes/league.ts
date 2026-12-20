@@ -3536,7 +3536,9 @@ router.get(
 
 // Lot I — edition ex-post des equipes par le commissaire.
 router.get("/:leagueId/teams/:teamId/players/:playerId/correction", authUser, rosterHandler("league"));
+router.get("/:leagueId/teams/:teamId/correction", authUser, rosterHandler("league"));
 router.patch("/:leagueId/teams/:teamId/players/:playerId/correction", authUser, rosterHandler("league"));
+router.patch("/:leagueId/teams/:teamId/correction", authUser, rosterHandler("league"));
 
 router.get("/:leagueId/teams/:teamId/roster", authUser, handleGetTeamForEdit);
 router.post(
