@@ -57,6 +57,8 @@ router.get(
 );
 
 router.get("/:id/teams/:teamId/players/:playerId/correction", authUser, requireVisibleCup(), rosterHandler("cup"));
+router.get("/:id/teams/:teamId/correction", authUser, requireVisibleCup(), rosterHandler("cup"));
 router.patch("/:id/teams/:teamId/players/:playerId/correction", authUser, requireVisibleCup(), rosterHandler("cup"));
+router.patch("/:id/teams/:teamId/correction", authUser, requireVisibleCup(), rosterHandler("cup"));
 
 export default router;
