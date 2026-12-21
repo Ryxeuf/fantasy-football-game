@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { apiRequest } from "../../lib/api-client";
 import { useTournamentRulesets } from "../../lib/tournament-rulesets";
+import { TournamentRulesetPdfLink } from "../../components/TournamentRulesetPdfLink";
 import { useLanguage } from "../../contexts/LanguageContext";
 import { BonusRulesEditor } from "./BonusRulesEditor";
 import { StandingsOrderField } from "./StandingsOrderField";
@@ -269,6 +270,7 @@ export function LeagueForm({
                 </option>
               ))}
             </select>
+            <TournamentRulesetPdfLink slug={form.tournamentRuleset} />
             {form.tournamentRuleset ? (
               <span className="mt-1 block text-xs text-amber-700">
                 {t.leagues.formTournamentRulesetHint}

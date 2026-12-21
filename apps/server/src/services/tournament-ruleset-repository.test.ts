@@ -17,6 +17,7 @@ vi.mock("../utils/server-log", () => ({
 import {
   NAF_WORLD_CUP_2027,
   NAF_WORLD_CUP_2027_V3,
+  NAF_WORLD_CUP_2027_V3_2,
   TOURNAMENT_RULESET_SLUGS,
 } from "@bb/game-engine";
 import { serializeDefinition } from "../schemas/tournament-ruleset.schemas";
@@ -52,6 +53,7 @@ describe("repli sur le registre du moteur", () => {
     expect(list[0].definition).toEqual(NAF_WORLD_CUP_2027);
     // Le pack V3.0 est servi dès le déploiement, avant tout seed.
     expect(list[1].definition).toEqual(NAF_WORLD_CUP_2027_V3);
+    expect(list[2].definition).toEqual(NAF_WORLD_CUP_2027_V3_2);
   });
 
   it("base injoignable : le registre est servi", async () => {
@@ -104,6 +106,7 @@ describe("la base prime", () => {
       "coupe_maison",
       "naf_world_cup_2027",
       "naf_world_cup_2027_v3",
+      "naf_world_cup_2027_v3_2",
     ]);
   });
 });
@@ -114,12 +117,13 @@ describe("règlements désactivés", () => {
     // Désactiver le V2.1 ne retire que lui : le V3.0 reste proposé.
     expect((await listTournamentRulesets()).map((r) => r.slug)).toEqual([
       "naf_world_cup_2027_v3",
+      "naf_world_cup_2027_v3_2",
     ]);
     invalidateTournamentRulesetCache();
     findMany.mockResolvedValue([row({ enabled: false })]);
     expect(
       (await listTournamentRulesets({ includeDisabled: true })).map((r) => r.slug),
-    ).toEqual(["naf_world_cup_2027", "naf_world_cup_2027_v3"]);
+    ).toEqual(["naf_world_cup_2027", "naf_world_cup_2027_v3", "naf_world_cup_2027_v3_2"]);
   });
 
   it("restent résolvables par slug (équipes déjà créées)", async () => {

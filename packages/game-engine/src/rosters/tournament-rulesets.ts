@@ -436,12 +436,54 @@ export const NAF_WORLD_CUP_2027_V3: TournamentRulesetDefinition = {
   scoring: { win: 5, draw: 2, loss: 0, concession: -5 },
 };
 
+/**
+ * NAF World Cup 2027 — Rules Pack V3.2 (p. 2–6).
+ * Le V3.0 reste disponible pour les équipes et compétitions existantes.
+ * Les barèmes, quotas, coups de pouce et principes de résurrection sont
+ * inchangés ; seuls les tiers ci-dessous et les Stars bannies évoluent.
+ */
+export const NAF_WORLD_CUP_2027_V3_2: TournamentRulesetDefinition = {
+  ...NAF_WORLD_CUP_2027_V3,
+  slug: "naf_world_cup_2027_v3_2",
+  nameFr: "NAF World Cup 2027 (règlement officiel V3.2)",
+  nameEn: "NAF World Cup 2027 (official rules pack V3.2)",
+  shortLabel: "NAF World Cup 2027 V3.2",
+  version: "V3.2",
+  rosterRules: {
+    ...NAF_WORLD_CUP_2027_V3.rosterRules,
+    bretonnian: v3Tier(1140, 60),
+    night_goblin: v3Tier(1140, 60),
+    dwarf: v3Tier(1160, 66),
+    norse: v3Tier(1180, 60),
+    gnome: v3Tier(1180, 66),
+  },
+  bannedStarPlayers: [
+    "anqi_panqi",
+    "boa_konssstriktr",
+    "dribl",
+    "drull",
+    "estelle_la_veneaux",
+    "glotl_stop",
+    "grak",
+    "crumbleberry",
+    "griff_oberwald",
+    "hakflem_skuttlespike",
+    "hthark_the_unstoppable",
+    "ivar_eriksson",
+    "jordell_freshbreeze",
+    "maple_highgrove",
+    "skitter_stab_stab",
+    "skorg_snowpelt",
+  ],
+};
+
 /** Registre des règlements de tournoi disponibles. */
 export const TOURNAMENT_RULESETS: Readonly<
   Record<string, TournamentRulesetDefinition>
 > = {
   [NAF_WORLD_CUP_2027.slug]: NAF_WORLD_CUP_2027,
   [NAF_WORLD_CUP_2027_V3.slug]: NAF_WORLD_CUP_2027_V3,
+  [NAF_WORLD_CUP_2027_V3_2.slug]: NAF_WORLD_CUP_2027_V3_2,
 };
 
 /** Slugs disponibles (ordre d'affichage des listes déroulantes). */

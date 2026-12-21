@@ -42,8 +42,9 @@ describe("syncTournamentRulesets", () => {
     expect(res.created).toEqual([
       "naf_world_cup_2027",
       "naf_world_cup_2027_v3",
+      "naf_world_cup_2027_v3_2",
     ]);
-    expect(create).toHaveBeenCalledTimes(2);
+    expect(create).toHaveBeenCalledTimes(3);
     const data = create.mock.calls[0][0].data;
     expect(data.slug).toBe("naf_world_cup_2027");
     expect(data.enabled).toBe(true);
@@ -64,7 +65,7 @@ describe("syncTournamentRulesets", () => {
     findUnique.mockResolvedValue({ id: "r1" });
     const res = await syncTournamentRulesets({ write: true, force: true });
     expect(res.updated).toContain("naf_world_cup_2027");
-    expect(update).toHaveBeenCalledTimes(2);
+    expect(update).toHaveBeenCalledTimes(3);
     expect(update.mock.calls[0][0].where).toEqual({
       slug: "naf_world_cup_2027",
     });
@@ -77,7 +78,7 @@ describe("syncTournamentRulesets", () => {
     );
     const res = await syncTournamentRulesets({ write: true });
     expect(res.skipped).toEqual(["naf_world_cup_2027"]);
-    expect(res.created).toEqual(["naf_world_cup_2027_v3"]);
+    expect(res.created).toEqual(["naf_world_cup_2027_v3", "naf_world_cup_2027_v3_2"]);
     expect(update).not.toHaveBeenCalled();
     const data = create.mock.calls[0][0].data;
     expect(data.slug).toBe("naf_world_cup_2027_v3");
@@ -87,6 +88,17 @@ describe("syncTournamentRulesets", () => {
       goldBudget: 1200,
       sppBudget: 72,
     });
+  });
+
+  it("ajoute uniquement V3.2 lorsque les deux anciennes versions existent", async () => {
+    findUnique.mockImplementation(async ({ where }: { where: { slug: string } }) =>
+      where.slug === "naf_world_cup_2027_v3_2" ? null : { id: "existing" },
+    );
+    const result = await syncTournamentRulesets({ write: true });
+    expect(result.created).toEqual(["naf_world_cup_2027_v3_2"]);
+    expect(result.skipped).toEqual(["naf_world_cup_2027", "naf_world_cup_2027_v3"]);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(update).not.toHaveBeenCalled();
   });
 
   it("limite l'opération à un slug", async () => {

@@ -641,6 +641,32 @@ describe('handleBuildTeam — NAF WC 2027 V3.0 : chaque Star Player retire un cu
   });
 });
 
+describe('handleBuildTeam — NAF WC 2027 V3.2', () => {
+  it('accepte les Gobelins de la Nuit avec leur nouveau tier et persiste le slug', async () => {
+    (getRosterFromDb as ReturnType<typeof vi.fn>).mockResolvedValue(rosterDef({ slug: 'night_goblin' }));
+    const res = createRes();
+    await handleBuildTeam(createReq({
+      name: 'T', roster: 'night_goblin', regionalLeague: 'underworld_challenge',
+      choices: ELEVEN_LINEMEN, tournamentRuleset: 'naf_world_cup_2027_v3_2',
+    }), res);
+    expect(res.statusCode).toBe(201);
+    expect(txMock.team.create.mock.calls[0][0].data).toMatchObject({
+      initialBudget: 1140, startingPspPool: 60, tournamentRuleset: 'naf_world_cup_2027_v3_2',
+    });
+  });
+
+  it('ne rend pas les Gobelins de la Nuit constructibles en V3.0', async () => {
+    (getRosterFromDb as ReturnType<typeof vi.fn>).mockResolvedValue(rosterDef({ slug: 'night_goblin' }));
+    const res = createRes();
+    await handleBuildTeam(createReq({
+      name: 'T', roster: 'night_goblin', regionalLeague: 'underworld_challenge',
+      choices: ELEVEN_LINEMEN, tournamentRuleset: 'naf_world_cup_2027_v3',
+    }), res);
+    expect(res.statusCode).toBe(400);
+    expect(txMock.team.create).not.toHaveBeenCalled();
+  });
+});
+
 describe('handleBuildTeam — cohérence coupe ↔ règlement', () => {
   const openCup = {
     id: 'cup-1',

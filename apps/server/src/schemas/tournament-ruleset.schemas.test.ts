@@ -6,7 +6,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { NAF_WORLD_CUP_2027, NAF_WORLD_CUP_2027_V3 } from "@bb/game-engine";
+import { NAF_WORLD_CUP_2027, NAF_WORLD_CUP_2027_V3, NAF_WORLD_CUP_2027_V3_2 } from "@bb/game-engine";
 import {
   parseDefinition,
   serializeDefinition,
@@ -281,4 +281,10 @@ describe("pack NAF WC 2027 V3.0 — cumuls retirés par Star Player", () => {
       expect(parsed.issues[0].path).toBe("stackReductionPerStarPlayer");
     }
   });
+});
+
+it("préserve le pack V3.2 lors du passage en JSON", () => {
+  const parsed = parseDefinition(JSON.parse(JSON.stringify(serializeDefinition(NAF_WORLD_CUP_2027_V3_2))));
+  expect(parsed.ok).toBe(true);
+  if (parsed.ok) expect(parsed.definition).toEqual(NAF_WORLD_CUP_2027_V3_2);
 });

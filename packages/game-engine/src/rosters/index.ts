@@ -190,6 +190,7 @@ export {
   allowsRegionalLeagueChoice,
   NAF_WORLD_CUP_2027,
   NAF_WORLD_CUP_2027_V3,
+  NAF_WORLD_CUP_2027_V3_2,
   TOURNAMENT_RULESETS,
   TOURNAMENT_RULESET_SLUGS,
   isTournamentRulesetSlug,
