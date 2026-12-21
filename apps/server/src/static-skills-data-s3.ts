@@ -348,17 +348,18 @@ export const SEASON_3_SKILL_DESCRIPTIONS: Record<
     descriptionEn:
       "This player may declare a Clearance Special Action (max 1 per turn). They may first perform a Move action but cannot continue moving after the Special Action. If they hold the ball after moving, they may Clear it: place the Throw-in Template on them, roll a D6 for direction then another for distance. With the Kick Skill they may re-roll either die (direction must be re-rolled before the distance roll). If the ball lands on a player, that player attempts a Catch; otherwise the ball Bounces. No Turnover if the ball comes to rest on the ground; Turnover if the ball ends up with an opponent or in the crowd.",
   },
+  // Errata GW du 9 décembre 2026, pp. 126 et 136 du livre.
   surefoot: {
-    description:
-      "Chaque fois que ce joueur est censé être Plaqué ou Chute, jetez un D6. Sur un 6, ce joueur n'est pas Plaqué ou ne Chute pas. Si ceci se produit pendant son activation, il peut continuer son activation normalement et aucun Turnover ne s'ensuit.",
-    descriptionEn:
-      "Each time this player would be Knocked Down or Fall Over, roll a D6. On a 6, this player is not Knocked Down / does not Fall Over. If this happens during their activation, they may continue normally and no Turnover occurs.",
+    description: "Pendant son activation, si ce joueur devrait être plaqué ou chuter, lancez un D6. Sur 6, il reste debout et poursuit son activation sans turnover.",
+    descriptionEn: "During this player's own activation, roll a D6 if they would fall over or be knocked down. On a six they stay standing and may continue without a turnover.",
   },
   bullseye: {
-    description:
-      "Quand ce joueur effectue une Action de Lancer de Coéquipier, si le résultat du lancer est un Lancer Superbe, alors le joueur lancé ne Valdingue pas avant d'atterrir et il atterrit sur la case cible. Un joueur sans le Trait Lancer de Coéquipier ne peut pas avoir cette Compétence.",
-    descriptionEn:
-      "When this player performs a Throw Team-mate action, if the throw is an Excellent Throw, the thrown player does not Wobble before landing and lands on the target square. A player without the Throw Team-mate Trait cannot have this Skill.",
+    description: "Lors d'un Lancer de Coéquipier, le coach peut relancer une dispersion. Sur un Lancer Superbe, le coéquipier subit deux dispersions au lieu de trois. Requiert Lancer ou Botte de Coéquipier.",
+    descriptionEn: "For a Throw Team-mate action, the coach may re-roll one scatter. A superb throw scatters twice rather than three times. Requires either of the two team-mate traits.",
+  },
+  "strong-arm": {
+    description: "Ajoute +1 au test de Capacité de Passe lors d'un Lancer de Coéquipier. Requiert Lancer ou Botte de Coéquipier.",
+    descriptionEn: "Add one to the Passing Ability test for a Throw Team-mate action. Requires Throw Team-mate or Kick Team-mate.",
   },
   "running-pass-2025": {
     description:

@@ -95,7 +95,7 @@ describe('Inducement Catalogue', () => {
 
   it('A53 — coûts et quantités du livre (p.142)', () => {
     const bySlug = new Map(INDUCEMENT_CATALOGUE.map((d) => [d.slug, d]));
-    expect(bySlug.get('prayers_to_nuffle')).toMatchObject({ baseCost: 10_000, maxQuantity: 3 });
+    expect(bySlug.get('prayers_to_nuffle')).toMatchObject({ baseCost: 25_000, maxQuantity: 3 });
     expect(bySlug.get('part_time_assistant_coaches')).toMatchObject({ baseCost: 20_000, maxQuantity: 5 });
     expect(bySlug.get('temp_agency_cheerleaders')).toMatchObject({ baseCost: 5_000, maxQuantity: 5 });
     expect(bySlug.get('team_mascot')).toMatchObject({ baseCost: 25_000, maxQuantity: 1 });
@@ -774,5 +774,12 @@ describe('qualifiesForInducementDiscount', () => {
         makeCtx({ specialRules: ['chantage_et_corruption'] }),
       ),
     ).toBe(false);
+  });
+});
+
+describe('errata de décembre — Prières à Nuffle', () => {
+  it('applique le tarif Saison 3 sans modifier celui de Saison 2', () => {
+    expect(getInducementCost('prayers_to_nuffle', makeCtx({ ruleset: 'season_3' }))).toBe(25_000);
+    expect(getInducementCost('prayers_to_nuffle', makeCtx({ ruleset: 'season_2' }))).toBe(10_000);
   });
 });

@@ -114,6 +114,7 @@ export type { JourneymanStats } from './core/pre-match-sequence';
 // Export du système d'inducements
 export {
   INDUCEMENT_CATALOGUE,
+  getCompiledInducementCatalogue,
   canPurchaseInducement,
   isWiredInducementSlug,
   getInducementDefinition,

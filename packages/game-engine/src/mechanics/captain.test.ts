@@ -4,8 +4,7 @@
  * Couvre :
  *  - helpers purs (`isPlayerOnPitch`, `findCaptainOnPitch`,
  *    `findPlaceableCaptain`) ;
- *  - relance d'équipe gratuite sur un 6 naturel quand le capitaine est sur
- *    le terrain (`handleRerollChoose` → `consumeTeamReroll`) ;
+ *  - suppression de la relance d’équipe gratuite du capitaine (`handleRerollChoose` → `consumeTeamReroll`) ;
  *  - déterminisme préservé : aucun jet supplémentaire sans capitaine ;
  *  - placement : `validatePlayerPlacement` refuse un placement qui laisse
  *    le capitaine disponible en réserve ;
@@ -118,7 +117,7 @@ describe('captain — helpers purs', () => {
   });
 });
 
-describe('captain — relance d’équipe gratuite sur 6 naturel', () => {
+describe('captain — errata : suppression de la relance d’équipe gratuite', () => {
   function makeGfiRerollState(players: Player[]): GameState {
     return makeState({
       players,
@@ -136,28 +135,28 @@ describe('captain — relance d’équipe gratuite sur 6 naturel', () => {
     });
   }
 
-  it('capitaine sur le terrain + D6 = 6 → relance non décomptée', () => {
+  it('capitaine sur le terrain : un 6 ne rend pas la relance gratuite', () => {
     const runner = makePlayer({ id: 'A1', gfiUsed: 1 });
     const captain = makePlayer({ id: 'A7', number: 7, isCaptain: true, pos: { x: 6, y: 6 } });
     const state = makeGfiRerollState([runner, captain]);
-    // 1er rng : D6 capitaine = 6 (0.99), 2e rng : jet GFI réussi (0.9).
+    // Le premier jet est directement le GFI.
     const next = handleRerollChoose(
       state,
       { type: 'REROLL_CHOOSE', useReroll: true },
-      queueRng([0.99, 0.9]),
+      queueRng([0.99]),
     );
-    expect(next.teamRerolls.teamA).toBe(3);
+    expect(next.teamRerolls.teamA).toBe(2);
     expect(next.rerollUsedThisTurn).toBe(true);
     const log = next.gameLog.find((e) => e.message.includes('gratuite'));
-    expect(log).toBeDefined();
-    expect(log?.details?.diceRoll).toBe(6);
+    expect(log).toBeUndefined();
+    expect(next.gameLog.find((e) => e.message.startsWith('Relance GFI'))?.details?.diceRoll).toBe(6);
   });
 
-  it('capitaine sur le terrain + D6 < 6 → relance décomptée normalement', () => {
+  it('capitaine sur le terrain : aucun jet de capitaine supplémentaire', () => {
     const runner = makePlayer({ id: 'A1', gfiUsed: 1 });
     const captain = makePlayer({ id: 'A7', number: 7, isCaptain: true, pos: { x: 6, y: 6 } });
     const state = makeGfiRerollState([runner, captain]);
-    // 1er rng : D6 capitaine = 3 (0.4), 2e rng : jet GFI.
+    // Le premier jet est directement le GFI (3).
     const next = handleRerollChoose(
       state,
       { type: 'REROLL_CHOOSE', useReroll: true },
@@ -165,8 +164,8 @@ describe('captain — relance d’équipe gratuite sur 6 naturel', () => {
     );
     expect(next.teamRerolls.teamA).toBe(2);
     const log = next.gameLog.find((e) => e.message.includes('Capitaine'));
-    expect(log).toBeDefined();
-    expect(log?.message).not.toContain('gratuite');
+    expect(log).toBeUndefined();
+    expect(next.gameLog.find((e) => e.message.startsWith('Relance GFI'))?.details?.diceRoll).toBe(3);
   });
 
   it('capitaine en réserve → aucun jet capitaine, relance décomptée', () => {

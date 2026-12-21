@@ -3,8 +3,7 @@
  * côté moteur de match.
  *
  * Effets en match couverts ici :
- *  - relance d'équipe gratuite sur un 6 naturel si le capitaine est sur le
- *    terrain (consommé dans `actions/reroll-choose-handler.ts`) ;
+ *  - le bonus de relance gratuite a été supprimé par l'errata du 9/12/2026 ;
  *  - obligation d'aligner le capitaine au placement s'il est disponible
  *    (vérifié dans `core/game-state.validatePlayerPlacement`).
  *

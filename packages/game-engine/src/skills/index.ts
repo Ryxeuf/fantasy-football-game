@@ -495,7 +495,7 @@ export const SKILLS_DEFINITIONS: SkillDefinition[] = [
   },
   {
     slug: "strong-arm",
-    requiredSkills: ["throw-team-mate"],
+    requiredSkills: ["throw-team-mate", "kick-team-mate"],
     nameFr: "Bras Musclé",
     nameEn: "Strong Arm",
     description: "Quand ce joueur effectue une action de Passe, vous pouvez réduire la portée d'un niveau (par exemple, une Passe Longue devient une Passe Courte).",
@@ -926,17 +926,17 @@ export const SKILLS_DEFINITIONS: SkillDefinition[] = [
     slug: "surefoot",
     nameFr: "Appuis Sûrs",
     nameEn: "Surefoot",
-    description: "Chaque fois que ce joueur est censé être Plaqué ou Chute, jetez un D6. Sur un 6, ce joueur n'est pas Plaqué ou ne Chute pas. Si ceci se produit pendant son activation, il peut la continuer normalement, sans Turnover.",
+    description: "Pendant son activation, si ce joueur devrait être plaqué ou chuter, lancez un D6. Sur 6, il reste debout et poursuit son activation sans turnover.",
     category: "General",
     isModified: true,
     season3Only: true
   },
   {
     slug: "bullseye",
-    requiredSkills: ["throw-team-mate"],
+    requiredSkills: ["throw-team-mate", "kick-team-mate"],
     nameFr: "Dans le Mille",
     nameEn: "Bullseye",
-    description: "Lors d'une Action de Lancer de Coéquipier de joueur, si le résultat du lancer est un Lancer Superbe, alors le joueur lancé ne Valdingue pas et atterrit sur la case ciblée.",
+    description: "Lors d'un Lancer de Coéquipier, le coach peut relancer une dispersion. Sur un Lancer Superbe, le coéquipier subit deux dispersions au lieu de trois. Requiert Lancer ou Botte de Coéquipier.",
     category: "Strength",
     season3Only: true
   },

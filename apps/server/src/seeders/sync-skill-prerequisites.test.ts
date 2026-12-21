@@ -18,14 +18,20 @@ describe("syncSkillPrerequisites", () => {
   it("n'écrit que les lignes jamais renseignées", async () => {
     await syncSkillPrerequisites();
     expect(updateMany).toHaveBeenCalledWith({
-      where: { slug: "strong-arm", requiredSkills: null },
+      where: { slug: "strong-arm", ruleset: "season_2", requiredSkills: null },
       data: { requiredSkills: "throw-team-mate" },
     });
+    for (const slug of ["strong-arm", "bullseye"]) {
+      expect(updateMany).toHaveBeenCalledWith({
+        where: { slug, ruleset: "season_3", requiredSkills: null },
+        data: { requiredSkills: "throw-team-mate,kick-team-mate" },
+      });
+    }
   });
 
   it("ignore les compétences sans prérequis", async () => {
     const total = await syncSkillPrerequisites();
-    expect(total).toBe(4);
-    expect(updateMany).toHaveBeenCalledTimes(4);
+    expect(total).toBe(5);
+    expect(updateMany).toHaveBeenCalledTimes(5);
   });
 });

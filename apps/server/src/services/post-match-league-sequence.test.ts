@@ -602,6 +602,23 @@ describe("applyAdvancementChoice", () => {
     expect(mocked.playerUpdate).not.toHaveBeenCalled();
   });
 
+  it.each(["bullseye", "strong-arm"])("accepte %s pour le botteur ogre selon les prérequis en base", async (skillSlug) => {
+    mockEligiblePlayer();
+    mocked.playerFind.mockResolvedValue({
+      id: "p1", teamId: "t1", spp: 20, skills: "kick-team-mate",
+      advancements: "[]", dead: false, position: "ogre_botte_nabots_ogre",
+      team: { roster: "ogre", ruleset: "season_3" },
+    });
+    mocked.positionFind.mockResolvedValue({ primarySkills: "S", secondarySkills: "G,A" });
+    mocked.skillFind.mockResolvedValue({
+      category: "Strength", excludedFromSelection: false,
+      requiredSkills: "throw-team-mate,kick-team-mate",
+    });
+    expect(await applyAdvancementChoice({
+      teamId: "t1", playerId: "p1", type: "primary", skillSlug,
+    })).toMatchObject({ applied: true, addedSkill: skillSlug });
+  });
+
   it("rejette une competence deja possedee (choix libre primaire)", async () => {
     mocked.playerFind.mockResolvedValue({
       id: "p1",
