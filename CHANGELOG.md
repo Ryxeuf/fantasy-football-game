@@ -1,3 +1,10 @@
+## [1.267.1](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.267.0...v1.267.1) (2026-12-21)
+
+
+### 🐛 Bug Fixes
+
+* **rules:** apply December 2026 Season 3 errata to database catalogues ([#1104](https://github.com/Ryxeuf/fantasy-football-game/issues/1104)) ([550fa02](https://github.com/Ryxeuf/fantasy-football-game/commit/550fa02a75afbcd552f61b32bf3cd3e9244d34f5))
+
 ## [1.267.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.266.3...v1.267.0) (2026-12-21)
 
 
