@@ -215,7 +215,7 @@ export const INDUCEMENT_CATALOGUE: readonly InducementDefinition[] = [
     slug: 'prayers_to_nuffle',
     displayName: 'Prayers to Nuffle',
     displayNameFr: 'Prières à Nuffle',
-    baseCost: 10_000,
+    baseCost: 25_000,
     maxQuantity: 3,
     description:
       "Pour chaque prière achetée, jetez un D16 sur le Tableau des Prières à Nuffle (relancez les doublons). L'effet dure jusqu'à la fin du match.",
@@ -399,6 +399,15 @@ export function isWiredInducementSlug(slug: string): boolean {
   return WIRED_INDUCEMENT_SLUGS.has(slug);
 }
 
+/** Repli historique : l'errata de décembre ne modifie que la Saison 3. */
+const SEASON_2_INDUCEMENT_CATALOGUE = INDUCEMENT_CATALOGUE.map((def) =>
+  def.slug === 'prayers_to_nuffle' ? { ...def, baseCost: 10_000 } : def,
+);
+
+export function getCompiledInducementCatalogue(ruleset: Ruleset = 'season_3'): InducementCatalogue {
+  return ruleset === 'season_2' ? SEASON_2_INDUCEMENT_CATALOGUE : INDUCEMENT_CATALOGUE;
+}
+
 /** Lookup rapide par slug dans le catalogue compilé. */
 const CATALOGUE_MAP = new Map<string, InducementDefinition>(
   INDUCEMENT_CATALOGUE.map((def) => [def.slug, def])
@@ -406,10 +415,10 @@ const CATALOGUE_MAP = new Map<string, InducementDefinition>(
 
 /** Catalogue effectif : celui du contexte (base) sinon le compilé. */
 function catalogueMapOf(
-  ctx: Pick<InducementContext, 'catalogue'>,
+  ctx: Pick<InducementContext, 'catalogue' | 'ruleset'>,
 ): ReadonlyMap<string, InducementDefinition> {
-  if (!ctx.catalogue) return CATALOGUE_MAP;
-  return new Map(ctx.catalogue.map((def) => [def.slug, def]));
+  if (!ctx.catalogue && ctx.ruleset !== 'season_2') return CATALOGUE_MAP;
+  return new Map((ctx.catalogue ?? getCompiledInducementCatalogue(ctx.ruleset)).map((def) => [def.slug, def]));
 }
 
 /**

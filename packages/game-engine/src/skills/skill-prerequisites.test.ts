@@ -54,8 +54,8 @@ describe("registre des compétences", () => {
 
   it("déclare les prérequis du livre", () => {
     expect(requiredBySlug).toEqual({
-      "strong-arm": ["throw-team-mate"],
-      bullseye: ["throw-team-mate"],
+      "strong-arm": ["throw-team-mate", "kick-team-mate"],
+      bullseye: ["throw-team-mate", "kick-team-mate"],
       saboteur: ["secret-weapon"],
       "fatal-flight": ["stunty"],
     });

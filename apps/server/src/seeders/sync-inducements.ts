@@ -16,7 +16,7 @@
  */
 
 import {
-  INDUCEMENT_CATALOGUE,
+  getCompiledInducementCatalogue,
   type InducementDefinition,
   type Ruleset,
 } from "@bb/game-engine";
@@ -76,7 +76,7 @@ export async function syncInducements(
   const updated: string[] = [];
   const skipped: string[] = [];
 
-  for (const [index, def] of INDUCEMENT_CATALOGUE.entries()) {
+  for (const [index, def] of getCompiledInducementCatalogue(ruleset).entries()) {
     const data = definitionToRow(def, index);
     const existing = await prisma.inducement.findUnique({
       where: { slug_ruleset: { slug: def.slug, ruleset } },

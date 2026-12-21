@@ -17,8 +17,8 @@
  * "désignez un successeur") jusqu'à la désignation du remplaçant, qui
  * nettoie tous les autres flags de l'équipe.
  *
- * Les effets en match (relance gratuite sur 6 naturel, alignement
- * obligatoire) vivent dans `@bb/game-engine` (`mechanics/captain.ts`) via
+ * Les effets en match (alignement obligatoire ; bonus de relance supprimé par
+ * l'errata du 9 décembre 2026) vivent dans `@bb/game-engine` (`mechanics/captain.ts`) via
  * le flag propagé par `services/match-start.ts`.
  */
 

@@ -15,7 +15,7 @@
 
 import {
   DEFAULT_RULESET,
-  INDUCEMENT_CATALOGUE,
+  getCompiledInducementCatalogue,
   type InducementCatalogue,
   type InducementDefinition,
   type Ruleset,
@@ -133,7 +133,7 @@ export async function loadInducementCatalogue(
   const cached = cache.get(ruleset);
   if (cached && cached.expiresAt > Date.now()) return cached.value;
 
-  let value: InducementCatalogue = INDUCEMENT_CATALOGUE;
+  let value: InducementCatalogue = getCompiledInducementCatalogue(ruleset);
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const model = (prisma as unknown as { inducement?: any }).inducement;

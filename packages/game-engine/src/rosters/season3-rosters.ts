@@ -1420,7 +1420,7 @@ export const SEASON_THREE_ROSTERS: Record<string, TeamRoster> = {
       {
         slug: "dwarf_roule_mort",
         displayName: "Roule-Mort",
-        cost: 170,
+        cost: 120, // Errata 9 décembre 2026, p. 167
         min: 0,
         max: 1,
         ma: 5,

@@ -3,8 +3,8 @@
 # db-migrate.sh - Applique le schema Prisma + seed de reference en one-shot.
 #
 # Usage:
-#   ./scripts/db-migrate.sh           # push + seed
-#   ./scripts/db-migrate.sh --push    # push uniquement (pas de seed)
+#   ./scripts/db-migrate.sh           # push + migrations de données (sans seed)
+#   ./scripts/db-migrate.sh --push    # push + migrations de données (pas de seed)
 #   ./scripts/db-migrate.sh --seed    # seed uniquement
 #
 # Le script lance la migration dans un container ephemere base sur l'image
@@ -22,7 +22,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 COMPOSE_PROD="$PROJECT_DIR/docker-compose.prod.yml"
 
-# Par défaut : push uniquement. Le seed NE doit JAMAIS tourner automatiquement
+# Par défaut : push + migrations de données ciblées. Le seed NE doit JAMAIS tourner automatiquement
 # en production (risque de perte de données). Utiliser --seed uniquement manuellement.
 DO_PUSH=true
 DO_SEED=false
@@ -68,6 +68,15 @@ if [ "$DO_PUSH" = true ]; then
     --accept-data-loss \
     --skip-generate
   ok "Schema applied."
+  # Les migrations de données sont ciblées, transactionnelles et journalisées.
+  # Le seed complet reste volontairement désactivé en production.
+  log "Apply December 2026 Season 3 data errata..."
+  docker compose -f "$COMPOSE_PROD" run --rm --no-deps server \
+    pnpm -w exec prisma db execute --schema prisma/schema.prisma \
+    --file prisma/data-migrations/20261209_season3_errata.sql
+  docker compose -f "$COMPOSE_PROD" run --rm --no-deps server \
+    sh -c "cd apps/server && pnpm exec tsx src/scripts/revalue-december-errata.ts"
+  ok "Data errata applied."
 fi
 
 if [ "$DO_SEED" = true ]; then
