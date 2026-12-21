@@ -1,3 +1,10 @@
+## [1.267.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.266.3...v1.267.0) (2026-12-21)
+
+
+### ✨ Features
+
+* intégrer le Rules Pack NAF World Cup 2027 V3.2 ([#1103](https://github.com/Ryxeuf/fantasy-football-game/issues/1103)) ([9312f9e](https://github.com/Ryxeuf/fantasy-football-game/commit/9312f9e4f9f1935161880ff072ef797e602bc535))
+
 ## [1.266.3](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.266.2...v1.266.3) (2026-12-04)
 
 
