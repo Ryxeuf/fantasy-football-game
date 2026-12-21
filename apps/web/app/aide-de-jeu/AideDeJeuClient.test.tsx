@@ -16,6 +16,9 @@ describe("AideDeJeuClient", () => {
     render(<AideDeJeuClient />);
     expect(screen.getByRole("heading", { name: /Avant le match/ })).toBeTruthy();
     expect(screen.getByTestId("step-meteo")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Rage de Squig/ }).getAttribute("href")).toBe(
+      "/aide-de-jeu/rage-squig",
+    );
   });
 
   it("bascule vers la phase pendant le match", () => {

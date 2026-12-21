@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { PhaseTabs } from "./components/PhaseTabs";
 import { SheetContent } from "./components/SheetContent";
 import { SheetPanel } from "./components/SheetPanel";
@@ -118,6 +119,15 @@ export function AideDeJeuClient(): JSX.Element {
             </button>
           ))}
         </div>
+      </section>
+
+      <section className="mt-4 rounded-2xl border border-nuffle-bronze/20 bg-white p-4 shadow-sm" aria-labelledby="guides-title">
+        <h2 id="guides-title" className="font-heading text-lg font-bold text-nuffle-anthracite">
+          Fiches de règles
+        </h2>
+        <Link href="/aide-de-jeu/rage-squig" className="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-nuffle-bronze hover:text-nuffle-gold hover:underline">
+          Rage de Squig : le guide de survie du coach →
+        </Link>
       </section>
 
       <div className="mt-5 sm:mt-7">
