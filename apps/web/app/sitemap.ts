@@ -48,6 +48,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'monthly',
       priority: 0.8,
     }),
+    sitemapEntryWithAlternates('/aide-de-jeu/rage-squig', {
+      lastModified: now,
+      changeFrequency: 'monthly',
+      priority: 0.6,
+    }),
     sitemapEntryWithAlternates('/tutoriel', {
       lastModified: now,
       changeFrequency: 'monthly',

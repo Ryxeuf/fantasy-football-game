@@ -415,6 +415,15 @@ export const HELP_CATEGORIES: readonly HelpCategory[] = [
           "Le déroulé d'une partie en trois temps (avant, pendant, après le match), pensé pour le téléphone posé à côté du terrain, avec les tables à ouvrir en un geste.",
       },
       {
+        id: "rage-squig",
+        title: "Rage de Squig : le guide de survie",
+        icon: "🎲",
+        href: "/aide-de-jeu/rage-squig",
+        access: "public",
+        description:
+          "Suivez le schéma de résolution de la Rage de Squig : quand bloquer, quand poursuivre votre activation et quand mettre vos propres Gobelins à l'abri.",
+      },
+      {
         id: "recherche",
         title: "Recherche",
         icon: "🔍",

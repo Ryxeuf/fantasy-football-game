@@ -64,6 +64,7 @@ describe("sitemap — positions de roster", () => {
 
     // Page d'aide : toutes les fonctionnalites du site.
     expect(urls.some((u) => u.endsWith("/aide"))).toBe(true);
+    expect(urls.some((u) => u.endsWith("/aide-de-jeu/rage-squig"))).toBe(true);
 
     // Pages d'etudes/comparateur de positions (entrees statiques).
     expect(urls.some((u) => u.endsWith("/teams/positions"))).toBe(true);

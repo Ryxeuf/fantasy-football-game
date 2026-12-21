@@ -38,6 +38,10 @@ describe("HelpPage (rendu)", () => {
       within(compendium).getAllByRole("link").map((a) => a.getAttribute("href")),
     ).toContain("/compendium");
     expect(screen.getByTestId("help-feature-saisir-une-rencontre")).toBeTruthy();
+    const rage = screen.getByTestId("help-feature-rage-squig");
+    expect(within(rage).getAllByRole("link").map((link) => link.getAttribute("href"))).toContain(
+      "/aide-de-jeu/rage-squig",
+    );
     // Sommaire : une ancre par catégorie affichée.
     const toc = screen.getByRole("navigation", { name: "Catégories" });
     expect(within(toc).getByRole("link", { name: /Règles et référence/ }).getAttribute("href")).toBe(
