@@ -1,3 +1,10 @@
+## [1.268.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.267.1...v1.268.0) (2026-12-21)
+
+
+### ✨ Features
+
+* **web:** fiche d'aide Rage de Squig ([#1105](https://github.com/Ryxeuf/fantasy-football-game/issues/1105)) ([226ec6d](https://github.com/Ryxeuf/fantasy-football-game/commit/226ec6d20d59a2fb3733f690dcbe320490a090c8))
+
 ## [1.267.1](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.267.0...v1.267.1) (2026-12-21)
 
 
