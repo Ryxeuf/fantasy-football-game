@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { API_BASE } from "../auth-client";
 import { apiRequest } from "../lib/api-client";
 import { useTournamentRulesets } from "../lib/tournament-rulesets";
+import { TournamentRulesetPdfLink } from "../components/TournamentRulesetPdfLink";
 import { RULESETS } from "@bb/game-engine";
 import PendingCupInvitations from "./PendingCupInvitations";
 import PendingCompetitionDocuments from "../components/PendingCompetitionDocuments";
@@ -600,6 +601,7 @@ function CupsPageContent() {
                     </option>
                   ))}
               </select>
+              <TournamentRulesetPdfLink slug={newCupTournamentRuleset} />
               <p className="text-xs text-gray-500 mt-1">
                 Impose aux équipes d&apos;être créées avec ce règlement pour
                 s&apos;inscrire (seuls les packs compatibles avec le ruleset

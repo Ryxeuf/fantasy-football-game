@@ -30,6 +30,7 @@ describe("NAF World Cup 2027 V3.0 — registre", () => {
     expect(TOURNAMENT_RULESET_SLUGS).toEqual([
       "naf_world_cup_2027",
       "naf_world_cup_2027_v3",
+      "naf_world_cup_2027_v3_2",
     ]);
     expect(TOURNAMENT_RULESETS[def.slug]).toBe(def);
     expect(getTournamentRuleset("naf_world_cup_2027_v3")?.version).toBe("V3.0");

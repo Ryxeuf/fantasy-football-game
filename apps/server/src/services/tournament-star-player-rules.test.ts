@@ -6,7 +6,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('../prisma', () => ({ prisma: {} }));
 
-import { NAF_WORLD_CUP_2027, NAF_WORLD_CUP_2027_V3 } from '@bb/game-engine';
+import { NAF_WORLD_CUP_2027, NAF_WORLD_CUP_2027_V3, NAF_WORLD_CUP_2027_V3_2 } from '@bb/game-engine';
 import {
   decidePackStarChange,
   packStarBlockReason,
@@ -184,5 +184,14 @@ describe('packStarBlockReason', () => {
     expect(
       packStarBlockReason(NAF_WORLD_CUP_2027_V3, 'orc', 'fungus_the_loon'),
     ).toMatch(/n'autorise pas/);
+  });
+});
+
+describe('V3.2 — recrutement', () => {
+  it('réautorise Morg avec la taxe de 32 SPP et conserve les autres contraintes', () => {
+    const nextStars = [{ slug: 'morg_n_thorg', cost: 340_000 }];
+    expect(decidePackStarChange(input({ nextStars })).ok).toBe(false);
+    expect(decidePackStarChange(input({ pack: NAF_WORLD_CUP_2027_V3_2, nextStars }))).toEqual({ ok: true, nextPool: 40 });
+    expect(decidePackStarChange(input({ pack: NAF_WORLD_CUP_2027_V3_2, nextStars, doubledPlayers: 2 })).ok).toBe(false);
   });
 });

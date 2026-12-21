@@ -163,3 +163,21 @@ d'équipes (inscription) DOIVent filtrer par égalité stricte.
 #### Scenario: Label sur la fiche roster
 - WHEN un coach ouvre la fiche d'une équipe créée sous NAF WC 2027
 - THEN un badge « NAF World Cup 2027 » DOIT être visible à côté des badges ruleset/format
+
+### Requirement: NAF World Cup 2027 V3.2
+Le Rules Pack V3.2 DOIT être disponible sous `naf_world_cup_2027_v3_2` (Season 3, BB11), sans modifier les versions antérieures.
+
+#### Scenario: Nouveaux tiers
+- WHEN le coach sélectionne V3.2
+- THEN les Bretonniens et Gobelins de la Nuit disposent de 1 140 kpo et 60 SPP, les Nains de 1 160 kpo et 66 SPP, les Nordiques de 1 180 kpo et 60 SPP et les Gnomes de 1 180 kpo et 66 SPP
+- AND les autres tiers, le cumul, les coûts des compétences et la taxe restent ceux du V3.0.
+
+#### Scenario: Stars réautorisées
+- WHEN une équipe V3.2 autorisée aux Star Players en recrute un
+- THEN Deeproot Strongbranch, Morg 'n' Thorg et Ripper Bolgrot ne sont plus bannis par le pack (les restrictions habituelles de recrutement s'appliquent toujours).
+
+#### Scenario: PDF officiel
+- WHEN le coach sélectionne le V3.2 à la création d'une équipe, d'une ligue ou d'une coupe
+- THEN un lien vers `/documents/rulesets/NAF-WC-2027-Rules-Pack-v3p2-Web.pdf` DOIT être proposé, accessible sans authentification.
+
+Comme pour V3.0, les règles d'organisation des escouades, départages spécifiques, arbitrage, peinture et conduite du tournoi physique ne sont pas automatisées par cette intégration.

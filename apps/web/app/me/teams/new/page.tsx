@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { API_BASE } from "../../../auth-client";
 import { apiRequest } from "../../../lib/api-client";
 import { useTournamentRulesets } from "../../../lib/tournament-rulesets";
+import { TournamentRulesetPdfLink } from "../../../components/TournamentRulesetPdfLink";
 import StarPlayerSelector from "../../../components/StarPlayerSelector";
 import SkillTooltip from "../components/SkillTooltip";
 import SkillAccessBadges from "../components/SkillAccessBadges";
@@ -1311,6 +1312,7 @@ export default function NewTeamBuilder() {
               <div className="font-semibold">
                 🏆 {pack.shortLabel} ({pack.version})
               </div>
+              <TournamentRulesetPdfLink slug={pack.slug} />
               {packRules ? (
                 <ul className="list-disc list-inside space-y-0.5">
                   <li>
