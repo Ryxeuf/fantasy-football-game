@@ -7,6 +7,7 @@ import SkillTooltip from "../components/SkillTooltip";
 import { D6Icon } from "../../../components/dice/D6Icon";
 import { displayedRegionalLeagues } from "./regional-leagues";
 import { competitionLink } from "./competition-link";
+import CupRosterInTeamSpace from "./CupRosterInTeamSpace";
 import SkillAccessBadges from "../components/SkillAccessBadges";
 import KeywordChips from "../../../components/KeywordChips";
 import TeamInfoDisplay from "../components/TeamInfoDisplay";
@@ -487,6 +488,7 @@ export default function TeamDetailPage() {
   // Compétition dans laquelle l'équipe est engagée (coupe ou saison de
   // ligue active) : la fiche y renvoie. Absent = équipe libre, pas de lien.
   const engagedCompetition = competitionLink(team?.competition);
+  const activeCupId = engagedCompetition?.kind === "cup" ? team.competition.competitionId as string : null;
   // Libellé du règlement servi par l'API (les règlements sont éditables) ;
   // `?slug=` couvre aussi un règlement désactivé depuis la création.
   const tournamentRulesetLabel = useTournamentRulesetLabel(
@@ -797,13 +799,13 @@ export default function TeamDetailPage() {
                       onClick={handleExportRoster}
                       className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
                     >
-                      {t.teams.exportRosterPDF}
+                      {t.teams.exportRosterPDF}{activeCupId ? (language === "en" ? " (base roster)" : " (hors coupe)") : ""}
                     </button>
                     <button
                       onClick={handleExportSkills}
                       className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
                     >
-                      {t.teams.exportSkillsSheet}
+                      {t.teams.exportSkillsSheet}{activeCupId ? (language === "en" ? " (base roster)" : " (hors coupe)") : ""}
                     </button>
                     {/* Bouton d'export de la feuille de match masqué temporairement */}
                     {/* <button
@@ -849,10 +851,13 @@ export default function TeamDetailPage() {
 
       {team && (
         <>
-          {/* Résumé du budget */}
+          {activeCupId && (
+            <CupRosterInTeamSpace key={`${activeCupId}:${id}`} cupId={activeCupId} teamId={String(id)} />
+          )}
+          {/* Résumé du budget du roster général (distinct de l’inscription en coupe). */}
           <div className="bg-white rounded-lg border overflow-hidden">
             <div className="bg-gray-50 px-4 sm:px-6 py-3 border-b">
-              <h2 className="text-base sm:text-lg font-semibold">{t.teams.budgetSummary}</h2>
+              <h2 className="text-base sm:text-lg font-semibold">{t.teams.budgetSummary}{activeCupId ? (language === "en" ? " — base team" : " — équipe hors coupe") : ""}</h2>
             </div>
             <div className="p-4 sm:p-6">
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
@@ -1051,7 +1056,7 @@ export default function TeamDetailPage() {
 
           <div className="bg-white rounded-lg border overflow-hidden">
             <div className="bg-gray-50 px-4 sm:px-6 py-3 border-b">
-              <h2 className="text-base sm:text-lg font-semibold">{t.teams.teamComposition}</h2>
+              <h2 className="text-base sm:text-lg font-semibold">{t.teams.teamComposition}{activeCupId ? (language === "en" ? " — base roster" : " — roster hors coupe") : ""}</h2>
               <div className="text-xs sm:text-sm text-gray-600 mt-1">
                 {rosterPlayers.length} {t.teams.players}
                 {(team.starPlayers?.length ?? 0) > 0 && (

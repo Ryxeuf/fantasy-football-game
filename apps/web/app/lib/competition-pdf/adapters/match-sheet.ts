@@ -26,6 +26,7 @@ import {
   type RosterNameResolver,
 } from "./common";
 import { KICKOFF_EVENTS, LEGACY_KICKOFF_EVENT_IDS } from "@bb/game-engine";
+import { parseRosterSnapshot, positionNameResolver } from "../../match-roster-snapshot";
 import {
   sheetEntryProfile,
   type SheetEntryProfile,
@@ -85,6 +86,8 @@ export interface SheetPdfEvent {
 export interface SheetPdfInput {
   sheet: {
     status: string;
+    rosterSnapshotHome?: unknown;
+    rosterSnapshotAway?: unknown;
     events?: SheetPdfEvent[];
     weatherTable?: string | null;
     weather?: string | null;
@@ -452,7 +455,53 @@ const EMPTY_TEAM: SheetPdfTeam = {
   players: [],
 };
 
+/**
+ * Le PDF général doit imprimer la même version du match que le PDF du
+ * roster, pas des TeamPlayer qui ont pu évoluer depuis l'inscription.
+ * Les journaliers dérivés portent leurs ids synthétiques : ne pas doubler
+ * les entrées déjà bakées dans le gel.
+ */
+function teamAtKickoff(team: SheetPdfTeam | null, raw: unknown, side: "home" | "away"): SheetPdfTeam | null {
+  const snapshot = parseRosterSnapshot(raw);
+  if (!team || !snapshot) return team;
+  const resolvePosition = positionNameResolver(snapshot.roster ?? team.roster, snapshot.ruleset);
+  const positionNames = new Map(team.players.map((p) => [p.position, p.positionName]));
+  const players: SheetPdfPlayer[] = [];
+  const journeymen: SheetPdfPlayer[] = [];
+  for (const p of snapshot.players) {
+    const bakedJourneyman = p.position.startsWith("Journalier");
+    const live = bakedJourneyman
+      ? team.journeymen?.find((j) => j.number === p.number)
+      : team.players.find((j) => p.id ? j.id === p.id : j.number === p.number && j.name === p.name);
+    const row: SheetPdfPlayer = {
+      id: p.id ?? live?.id ?? `snapshot-${side}-${p.number}`,
+      number: p.number,
+      name: p.name,
+      position: p.position,
+      positionName: bakedJourneyman ? p.position : positionNames.get(p.position) ?? resolvePosition(p.position),
+      skills: p.skills,
+      spp: p.spp,
+      stats: { ma: p.ma, st: p.st, ag: p.ag, pa: p.pa, av: p.av },
+    };
+    (bakedJourneyman ? journeymen : players).push(row);
+  }
+  return {
+    ...team,
+    players,
+    journeymen: journeymen.length ? journeymen : team.journeymen,
+  };
+}
+
 export function matchSheetToPdf(input: SheetPdfInput, ctx: SheetPdfContext = {}): MatchSheetDocument {
+  if (input.competitionKind === "cup") {
+    input = {
+      ...input,
+      teams: {
+        home: teamAtKickoff(input.teams.home, input.sheet.rosterSnapshotHome, "home"),
+        away: teamAtKickoff(input.teams.away, input.sheet.rosterSnapshotAway, "away"),
+      },
+    };
+  }
   const rosterName = ctx.rosterName ?? defaultRosterName;
   const isCup = input.competitionKind === "cup";
   const r = input.competitionRules ?? {};

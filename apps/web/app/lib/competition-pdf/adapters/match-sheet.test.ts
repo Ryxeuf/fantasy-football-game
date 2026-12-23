@@ -41,6 +41,40 @@ function input(over: Partial<SheetPdfInput> = {}): SheetPdfInput {
 }
 
 describe("matchSheetToPdf", () => {
+  it.each(["draft", "validated"])("imprime le roster figé de coupe (%s), avec les corrections et sans doublon de journalier", (status) => {
+    const snapshot = {
+      roster: "dwarf",
+      players: [
+        { id: "h2", number: 7, name: "Corrigé", position: "blocker", ...stats, st: 4, pa: null, skills: "block", spp: 12 },
+        { id: "snapshot-new", number: 8, name: "Ajouté", position: "runner", ...stats, skills: "", spp: 0 },
+        { number: 12, name: "Journalier", position: "Journalier (Trois-quart)", ...stats, skills: "", spp: 0 },
+      ],
+    };
+    const doc = matchSheetToPdf(input({
+      competitionKind: "cup",
+      sheet: {
+        status,
+        rosterSnapshotHome: JSON.stringify(snapshot),
+        rosterSnapshotAway: { roster: "dwarf", players: [] },
+        events: [{ kind: "touchdown", team: "home", actorPlayerId: "h2", targetPlayerId: null, causeDetail: null, injurySeverity: null }],
+      },
+      summary: { scoreHome: 1, scoreAway: 0, injuries: [], playerStats: [
+        { playerId: "h2", touchdowns: 1, casualtiesInflicted: 0, completions: 0, interceptions: 0 },
+      ] },
+    }));
+    expect(doc.home.players.map((p) => p.name)).toEqual(["Corrigé", "Ajouté", "Journalier"]);
+    expect(doc.home.players[0]).toMatchObject({ number: 7, skills: "Blocage", stats: { ...stats, st: 4, pa: null }, tally: { td: 1 } });
+    expect(doc.home.players[2].note).toBe("Journalier");
+    expect(doc.away.players.map((p) => p.name)).toEqual(["Journalier"]);
+    expect(doc.prefill?.events[0].actor).toBe("n°7");
+  });
+
+  it("conserve le repli live lorsque le gel est absent ou historique (en-tête seul)", () => {
+    const doc = matchSheetToPdf(input({ competitionKind: "cup", sheet: { status: "draft", rosterSnapshotHome: { teamValue: 1 }, rosterSnapshotAway: "invalide" } }));
+    expect(doc.home.players.map((p) => p.name)).toEqual(["Un", "Deux", "Blessé", "Journalier"]);
+    expect(doc.away.players.map((p) => p.name)).toEqual(["Un", "Deux", "Blessé", "Journalier"]);
+  });
+
   it("liste les joueurs par numéro, grise les absents, écarte les morts, ajoute les journaliers", () => {
     const doc = matchSheetToPdf(input(), { now: new Date(2026, 0, 1) });
     const names = doc.home.players.map((p) => p.name);
