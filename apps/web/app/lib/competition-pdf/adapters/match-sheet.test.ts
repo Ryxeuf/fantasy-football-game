@@ -66,7 +66,7 @@ describe("matchSheetToPdf", () => {
     expect(doc.home.players[0]).toMatchObject({ number: 7, skills: "Blocage", stats: { ...stats, st: 4, pa: null }, tally: { td: 1 } });
     expect(doc.home.players[2].note).toBe("Journalier");
     expect(doc.away.players.map((p) => p.name)).toEqual(["Journalier"]);
-    expect(doc.prefill?.events[0].actor).toBe("n°7");
+    expect(doc.prefill?.events?.[0]?.actor).toBe("n°7");
   });
 
   it("conserve le repli live lorsque le gel est absent ou historique (en-tête seul)", () => {
