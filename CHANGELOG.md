@@ -1,3 +1,10 @@
+## [1.268.1](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.268.0...v1.268.1) (2026-12-23)
+
+
+### 🐛 Bug Fixes
+
+* **cup:** afficher le roster corrigé dans l’espace équipe et la feuille PDF ([#1106](https://github.com/Ryxeuf/fantasy-football-game/issues/1106)) ([1f2ba9c](https://github.com/Ryxeuf/fantasy-football-game/commit/1f2ba9c2042a4c4c932dce7176cb691b2f2a5c1f))
+
 ## [1.268.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.267.1...v1.268.0) (2026-12-21)
 
 
