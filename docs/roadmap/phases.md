@@ -6,6 +6,12 @@
 > couvre les 4 sprints initiaux S24-27 + sprints post-audit O-R derives
 > du gap analysis 2026-05-10.
 
+## Cap produit jeu en ligne — 2026-12-24
+
+**Priorité pour la verticale « Jouer » :** permettre aux coachs de jouer en asynchrone avec leurs équipes créées sur le site, puis consolider le solo contre IA, le tutoriel interactif et préparer une boutique de skins payants sans avantage compétitif. Le mode histoire est une extension optionnelle. Ce cap repriorise les lots R.E et R.B ; il ne remplace pas la maintenance des fonctionnalités existantes.
+
+Voir la [roadmap jeu en ligne asynchrone, solo et cosmétiques](jeu-en-ligne-async-solo.md) : état des lieux, architecture, critères de validation et lots GAME-00 à GAME-09. Premier chantier : GAME-00 puis GAME-01. Aucun de ces lots n'est déclaré terminé par la roadmap.
+
 ## Index des sprints
 
 | Sprint | Theme | Fichier | Etat |
@@ -99,7 +105,7 @@ trouvables sans fouiller l'archive.
 | Pourquoi | Items |
 |----------|-------|
 | Faux positifs (deja faits) | A.9 badge connexion, I.6 specialRules star players, O.2 / O.3 audit S2/S3 |
-| Differes (non prioritaires) | Replay public sharable, OpenTelemetry full, CodeQL CI, lore par equipe, season passes / cosmetics premium |
+| Differes (non prioritaires) | Replay public sharable, OpenTelemetry full, CodeQL CI, lore par equipe, season passes (cosmétiques premium ciblés : voir [nouveau cap jeu en ligne](jeu-en-ligne-async-solo.md)) |
 | Hors scope 4 sprints | E2E mobile Detox/Appium (chantier complet, 1 sprint dedie a prevoir) |
 | Backlog idees Pro League differees | MPG-layer mercato, multi-leagues, weather sync IRL, NFL Twin Mirror, Twitch auto-cast, etc. — voir [`backlog/future-ideas.md`](./backlog/future-ideas.md) |
 
