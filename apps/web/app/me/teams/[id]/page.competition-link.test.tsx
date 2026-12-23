@@ -3,7 +3,7 @@
  * engagée (coupe ou saison de ligue active), quand il y en a une.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 
 const { me, competition } = vi.hoisted(() => ({
@@ -12,7 +12,15 @@ const { me, competition } = vi.hoisted(() => ({
 }));
 
 vi.mock("../../../lib/api-client", () => ({
-  apiRequest: vi.fn(async () => ({
+  apiRequest: vi.fn(async (path: string) => path.startsWith("/cup/") ? ({
+    source: "registration",
+    cup: { id: "cup-9", name: "Coupe d'hiver" },
+    team: {
+      id: "team-1", name: "Les Rats Véloces", roster: "skaven", ruleset: "season_3", raceName: "Skavens", coachName: "Coach", teamValue: 123000, currentValue: 123000,
+      rerolls: 0, cheerleaders: 0, assistants: 0, apothecary: false, dedicatedFans: 1,
+    },
+    players: [{ id: "p1", name: "Rat corrigé", position: "skaven_rat_des_clans_skaven", number: 7, ma: 7, st: 4, ag: 3, pa: null, av: 9, skills: "block", spp: 0, dead: false, value: 123000 }],
+  }) : ({
     team: {
       id: "team-1",
       name: "Les Rats Véloces",
@@ -98,6 +106,10 @@ describe("fiche d'équipe — lien vers la compétition engagée", () => {
     const link = await screen.findByTestId("team-competition-link");
     expect(link.getAttribute("href")).toBe("/cups/cup-9");
     expect(link.textContent).toContain("Coupe d'hiver");
+    const roster = await screen.findByTestId("team-cup-roster-panel");
+    expect(within(roster).getAllByText("Rat corrigé").length).toBeGreaterThan(0);
+    expect(within(roster).getAllByText(/123/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/roster hors coupe/i)).toBeTruthy();
   });
 
   it("renvoie à la ligue dans laquelle l'équipe est engagée", async () => {
@@ -112,6 +124,7 @@ describe("fiche d'équipe — lien vers la compétition engagée", () => {
     const link = await screen.findByTestId("team-competition-link");
     expect(link.getAttribute("href")).toBe("/leagues/league-7");
     expect(link.textContent).toContain("Ligue du Vieux Monde — Saison 2");
+    expect(screen.queryByTestId("team-cup-roster")).toBeNull();
   });
 
   it("n'affiche aucun lien quand l'équipe n'est engagée nulle part", async () => {
