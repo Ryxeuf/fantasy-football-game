@@ -1,3 +1,15 @@
+## [1.269.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.268.1...v1.269.0) (2026-12-24)
+
+
+### ✨ Features
+
+* **game-02:** sauvegarder les décisions adverses et reprendre le journal moteur ([35f13b6](https://github.com/Ryxeuf/fantasy-football-game/commit/35f13b6fce5ae1cd2f2093d1c7e2e3fb008ec037))
+
+
+### 📝 Documentation
+
+* **roadmap:** prioriser le jeu asynchrone, l'IA et les cosmétiques ([#1107](https://github.com/Ryxeuf/fantasy-football-game/issues/1107)) ([7fef7a7](https://github.com/Ryxeuf/fantasy-football-game/commit/7fef7a722702ff08ae6b084f994ead9fc9a08fc1))
+
 ## [1.268.1](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.268.0...v1.268.1) (2026-12-23)
 
 
