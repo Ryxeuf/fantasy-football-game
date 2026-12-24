@@ -145,15 +145,20 @@ export default function PixiBoard({
         typeof window !== "undefined" ? window.innerHeight : 800;
       const heightCap = Math.floor((viewportH - 280) / safeWidth);
       const newCellSize = Math.max(
-        18,
-        Math.min(widthCap, heightCap, cellSize),
+        1,
+        Math.min(widthCap, Math.max(18, heightCap), cellSize),
       );
       setResponsiveCellSize(newCellSize);
       onCellSizeChange?.(newCellSize);
     }
     updateSize();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateSize);
+    if (containerRef.current) observer?.observe(containerRef.current);
     window.addEventListener("resize", updateSize);
-    return () => window.removeEventListener("resize", updateSize);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", updateSize);
+    };
   }, [cellSize, safeHeight, safeWidth]);
 
   const cs = responsiveCellSize;
@@ -223,7 +228,7 @@ export default function PixiBoard({
         (containerRef as any).current = el;
         if (ref && typeof ref === "object") (ref as any).current = el;
       }}
-      className="w-full mx-auto relative"
+      className="w-full mx-auto relative [&_canvas]:mx-auto"
       style={maxWidth ? { maxWidth } : { maxWidth: "600px" }}
       onContextMenu={(e: React.MouseEvent) => e.preventDefault()}
     >

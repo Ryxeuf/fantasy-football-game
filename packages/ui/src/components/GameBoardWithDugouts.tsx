@@ -169,28 +169,28 @@ export default function GameBoardWithDugouts({
   );
 
   return (
-    <div className="relative bg-gray-100 min-h-screen">
+    <div className="relative w-full min-w-0 max-w-full bg-slate-100 rounded-xl">
       {/* Mobile: dugout toggle buttons (hidden on desktop) */}
       <div className="lg:hidden flex gap-2 px-3 pt-3 pb-1">
         <button
           onClick={() => { setShowDugoutA(!showDugoutA); setShowDugoutB(false); }}
-          className={`flex-1 px-3 py-2 rounded-lg text-sm font-semibold transition-colors ${
+          className={`min-w-0 truncate flex-1 px-2 py-2 rounded-lg text-sm font-semibold transition-colors ${
             showDugoutA
               ? "bg-red-600 text-white"
               : "bg-red-100 text-red-800 border border-red-300"
           }`}
         >
-          {state.teamNames?.teamA || "Equipe A"}
+          Banc · {state.teamNames?.teamA || "Equipe A"}
         </button>
         <button
           onClick={() => { setShowDugoutB(!showDugoutB); setShowDugoutA(false); }}
-          className={`flex-1 px-3 py-2 rounded-lg text-sm font-semibold transition-colors ${
+          className={`min-w-0 truncate flex-1 px-2 py-2 rounded-lg text-sm font-semibold transition-colors ${
             showDugoutB
               ? "bg-blue-600 text-white"
               : "bg-blue-100 text-blue-800 border border-blue-300"
           }`}
         >
-          {state.teamNames?.teamB || "Equipe B"}
+          Banc · {state.teamNames?.teamB || "Equipe B"}
         </button>
       </div>
 
@@ -203,6 +203,8 @@ export default function GameBoardWithDugouts({
       )}
 
       {/* Tactical indicator toggle buttons */}
+      {!isSetupPhase && <details className="text-center text-sm text-slate-700">
+        <summary className="cursor-pointer py-2">Affichage du terrain</summary>
       <div className="flex justify-center gap-1.5 px-3 pb-1 flex-wrap">
         <button
           onClick={toggleTackleZones}
@@ -213,7 +215,7 @@ export default function GameBoardWithDugouts({
           }`}
           title="Toggle tackle zones (T)"
         >
-          {showTackleZones ? "Hide" : "Show"} Tackle Zones (T)
+          Zones de tacle
         </button>
         <button
           onClick={toggleReachability}
@@ -224,7 +226,7 @@ export default function GameBoardWithDugouts({
           }`}
           title="Toggle movement range (R)"
         >
-          {showReachability ? "Hide" : "Show"} Range (R)
+          Déplacement
         </button>
         <button
           onClick={togglePassRange}
@@ -235,7 +237,7 @@ export default function GameBoardWithDugouts({
           }`}
           title="Toggle pass range bands (P)"
         >
-          {showPassRange ? "Hide" : "Show"} Pass Range (P)
+          Passes
         </button>
         <select
           value={terrainSkin}
@@ -251,6 +253,7 @@ export default function GameBoardWithDugouts({
         </select>
       </div>
 
+      </details>}
       {/* Main layout: desktop side-by-side, mobile board-only */}
       <div className="flex flex-col lg:flex-row items-start gap-4 p-2 lg:p-4">
         {/* Dugout A - desktop only */}
@@ -259,7 +262,7 @@ export default function GameBoardWithDugouts({
         {/* Board - single instance, always rendered */}
         <div
           data-testid="game-board"
-          className="w-full lg:w-auto lg:flex-shrink-0"
+          className="w-full min-w-0 lg:flex-1"
           ref={boardContainerRef}
           onDragOver={onDragOver}
           onDrop={onDrop}
