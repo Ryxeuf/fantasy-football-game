@@ -4,6 +4,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("./prisma", () => ({
   prisma: {
     turn: {
+      findMany: vi.fn(),
       findFirst: vi.fn(),
     },
     match: {
@@ -102,6 +103,15 @@ describe("game-resync", () => {
       orderBy: { number: "desc" },
       select: { payload: true },
     });
+  });
+
+  it("restores the latest revision behind a system event", async () => {
+    vi.mocked(prisma.match.findFirst).mockResolvedValue({ id: matchId } as any);
+    vi.mocked(prisma.turn.findFirst).mockResolvedValue({payload:{type:"system"}} as any);
+    vi.mocked(prisma.turn.findMany).mockResolvedValue([
+      {payload:{type:"system"}}, {payload:{gameState:{commandRevision:9}}},
+    ] as any);
+    expect(await handleResyncRequest(matchId,userId)).toMatchObject({success:true,gameState:{commandRevision:9}});
   });
 
   it("parses stringified gameState from turn payload", async () => {

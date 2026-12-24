@@ -1,3 +1,4 @@
+import type { MoveCommand } from "./submitMoveWithFallback";
 import type { Move } from "@bb/game-engine";
 import type { MoveAckPayload } from "./useGameSocket";
 
@@ -17,6 +18,7 @@ export async function submitMoveHttp(
   apiBase: string,
   matchId: string,
   move: Move,
+  command?: MoveCommand,
 ): Promise<MoveAckPayload> {
   const authToken = localStorage.getItem("auth_token");
   if (!authToken) {
@@ -34,7 +36,7 @@ export async function submitMoveHttp(
         "Content-Type": "application/json",
         Authorization: `Bearer ${authToken}`,
       },
-      body: JSON.stringify({ move }),
+      body: JSON.stringify({ move, ...command }),
     });
 
     const body = await res

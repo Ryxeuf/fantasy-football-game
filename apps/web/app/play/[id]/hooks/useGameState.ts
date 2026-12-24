@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useCallback, useRef } from "react";
-import type { ExtendedGameState } from "@bb/game-engine";
+import type { ExtendedGameState, Move } from "@bb/game-engine";
 import { setupPreMatchWithTeams } from "@bb/game-engine";
 import { API_BASE } from "../../../auth-client";
 import { apiRequest, ApiClientError } from "../../../lib/api-client";
@@ -8,6 +8,10 @@ import { useGameSocket } from "./useGameSocket";
 import { deriveIsMyTurn } from "./deriveSetupTurn";
 import { computePollDelay } from "./pollDelay";
 import type { StateUpdatedPayload, MatchEndedPayload, PlayerConnectionPayload, MatchForfeitedPayload, TurnTimerStartedPayload } from "./useGameSocket";
+
+function revisionOf(state: unknown) {
+  return (state as {commandRevision?: number} | null)?.commandRevision ?? 0;
+}
 
 function normalizeState(state: any): ExtendedGameState {
   if (!state) return state;
@@ -58,7 +62,13 @@ export interface GameStateInfo {
  * Hook pour gérer l'état du jeu : chargement initial, polling, normalisation
  */
 export function useGameState(matchId: string): GameStateInfo {
-  const [state, setState] = useState<ExtendedGameState | null>(null);
+  const [state, replaceState] = useState<ExtendedGameState | null>(null);
+  const setState = useCallback<typeof replaceState>((update) => {
+    replaceState(previous => {
+      const next = typeof update === "function" ? update(previous) : update;
+      return next && revisionOf(next) < revisionOf(previous) ? previous : next;
+    });
+  }, []);
   const [stateSource, setStateSource] = useState<"server" | "fallback" | null>(null);
   const [matchStatus, setMatchStatus] = useState<string | null>(null);
   const [myTeamSide, setMyTeamSide] = useState<"A" | "B" | null>(null);
@@ -256,7 +266,7 @@ export function useGameState(matchId: string): GameStateInfo {
     connected: wsConnected,
     reconnecting: wsReconnecting,
     reconnectAttempt: wsReconnectAttempt,
-    submitMove: wsSubmitMove,
+    submitMove: sendMove,
     socket: gameSocket,
   } = useGameSocket(matchId, {
     onStateUpdate: useCallback((data: StateUpdatedPayload) => {
@@ -405,6 +415,16 @@ export function useGameState(matchId: string): GameStateInfo {
       } catch {}
     })();
   }, []);
+
+  const revision = revisionOf(state);
+  const wsSubmitMove = useCallback(async (move: Move) => {
+    try {
+      return await sendMove(move, { requestId: crypto.randomUUID(), expectedRevision: revision });
+    } catch {
+      // Both transports failed. Never retry as an unversioned legacy move.
+      return { success: false, error: "Envoi incertain. Actualisez le plateau." };
+    }
+  }, [sendMove, revision]);
 
   return {
     state, stateSource, matchStatus, myTeamSide, isMyTurn,

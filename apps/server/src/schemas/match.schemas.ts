@@ -9,6 +9,8 @@ export const acceptMatchSchema = z.object({
 });
 
 export const moveSchema = z.object({
+  requestId: z.string().min(1).max(128).optional(),
+  expectedRevision: z.number().int().nonnegative().optional(),
   move: z
     .object({
       type: z.string().min(1, "move requis avec un type valide"),

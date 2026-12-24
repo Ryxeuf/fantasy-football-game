@@ -14,7 +14,13 @@ import { FULL_RULES } from "@bb/game-engine";
 import { scheduleAILoop } from "./ai-loop";
 import { runAISetupIfNeeded } from "./ai-setup";
 import { runAIKickoffIfNeeded } from "./ai-kickoff";
-import { markTurnDeadline } from "./async-match";
+import { isDeepStrictEqual } from "node:util";
+import {
+  lockActiveMatch,
+  revisionOf,
+  type CommandMetadata,
+} from "./match-command";
+import { computeDeadline } from "./async-match";
 import { serverLog } from "../utils/server-log";
 
 export interface MoveResult {
@@ -27,7 +33,16 @@ export interface MoveResult {
 export interface MoveError {
   success: false;
   error: string;
-  code: "NOT_FOUND" | "INVALID_STATUS" | "NOT_PLAYER" | "NO_STATE" | "NOT_YOUR_TURN" | "ENGINE_ERROR";
+  code:
+    | "INVALID_COMMAND"
+    | "STALE_REVISION"
+    | "REQUEST_CONFLICT"
+    | "NOT_FOUND"
+    | "INVALID_STATUS"
+    | "NOT_PLAYER"
+    | "NO_STATE"
+    | "NOT_YOUR_TURN"
+    | "ENGINE_ERROR";
 }
 
 /**
@@ -38,125 +53,232 @@ export async function processMove(
   matchId: string,
   userId: string,
   move: Move,
+  command: CommandMetadata = {},
 ): Promise<MoveResult | MoveError> {
-  // Load the match with turns
-  const match = await prisma.match.findUnique({
-    where: { id: matchId },
-    include: { turns: { orderBy: { number: "asc" } } },
-  });
-
-  if (!match) {
-    return { success: false, error: "Partie introuvable", code: "NOT_FOUND" };
-  }
-
-  if (match.status !== "active") {
+  const { requestId, expectedRevision } = command;
+  if (
+    (requestId !== undefined || expectedRevision !== undefined) &&
+    (typeof requestId !== "string" ||
+      !requestId.trim() ||
+      requestId.length > 128 ||
+      typeof expectedRevision !== "number" ||
+      !Number.isSafeInteger(expectedRevision) ||
+      expectedRevision < 0)
+  ) {
     return {
       success: false,
-      error: `Statut invalide: ${match.status}. Le match doit etre actif.`,
-      code: "INVALID_STATUS",
+      code: "INVALID_COMMAND",
+      error: "Identifiant ou révision invalide.",
     };
   }
+  type AfterCommit = () => Promise<MoveResult>;
+  const result = await prisma.$transaction(
+    async (tx: any): Promise<MoveResult | MoveError | AfterCommit> => {
+      await lockActiveMatch(tx, matchId);
+      // Load the match with turns
+      const match = await tx.match.findUnique({
+        where: { id: matchId },
+        include: { turns: { orderBy: { number: "asc" } } },
+      });
 
-  // Determine player's team side (A or B)
-  const userTeamSide = await getUserTeamSide(prisma as any, matchId, userId);
-  if (!userTeamSide) {
-    return {
-      success: false,
-      error: "Vous n'etes pas un joueur de cette partie",
-      code: "NOT_PLAYER",
-    };
-  }
+      if (!match) {
+        return {
+          success: false,
+          error: "Partie introuvable",
+          code: "NOT_FOUND",
+        };
+      }
 
-  // Get the last game state from turns
-  const lastTurnWithState = [...match.turns]
-    .reverse()
-    .find((t: any) => t.payload?.gameState);
-  if (!lastTurnWithState) {
-    return { success: false, error: "Etat de jeu introuvable", code: "NO_STATE" };
-  }
+      // Determine player's team side (A or B)
+      const userTeamSide = await getUserTeamSide(tx, matchId, userId);
+      if (!userTeamSide) {
+        return {
+          success: false,
+          error: "Vous n'etes pas un joueur de cette partie",
+          code: "NOT_PLAYER",
+        };
+      }
 
-  let gameState = (lastTurnWithState as any).payload.gameState;
-  if (typeof gameState === "string") {
-    gameState = JSON.parse(gameState);
-  }
+      if (requestId !== undefined) {
+        const receipt = match.turns.find(
+          (t: any) =>
+            t.payload?.requestId === requestId && t.payload.userId === userId,
+        )?.payload;
+        if (receipt) {
+          if (
+            receipt.expectedRevision !== expectedRevision ||
+            !isDeepStrictEqual(receipt.move, move)
+          ) {
+            return {
+              success: false,
+              code: "REQUEST_CONFLICT",
+              error: "Identifiant déjà utilisé pour un autre coup.",
+            };
+          }
+          return {
+            success: true,
+            gameState: receipt.gameState,
+            isMyTurn: receipt.gameState.currentPlayer === userTeamSide,
+            moveCount: receipt.moveCount,
+          };
+        }
+      }
+      if (match.status !== "active") {
+        return {
+          success: false,
+          error: `Statut invalide: ${match.status}. Le match doit etre actif.`,
+          code: "INVALID_STATUS",
+        };
+      }
 
-  // Verify it's this player's turn
-  if (gameState.currentPlayer !== userTeamSide) {
-    return {
-      success: false,
-      error: `Ce n'est pas votre tour. C'est au tour de l'equipe ${gameState.currentPlayer}.`,
-      code: "NOT_YOUR_TURN",
-    };
-  }
+      // Get the last game state from turns
+      const lastTurnWithState = [...match.turns]
+        .reverse()
+        .find((t: any) => t.payload?.gameState);
+      if (!lastTurnWithState) {
+        return {
+          success: false,
+          error: "Etat de jeu introuvable",
+          code: "NO_STATE",
+        };
+      }
 
-  // Track previous player for turn timer logic
-  const prevPlayer = gameState.currentPlayer;
+      let gameState = (lastTurnWithState as any).payload.gameState;
+      if (typeof gameState === "string") {
+        gameState = JSON.parse(gameState);
+      }
 
-  // Deterministic RNG seeded by move count
-  const moveCount = match.turns.filter(
-    (t: any) => t.payload?.type === "gameplay-move",
-  ).length;
-  const rng = makeRNG(`${match.seed}-move-${moveCount}`);
+      const revision = revisionOf(gameState);
+      if (expectedRevision !== undefined && expectedRevision !== revision) {
+        return {
+          success: false,
+          code: "STALE_REVISION",
+          error: "La partie a évolué. Actualisez le plateau.",
+        };
+      }
 
-  // Apply the move
-  let newState: ExtendedGameState;
-  try {
-    newState = applyMove(gameState, move, rng) as ExtendedGameState;
-  } catch (e: unknown) {
-    const message = e instanceof Error ? e.message : "Erreur moteur de jeu";
-    return { success: false, error: message, code: "ENGINE_ERROR" };
-  }
+      // Verify it's this player's turn
+      if (gameState.currentPlayer !== userTeamSide) {
+        return {
+          success: false,
+          error: `Ce n'est pas votre tour. C'est au tour de l'equipe ${gameState.currentPlayer}.`,
+          code: "NOT_YOUR_TURN",
+        };
+      }
 
-  // Persist the new state as a Turn
-  const turnNumber = match.turns.length + 1;
-  await prisma.turn.create({
-    data: {
-      matchId,
-      number: turnNumber,
-      payload: {
-        type: "gameplay-move",
-        userId,
-        move,
-        gameState: newState,
-        timestamp: new Date().toISOString(),
-      },
+      // Track previous player for turn timer logic
+      const prevPlayer = gameState.currentPlayer;
+
+      // Deterministic RNG seeded by move count
+      const moveCount = match.turns.filter(
+        (t: any) => t.payload?.type === "gameplay-move",
+      ).length;
+      const rng = makeRNG(`${match.seed}-move-${moveCount}`);
+
+      // Apply the move
+      let newState: ExtendedGameState;
+      try {
+        newState = applyMove(gameState, move, rng) as ExtendedGameState;
+      } catch (e: unknown) {
+        const message = e instanceof Error ? e.message : "Erreur moteur de jeu";
+        return { success: false, error: message, code: "ENGINE_ERROR" };
+      }
+
+      newState = {
+        ...newState,
+        commandRevision: revision + 1,
+      } as ExtendedGameState;
+      // Persist the new state as a Turn
+      const turnNumber = (match.turns.at(-1)?.number ?? 0) + 1;
+      await tx.turn.create({
+        data: {
+          matchId,
+          number: turnNumber,
+          payload: {
+            type: "gameplay-move",
+            ...(requestId
+              ? { requestId, expectedRevision, moveCount: moveCount + 1 }
+              : {}),
+            userId,
+            move,
+            gameState: newState,
+            timestamp: new Date().toISOString(),
+          },
+        },
+      });
+
+      // Determine next player
+      const nextTeamSide = newState.currentPlayer;
+      const selections = await tx.teamSelection.findMany({
+        where: { matchId },
+        orderBy: { createdAt: "asc" },
+        select: { userId: true },
+      });
+      const nextUserId =
+        nextTeamSide === "A" ? selections[0]?.userId : selections[1]?.userId;
+
+      // N.2 — Check if match ended (honors rulesConfig.turnsPerHalf: 8 in full, 6 in simplified)
+      const matchEnded = isMatchEnded(newState);
+      await tx.match.update({
+        where: { id: matchId },
+        data: {
+          ...(matchEnded ? { status: "ended" } : {}),
+          currentTurnUserId: matchEnded ? null : nextUserId || null,
+          ...(match.mode === "async"
+            ? {
+                currentTurnDeadline: matchEnded
+                  ? null
+                  : computeDeadline(new Date(), match.turnDeadlineHours),
+              }
+            : {}),
+          lastMoveAt: new Date(),
+        },
+      });
+
+      return () =>
+        afterCommit({
+          matchId,
+          userId,
+          move,
+          match,
+          newState,
+          matchEnded,
+          selections,
+          nextUserId,
+          prevPlayer,
+          userTeamSide,
+          moveCount,
+        });
     },
-  });
+  );
+  return typeof result === "function" ? result() : result;
+}
 
-  // Determine next player
-  const nextTeamSide = newState.currentPlayer;
-  const selections = await prisma.teamSelection.findMany({
-    where: { matchId },
-    orderBy: { createdAt: "asc" },
-    select: { userId: true },
-  });
-  const nextUserId = nextTeamSide === "A"
-    ? selections[0]?.userId
-    : selections[1]?.userId;
-
-  // N.2 — Check if match ended (honors rulesConfig.turnsPerHalf: 8 in full, 6 in simplified)
-  const matchEnded = isMatchEnded(newState);
-  await prisma.match.update({
-    where: { id: matchId },
-    data: {
-      ...(matchEnded ? { status: "ended" } : {}),
-      currentTurnUserId: matchEnded ? null : (nextUserId || null),
-      lastMoveAt: new Date(),
-    },
-  });
-
-  // Sprint R lot R.E.1 — match async : update la deadline du prochain
-  // tour (no-op si le match est realtime). Apres `match.update` pour
-  // que markTurnDeadline lise le bon status si matchEnded.
-  try {
-    await markTurnDeadline(matchId, { matchEnded });
-  } catch (deadlineErr: unknown) {
-    // Best-effort : si le hook deadline plante, le match continue. Un
-    // refresh future ou le cron rattrapera.
-    const msg = deadlineErr instanceof Error ? deadlineErr.message : "unknown";
-    serverLog.warn(`[move-processor] markTurnDeadline failed: ${msg}`);
-  }
-
+async function afterCommit({
+  matchId,
+  userId,
+  move,
+  match,
+  newState,
+  matchEnded,
+  selections,
+  nextUserId,
+  prevPlayer,
+  userTeamSide,
+  moveCount,
+}: {
+  matchId: string;
+  userId: string;
+  move: Move;
+  match: { aiOpponent: boolean; aiTeamSide: string | null };
+  newState: ExtendedGameState;
+  matchEnded: boolean;
+  selections: { userId: string }[];
+  nextUserId: string | undefined;
+  prevPlayer: ExtendedGameState["currentPlayer"];
+  userTeamSide: "A" | "B";
+  moveCount: number;
+}): Promise<MoveResult> {
   // Persist post-match data when the match ends
   if (matchEnded && newState.players) {
     const teamSelections = await prisma.teamSelection.findMany({
@@ -185,11 +307,9 @@ export async function processMove(
               select: { id: true, roster: true },
             });
             const rosterA =
-              teams.find((t: { id: string }) => t.id === teamAId)?.roster ??
-              "";
+              teams.find((t: { id: string }) => t.id === teamAId)?.roster ?? "";
             const rosterB =
-              teams.find((t: { id: string }) => t.id === teamBId)?.roster ??
-              "";
+              teams.find((t: { id: string }) => t.id === teamBId)?.roster ?? "";
             leagueContext = await loadLeagueSPPContext(prisma as any, {
               isLeagueMatch: !!matchInfo?.leagueSeasonId,
               teamARoster: rosterA,
@@ -223,7 +343,12 @@ export async function processMove(
       // morts. Egalement, swap les silent catch en log structure.
       try {
         if (newState.lastingInjuryDetails) {
-          await persistPermanentInjuries(prisma as any, newState, teamAId, teamBId);
+          await persistPermanentInjuries(
+            prisma as any,
+            newState,
+            teamAId,
+            teamBId,
+          );
         }
       } catch (e) {
         serverLog.error("[move-processor] persistPermanentInjuries failed", e);
@@ -295,7 +420,9 @@ export async function processMove(
               ops.push(
                 prisma.team.update({
                   where: { id: teamAId },
-                  data: { dedicatedFans: { increment: dedicatedFansChange.teamA } },
+                  data: {
+                    dedicatedFans: { increment: dedicatedFansChange.teamA },
+                  },
                 }),
               );
             }
@@ -303,7 +430,9 @@ export async function processMove(
               ops.push(
                 prisma.team.update({
                   where: { id: teamBId },
-                  data: { dedicatedFans: { increment: dedicatedFansChange.teamB } },
+                  data: {
+                    dedicatedFans: { increment: dedicatedFansChange.teamB },
+                  },
                 }),
               );
             }
@@ -338,7 +467,8 @@ export async function processMove(
   }
 
   // Manage turn timer: start/reset on turn change, cancel on match end
-  const turnTimerSecs = newState.turnTimerSeconds ?? FULL_RULES.turnTimerSeconds;
+  const turnTimerSecs =
+    newState.turnTimerSeconds ?? FULL_RULES.turnTimerSeconds;
   handleTurnTimerAfterMove(
     matchId,
     prevPlayer,
@@ -356,11 +486,7 @@ export async function processMove(
   // `currentPlayer` desynchronised and the match unrecoverable. We dispatch
   // to the dedicated AI helpers (setup → kickoff ball placement) and only
   // fall back to the gameplay loop once we are out of those phases.
-  if (
-    !matchEnded &&
-    match.aiOpponent &&
-    match.aiTeamSide
-  ) {
+  if (!matchEnded && match.aiOpponent && match.aiTeamSide) {
     let postState = newState;
     if (
       postState.preMatch?.phase === "setup" &&
@@ -381,10 +507,7 @@ export async function processMove(
         postState = kickoffReport.gameState as ExtendedGameState;
       }
     }
-    if (
-      !postState.preMatch &&
-      postState.currentPlayer === match.aiTeamSide
-    ) {
+    if (!postState.preMatch && postState.currentPlayer === match.aiTeamSide) {
       scheduleAILoop(matchId);
     }
 
@@ -392,10 +515,10 @@ export async function processMove(
     // currentPlayer) may now be the human. Keep currentTurnUserId in sync
     // so the human client is unblocked.
     if (postState !== newState) {
-      const activeTeam = postState.preMatch?.currentCoach ?? postState.currentPlayer;
-      const updatedUserId = activeTeam === "A"
-        ? selections[0]?.userId
-        : selections[1]?.userId;
+      const activeTeam =
+        postState.preMatch?.currentCoach ?? postState.currentPlayer;
+      const updatedUserId =
+        activeTeam === "A" ? selections[0]?.userId : selections[1]?.userId;
       if (updatedUserId && updatedUserId !== nextUserId) {
         await prisma.match.update({
           where: { id: matchId },

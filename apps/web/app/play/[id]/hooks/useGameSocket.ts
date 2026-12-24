@@ -4,7 +4,7 @@ import { useEffect, useRef, useCallback, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import type { ExtendedGameState, Move, InducementSelection } from "@bb/game-engine";
 import { API_BASE } from "../../../auth-client";
-import { submitMoveWithFallback } from "./submitMoveWithFallback";
+import { submitMoveWithFallback, type MoveCommand } from "./submitMoveWithFallback";
 
 // --- Server event payload types ---
 
@@ -131,11 +131,11 @@ export function createGameSocketHelpers(socket: Socket) {
       socket.on("game:turn-timer-started", handler);
     },
 
-    submitMove(matchId: string, move: Move): Promise<MoveAckPayload> {
+    submitMove(matchId: string, move: Move, command?: MoveCommand): Promise<MoveAckPayload> {
       return new Promise((resolve) => {
         socket.emit(
           "game:submit-move",
-          { matchId, move },
+          { matchId, move, ...command },
           (response: MoveAckPayload) => {
             resolve(response);
           },
@@ -223,7 +223,7 @@ export interface UseGameSocketResult {
   /** Current reconnection attempt number (0 when connected). */
   reconnectAttempt: number;
   /** Submit a move via WebSocket, with automatic HTTP fallback if WS is unavailable. */
-  submitMove: (move: Move) => Promise<MoveAckPayload | null>;
+  submitMove: (move: Move, command?: MoveCommand) => Promise<MoveAckPayload | null>;
   /** Raw socket instance for additional event listeners (e.g., chat). */
   socket: Socket | null;
 }
@@ -254,7 +254,7 @@ export function useGameSocket(
   const helpersRef = useRef<ReturnType<typeof createGameSocketHelpers> | null>(null);
 
   const submitMove = useCallback(
-    async (move: Move): Promise<MoveAckPayload | null> => {
+    async (move: Move, command?: MoveCommand): Promise<MoveAckPayload | null> => {
       const wsConnected = !!socketRef.current?.connected && !!helpersRef.current;
       const wsSubmit = helpersRef.current
         ? helpersRef.current.submitMove.bind(helpersRef.current)
@@ -263,6 +263,7 @@ export function useGameSocket(
       return submitMoveWithFallback({
         matchId,
         move,
+        command,
         apiBase: API_BASE,
         wsConnected,
         wsSubmit,

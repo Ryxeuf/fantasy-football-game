@@ -1,3 +1,4 @@
+import { lockActiveMatch, revisionOf } from "./match-command";
 /**
  * Sprint R — Lot R.E.1 : game mode async backend.
  *
@@ -253,7 +254,8 @@ export async function forceEndTurnOnDeadline(
     );
   }
 
-  const turnNumber = turns.length + 1;
+  newState = { ...newState, commandRevision: revisionOf(gameState) + 1 };
+  const turnNumber = (turns.at(-1)?.number ?? 0) + 1;
   const nextTeamSide: "A" | "B" = newState.currentPlayer;
   const selections = await prisma.teamSelection.findMany({
     where: { matchId },
@@ -282,9 +284,15 @@ export async function forceEndTurnOnDeadline(
   const expectedDeadline = match.currentTurnDeadline as Date | null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const updateResult = await prisma.$transaction(async (tx: any) => {
+    if (!(await lockActiveMatch(tx, matchId))) return { skipped: true as const };
+    const latest = await tx.turn.findFirst({
+      where: { matchId }, orderBy: { number: "desc" }, select: { number: true },
+    });
+    if (latest?.number !== turnNumber - 1) return { skipped: true as const };
     const matchUpdate = await tx.match.updateMany({
       where: {
         id: matchId,
+        status: "active",
         currentTurnDeadline: expectedDeadline,
       },
       data: {

@@ -20,6 +20,8 @@ import {
   type TeamId,
   type AIDifficulty,
 } from "@bb/game-engine";
+import { lockActiveMatch, revisionOf } from "./match-command";
+import { computeDeadline } from "./async-match";
 import { prisma } from "../prisma";
 import { computeAIMove, isAITurnToAct } from "./ai-turn";
 import { broadcastGameState, broadcastMatchEnd } from "./game-broadcast";
@@ -55,6 +57,7 @@ export interface AILoopReport {
 }
 
 interface PrismaLike {
+  $transaction<T>(run: (tx: PrismaLike) => Promise<T>): Promise<T>;
   match: {
     findUnique: (args: any) => Promise<any>;
     update: (args: any) => Promise<any>;
@@ -196,42 +199,40 @@ async function executeAILoop(
       return report("engine-error", start, now, movesApplied);
     }
 
-    await persistAITurn(db, matchId, aiUserId, chosen, nextState);
+    const expectedRevision = revisionOf(state);
+    nextState = { ...nextState, commandRevision: expectedRevision + 1 } as ExtendedGameState;
+    const matchEnded = isMatchEnded(nextState);
+    const committed = await db.$transaction(async (tx) => {
+      if (!(await lockActiveMatch(tx, matchId))) return false;
+      const latest = await loadLatestGameState(tx, matchId);
+      if (!latest || revisionOf(latest) !== expectedRevision || latest.currentPlayer !== aiTeam) return false;
+      await persistAITurn(tx, matchId, aiUserId, chosen, nextState);
+      const selections = await tx.teamSelection.findMany({
+        where: { matchId }, orderBy: { createdAt: "asc" }, select: { userId: true },
+      });
+      const now = new Date();
+      await tx.match.update({
+        where: { id: matchId },
+        data: {
+          ...(matchEnded ? { status: "ended" } : {}),
+          currentTurnUserId: matchEnded ? null : selections[nextState.currentPlayer === "A" ? 0 : 1]?.userId ?? null,
+          lastMoveAt: now,
+          ...(match.mode === "async" ? {
+            currentTurnDeadline: matchEnded ? null : computeDeadline(now, match.turnDeadlineHours),
+          } : {}),
+        },
+      });
+      return true;
+    });
+    if (!committed) return report("turn-over", start, now, movesApplied);
     broadcastGameState(matchId, nextState, chosen, aiUserId);
     state = nextState;
     movesApplied += 1;
-
-    const matchEnded = isMatchEnded(nextState);
     if (matchEnded) {
-      await db.match.update({
-        where: { id: matchId },
-        data: { status: "ended", currentTurnUserId: null, lastMoveAt: new Date() },
-      });
       broadcastMatchEnd(matchId, nextState);
       return report("match-ended", start, now, movesApplied);
     }
-
-    // Update currentTurnUserId so the UI highlights the right side.
-    const nextTeamSide = nextState.currentPlayer;
-    if (nextTeamSide !== aiTeam) {
-      const selections = await db.teamSelection.findMany({
-        where: { matchId },
-        orderBy: { createdAt: "asc" },
-        select: { userId: true },
-      });
-      const nextUserId =
-        nextTeamSide === "A"
-          ? selections[0]?.userId
-          : selections[1]?.userId;
-      await db.match.update({
-        where: { id: matchId },
-        data: {
-          currentTurnUserId: nextUserId ?? null,
-          lastMoveAt: new Date(),
-        },
-      });
-      return report("turn-over", start, now, movesApplied);
-    }
+    if (nextState.currentPlayer !== aiTeam) return report("turn-over", start, now, movesApplied);
 
     // If the AI returned null → we forced END_TURN, stop after this one move.
     if (!move) {

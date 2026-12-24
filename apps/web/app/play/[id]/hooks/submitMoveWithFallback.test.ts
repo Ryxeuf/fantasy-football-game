@@ -154,3 +154,13 @@ describe("submitMoveWithFallback", () => {
     expect(result).toEqual(successPayload);
   });
 });
+
+it("conserve la commande après perte de l'accusé Socket.IO", async () => {
+  const move = {type:"END_TURN"} as Move;
+  const command = {requestId:"retry-1", expectedRevision:4};
+  const wsSubmit = vi.fn().mockResolvedValue(null);
+  mockSubmitMoveHttp.mockResolvedValue({success:true});
+  await submitMoveWithFallback({matchId:"m", move, command, apiBase:"/api", wsConnected:true, wsSubmit});
+  expect(wsSubmit).toHaveBeenCalledWith("m", move, command);
+  expect(mockSubmitMoveHttp).toHaveBeenCalledWith("/api", "m", move, command);
+});

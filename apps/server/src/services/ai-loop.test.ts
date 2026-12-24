@@ -9,15 +9,17 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 vi.mock("@bb/game-engine", async () => {
-  const actual = await vi.importActual<any>("@bb/game-engine");
+
   return {
-    ...actual,
+
     applyMove: vi.fn(),
     isMatchEnded: vi.fn().mockReturnValue(false),
     makeRNG: () => () => 0.5,
   };
 });
 
+vi.mock("../prisma", () => ({ prisma: {} }));
+vi.mock("../utils/server-log", () => ({ serverLog: { error: vi.fn(), warn: vi.fn() } }));
 vi.mock("./ai-turn", () => ({
   computeAIMove: vi.fn(),
   isAITurnToAct: vi.fn().mockReturnValue(true),
@@ -67,7 +69,9 @@ function makePrismaMock(opts: {
     { userId: "ai-user" },
   ];
   return {
+    $transaction(this: any, execute: any) { return execute(this); },
     match: {
+      updateMany: vi.fn().mockResolvedValue({count:1}),
       findUnique: vi.fn().mockResolvedValue(match),
       update: vi.fn().mockResolvedValue(undefined),
     },
@@ -95,6 +99,16 @@ afterEach(() => {
 });
 
 describe("runAILoop — happy path", () => {
+  it("discards a stale AI decision under the match lock", async () => {
+    const db = makePrismaMock({});
+    db.turn.findMany.mockResolvedValueOnce([{payload:{gameState:baseState()}}])
+      .mockResolvedValueOnce([{payload:{gameState:baseState({commandRevision:1})}}]);
+    (computeAIMove as any).mockReturnValue({move:{type:"END_TURN"},isAITurn:true});
+    (applyMove as any).mockReturnValue(baseState({currentPlayer:"A"}));
+    expect((await runAILoop({matchId:"m1"}, db as any)).movesApplied).toBe(0);
+    expect(db.turn.create).not.toHaveBeenCalled();
+  });
+
   it("applies one move and stops when turn changes to the human", async () => {
     const db = makePrismaMock({});
     (computeAIMove as any).mockReturnValue({
