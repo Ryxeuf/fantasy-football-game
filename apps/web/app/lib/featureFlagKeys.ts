@@ -89,3 +89,6 @@ export const CROWNS_FLAG = "crowns" as const;
  * `apps/server/src/services/featureFlags.ts.COMPETITION_BLOG_FLAG`.
  */
 export const COMPETITION_BLOG_FLAG = "competition_blog" as const;
+
+export const PLAY_MATCHMAKING_FLAG = "play_matchmaking" as const;
+export const PLAY_ADVANCED_FLAG = "play_advanced_options" as const;

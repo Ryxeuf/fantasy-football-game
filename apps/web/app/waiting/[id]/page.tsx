@@ -14,6 +14,7 @@ type Summary = {
 
 export default function WaitingPage({ params }: { params: { id: string } }) {
   const matchId = params.id;
+  const [copied, setCopied] = useState(false);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [accepting, setAccepting] = useState(false);
@@ -165,6 +166,19 @@ export default function WaitingPage({ params }: { params: { id: string } }) {
   return (
     <div className="max-w-lg mx-auto p-6 space-y-4" data-testid="waiting-room">
       <h1 className="text-2xl font-bold">En attente des acceptations</h1>
+      <div className="rounded-xl border bg-white p-4">
+        <p className="text-sm">Partagez cet identifiant avec votre adversaire</p>
+        <code className="block select-all break-all py-2">{matchId}</code>
+        <button type="button" className="rounded-lg bg-nuffle-gold px-4 py-2 font-semibold"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(window.location.origin + "/play?join=" + encodeURIComponent(String(matchId)));
+              setCopied(true);
+            } catch {
+              setError("Copiez l’identifiant ci-dessus et envoyez-le à votre adversaire.");
+            }
+          }}>{copied ? "Lien copié" : "Copier le lien d’invitation"}</button>
+      </div>
       {error && <p className="text-red-600 text-sm">{error}</p>}
       <div className="rounded border bg-white p-4 space-y-2">
         <div className="flex items-center justify-between">

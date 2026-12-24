@@ -5,7 +5,7 @@ import { apiRequest } from "../lib/api-client";
 import { useLanguage } from "../contexts/LanguageContext";
 import { useMatchmakingSocket } from "./hooks/useMatchmakingSocket";
 import { useFeatureFlag } from "../hooks/useFeatureFlag";
-import { AI_TRAINING_FLAG } from "../lib/featureFlagKeys";
+import { AI_TRAINING_FLAG, PLAY_MATCHMAKING_FLAG, PLAY_ADVANCED_FLAG } from "../lib/featureFlagKeys";
 
 interface MatchTokenResponse {
   match: { id: string };
@@ -118,6 +118,11 @@ export default function PlayPage() {
   const { t, language: lang } = useLanguage();
   const aiTrainingEnabled = useFeatureFlag(AI_TRAINING_FLAG);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
+  const matchmaking = useFeatureFlag(PLAY_MATCHMAKING_FLAG);
+  const advanced = useFeatureFlag(PLAY_ADVANCED_FLAG);
+  const [solo, setSolo] = useState(false);
+  const training = solo && aiTrainingEnabled;
+  const [invited, setInvited] = useState(false);
   const [matchIdInput, setMatchIdInput] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -128,6 +133,12 @@ export default function PlayPage() {
 
   // Match creation options
   const [selectedTerrain, setSelectedTerrain] = useState("grass");
+  const [asyncMode, setAsyncMode] = useState(false);
+  const [deadlineHours, setDeadlineHours] = useState(24);
+  useEffect(() => {
+    const invitation = new URLSearchParams(window.location.search).get("join");
+    if (invitation) { setMatchIdInput(invitation); setInvited(true); }
+  }, []);
   const [turnTimerEnabled, setTurnTimerEnabled] = useState(true);
   // N.2 — Mode simplifie pour debutants (leverager SIMPLIFIED_RULES)
   const [simplifiedMode, setSimplifiedMode] = useState(false);
@@ -227,10 +238,10 @@ export default function PlayPage() {
         setIsAuthenticated(true);
         loadMatches();
         loadTeams();
-        loadQueueStatus();
+        if (matchmaking) loadQueueStatus();
       })
       .catch(() => setIsAuthenticated(false));
-  }, [loadMatches, loadTeams, loadQueueStatus]);
+  }, [loadMatches, loadTeams, loadQueueStatus, matchmaking]);
 
   // Poll queue status while searching
   useEffect(() => {
@@ -295,9 +306,10 @@ export default function PlayPage() {
         {
           method: "POST",
           body: JSON.stringify({
-            terrainSkin: selectedTerrain,
-            turnTimerEnabled,
-            rulesMode: simplifiedMode ? "simplified" : "full",
+            terrainSkin: advanced ? selectedTerrain : "grass",
+            ...(asyncMode ? { mode: "async", turnDeadlineHours: deadlineHours } : {}),
+            turnTimerEnabled: !asyncMode && turnTimerEnabled,
+            rulesMode: advanced && simplifiedMode ? "simplified" : "full",
           }),
         },
       );
@@ -454,11 +466,20 @@ export default function PlayPage() {
       {/* Header */}
       <div className="text-center space-y-2">
         <h1 className="text-3xl sm:text-4xl font-heading font-bold text-nuffle-anthracite">
-          {t.play?.title || "Jouer en ligne"}
+          {lang === "en" ? "Play" : "Jouer"}
         </h1>
-        <p className="text-nuffle-anthracite/70 font-body max-w-2xl mx-auto">
-          {t.play?.subtitle || "Creez une partie et partagez l'ID avec votre adversaire, ou rejoignez une partie existante."}
-        </p>
+        <div className="mx-auto grid max-w-3xl grid-cols-2 gap-3 pt-3">
+          {[false, true].map(ai => {
+            if (ai && !aiTrainingEnabled) return null;
+            return <button key={String(ai)} type="button" aria-pressed={training === ai}
+              data-testid={ai ? "play-training" : "play-versus"}
+              onClick={() => { setSolo(ai); setError(null); }}
+              className={`rounded-xl border-2 p-4 text-left shadow-sm ${training === ai ? "border-nuffle-gold bg-nuffle-anthracite text-white" : "border-nuffle-bronze/20 bg-white text-nuffle-anthracite"} ${!aiTrainingEnabled ? "col-span-2" : ""}`}>
+              <span className="block font-heading text-sm sm:text-lg font-bold">{ai ? (lang === "en" ? "Training" : "Entraînement") : "Versus"}</span>
+              <span className="text-sm">{ai ? (lang === "en" ? "Play against AI" : "Jouer contre l’IA") : (lang === "en" ? "Play a friend" : "Jouer à deux")}</span>
+            </button>;
+          })}
+        </div>
       </div>
 
       {/* Error */}
@@ -474,8 +495,8 @@ export default function PlayPage() {
         </div>
       )}
 
-      {/* Matchmaking Card */}
-      <div className="max-w-3xl mx-auto">
+      {((matchmaking && !training) || searching) && (
+      <div data-testid="matchmaking-card" className="max-w-3xl mx-auto">
         <div className="rounded-xl bg-white shadow-lg border-2 border-nuffle-gold/40 overflow-hidden">
           <div className="h-3 bg-gradient-to-r from-green-500 via-nuffle-gold to-green-500" />
           <div className="p-6 space-y-4">
@@ -576,8 +597,9 @@ export default function PlayPage() {
         </div>
       </div>
 
+      )}
       {/* Practice vs AI Card (N.4) — gated behind the `ai_training` feature flag */}
-      {aiTrainingEnabled && (
+      {training && (
       <div className="max-w-3xl mx-auto">
         <div
           data-testid="practice-ai-card"
@@ -677,10 +699,8 @@ export default function PlayPage() {
                     ? (lang === "en" ? "Starting..." : "Demarrage...")
                     : (lang === "en" ? "Play vs AI" : "Jouer contre l'IA")}
                 </button>
-                <p className="text-[11px] text-nuffle-anthracite/50 font-body">
-                  {lang === "en"
-                    ? "The AI opponent is picked from 5 priority rosters (Skaven, Lizardmen, Dwarf, Gnome, Imperial Nobility)."
-                    : "L'adversaire IA est choisi parmi 5 equipes prioritaires (Skavens, Hommes-lezards, Nains, Gnomes, Noblesse imperiale)."}
+                <p className="text-xs text-nuffle-anthracite/70">
+                  {lang === "en" ? "Story mode is not available yet." : "Le mode Histoire n’est pas encore disponible."}
                 </p>
               </div>
             )}
@@ -689,7 +709,7 @@ export default function PlayPage() {
       </div>
       )}
 
-      {/* Create / Join Cards */}
+      {!training && (
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-3xl mx-auto">
         {/* Create */}
         <div className="rounded-xl bg-white shadow-lg border-2 border-nuffle-bronze/30 overflow-hidden hover:border-nuffle-gold/50 transition-all">
@@ -706,9 +726,30 @@ export default function PlayPage() {
             <p className="text-sm text-nuffle-anthracite/70 font-body">
               {t.play?.createDesc || "Lancez un nouveau match et partagez l'identifiant avec votre adversaire pour qu'il vous rejoigne."}
             </p>
+            <fieldset>
+              <legend className="mb-2 text-sm font-semibold">{lang === "en" ? "Match mode" : "Mode de jeu"}</legend>
+              <div className="grid grid-cols-2 gap-1 rounded-xl bg-nuffle-bronze/10 p-1">
+                {[false, true].map(asyncChoice => (
+                  <button type="button" key={String(asyncChoice)} aria-pressed={asyncMode === asyncChoice}
+                    onClick={() => setAsyncMode(asyncChoice)}
+                    className={`rounded-lg py-3 text-sm font-semibold ${asyncMode === asyncChoice ? "bg-nuffle-gold text-nuffle-anthracite shadow-sm" : "text-nuffle-anthracite/70"}`}>
+                    {asyncChoice ? (lang === "en" ? "Async" : "Asynchrone") : (lang === "en" ? "Real time" : "Temps réel")}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            {asyncMode && <div className="space-y-2 text-sm">
+              <label htmlFor="turn-hours" className="font-semibold">{lang === "en" ? "Time per turn" : "Délai par tour"}</label>
+              <select id="turn-hours" className="block w-full rounded-lg border border-nuffle-bronze/30 bg-white p-3"
+                value={deadlineHours} onChange={e => setDeadlineHours(Number(e.target.value))}>
+                {[24,48,72].map(hours => <option key={hours} value={hours}>{hours} h</option>)}
+              </select>
+              <p>{lang === "en" ? "Leave and resume without forfeiting. At the deadline your turn ends automatically." : "Quittez et reprenez sans forfait. À l’échéance, votre tour se termine automatiquement."}</p>
+            </div>}
+            <a className="block text-sm font-semibold underline" href="/me/matches/async">{lang === "en" ? "My async matches" : "Mes parties asynchrones"}</a>
             {/* Options de match */}
             <div className="space-y-3 pt-2 border-t border-nuffle-bronze/20">
-              <div>
+              {advanced && <div>
                 <label className="text-xs font-subtitle font-semibold text-nuffle-anthracite/60 block mb-1">Terrain</label>
                 <select
                   value={selectedTerrain}
@@ -719,8 +760,8 @@ export default function PlayPage() {
                   <option value="ruins">Ruines antiques</option>
                   <option value="snow">Toundra enneigee</option>
                 </select>
-              </div>
-              <div className="flex items-center gap-2">
+              </div>}
+              {!asyncMode && <div className="flex items-center gap-2">
                 <input
                   type="checkbox"
                   id="turnTimer"
@@ -731,8 +772,8 @@ export default function PlayPage() {
                 <label htmlFor="turnTimer" className="text-xs font-subtitle text-nuffle-anthracite/70">
                   Timer de tour (quitter = forfait si active)
                 </label>
-              </div>
-              <div className="flex items-center gap-2">
+              </div>}
+              {advanced && <div className="flex items-center gap-2">
                 <input
                   type="checkbox"
                   id="simplifiedMode"
@@ -744,7 +785,7 @@ export default function PlayPage() {
                 <label htmlFor="simplifiedMode" className="text-xs font-subtitle text-nuffle-anthracite/70">
                   Mode simplifié (débutants) — 6 tours/mi-temps, 4 relances, sans compétences
                 </label>
-              </div>
+              </div>}
             </div>
             <button
               data-testid="create-match-button"
@@ -760,7 +801,7 @@ export default function PlayPage() {
         </div>
 
         {/* Join */}
-        <div className="rounded-xl bg-white shadow-lg border-2 border-nuffle-bronze/30 overflow-hidden hover:border-nuffle-gold/50 transition-all">
+        <div className={`${invited ? "order-first" : ""} rounded-xl bg-white shadow-lg border-2 border-nuffle-bronze/30 overflow-hidden hover:border-nuffle-gold/50 transition-all`}>
           <div className="h-3 bg-gradient-to-r from-nuffle-bronze via-nuffle-anthracite to-nuffle-bronze" />
           <div className="p-6 space-y-4">
             <div className="w-12 h-12 rounded-full bg-nuffle-bronze/20 flex items-center justify-center">
@@ -778,7 +819,7 @@ export default function PlayPage() {
               <input
                 data-testid="match-id-input"
                 type="text"
-                className="flex-1 px-4 py-3 rounded-lg border-2 border-nuffle-bronze/30 focus:border-nuffle-gold focus:outline-none font-body text-sm placeholder:text-nuffle-anthracite/40"
+                className="min-w-0 flex-1 px-4 py-3 rounded-lg border-2 border-nuffle-bronze/30 focus:border-nuffle-gold focus:outline-none font-body text-sm placeholder:text-nuffle-anthracite/40"
                 placeholder={t.play?.matchIdPlaceholder || "ID de la partie"}
                 value={matchIdInput}
                 onChange={(e) => setMatchIdInput(e.target.value)}
@@ -799,6 +840,7 @@ export default function PlayPage() {
         </div>
       </div>
 
+      )}
       {/* My active matches */}
       {activeMatches.length > 0 && (
         <div className="max-w-3xl mx-auto space-y-4">
@@ -892,7 +934,7 @@ export default function PlayPage() {
       )}
 
       {/* Empty state */}
-      {!loadingMatches && activeMatches.length === 0 && (
+      {!training && !loadingMatches && activeMatches.length === 0 && (
         <div className="max-w-md mx-auto text-center py-6">
           <p className="text-sm text-nuffle-anthracite/50 font-body">
             {t.play?.noActiveMatches || "Aucun match en cours. Creez ou rejoignez une partie pour commencer !"}
