@@ -6,4 +6,5 @@
 ## 2. Validation
 - [x] 2.1 Tester concurrence, reçu après rechargement du module, rollback, reprise et compatibilité.
 - [x] 2.2 Vérifier la concurrence avec deux connexions PostgreSQL et un adaptateur SQL temporaire.
-- [ ] 2.3 Valider de bout en bout avec deux serveurs Prisma et redémarrage réel.
+- [x] 2.3 Tester deux clients Prisma concurrents, puis la reconnexion sur le schéma du dépôt.
+- [ ] 2.4 Valider de bout en bout avec deux serveurs Prisma et redémarrage réel.

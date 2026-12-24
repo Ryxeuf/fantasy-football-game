@@ -11,3 +11,7 @@ L’IA de jeu revérifie son snapshot sous verrou. Le traitement des expirations
 Le parcours du journal est linéaire et le verrou peut mettre à jour le champ technique updatedAt. Mesurer la contention avant de normaliser les reçus. Une interruption après commit peut perdre une notification, sans rejouer le coup. Les automatismes de préparation et de coup d’envoi restent distincts. La politique de délai relève de GAME-03.
 
 Pour vérifier deux instances, connecter deux serveurs à la même base de test, envoyer deux identifiants distincts à révision zéro et vérifier un succès et un conflit. Redémarrer, renvoyer le gagnant via l’autre transport puis relire le plateau. Attendre un seul tour supplémentaire et une révision égale à un.
+
+## Test PostgreSQL reproductible
+
+Définir GAME_TEST_POSTGRES_URL vers une base PostgreSQL de test dédiée portant le schéma Prisma courant. Depuis apps/server, exécuter `pnpm exec vitest run src/services/game-01.postgres.test.ts`. Sans cette variable, le scénario est ignoré. Le test utilise deux clients concurrents puis un troisième après déconnexion et rechargement du module. Les utilisateurs et le match sont isolés par UUID et nettoyés en fin de test. Le moteur et les notifications sont simulés.
