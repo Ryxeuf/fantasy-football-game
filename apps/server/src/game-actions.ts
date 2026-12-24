@@ -6,6 +6,8 @@ import type { Move, InducementSelection } from "@bb/game-engine";
 export interface SubmitMovePayload {
   matchId: string;
   move: Move;
+  requestId?: string;
+  expectedRevision?: number;
 }
 
 export interface SubmitInducementsPayload {
@@ -48,7 +50,9 @@ export function registerGameActionHandlers(gameNamespace: Namespace): void {
         }
 
         try {
-          const result = await processMove(matchId, userId, move);
+          const result = payload.requestId === undefined && payload.expectedRevision === undefined
+            ? await processMove(matchId, userId, move)
+            : await processMove(matchId, userId, move, payload);
           ack?.(result);
         } catch (e: unknown) {
           const message = e instanceof Error ? e.message : "Erreur serveur";

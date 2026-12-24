@@ -15,7 +15,7 @@ vi.mock("../prisma", () => {
     update: vi.fn(),
     updateMany: vi.fn().mockResolvedValue({ count: 1 }),
   };
-  const turn = { create: vi.fn() };
+  const turn = { findFirst: vi.fn().mockResolvedValue({ number: 1 }), create: vi.fn() };
   return {
     prisma: {
       match,

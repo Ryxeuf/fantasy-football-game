@@ -135,6 +135,9 @@ const MOVE_ERROR_STATUS: Record<string, number> = {
   NOT_PLAYER: 403,
   NO_STATE: 500,
   NOT_YOUR_TURN: 403,
+  INVALID_COMMAND: 400,
+  STALE_REVISION: 409,
+  REQUEST_CONFLICT: 409,
   ENGINE_ERROR: 400,
 };
 
@@ -146,7 +149,7 @@ export async function handleSubmitMove(
     const matchId = req.params.id;
     const { move }: { move: Move } = req.body;
 
-    const result = await processMove(matchId, req.user!.id, move);
+    const result = await processMove(matchId, req.user!.id, move, req.body);
 
     if (!result.success) {
       sendError(res, result.error, MOVE_ERROR_STATUS[result.code] ?? 500);

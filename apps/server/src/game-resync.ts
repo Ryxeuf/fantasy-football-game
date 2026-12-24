@@ -62,6 +62,13 @@ export async function handleResyncRequest(
 
   const payload = latestTurn.payload as Record<string, unknown> | null;
   let gameState = payload?.gameState;
+  if (!gameState) {
+    // A non-game event may have been appended after the last snapshot.
+    const turns = await prisma.turn.findMany({
+      where: { matchId }, orderBy: { number: "desc" }, select: { payload: true },
+    });
+    gameState = turns.map((turn: any) => turn.payload?.gameState).find(Boolean);
+  }
 
   if (typeof gameState === "string") {
     gameState = JSON.parse(gameState);
