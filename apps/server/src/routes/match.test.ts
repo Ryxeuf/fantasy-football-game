@@ -1470,6 +1470,26 @@ describe("Route: POST /match/:id/move (S25.5m)", () => {
     expect(data).not.toHaveProperty("success");
   });
 
+  it("forwards command metadata and returns 409 for a stale revision", async () => {
+    mockProcessMove.mockResolvedValue({
+      success: false,
+      error: "Révision dépassée",
+      code: "STALE_REVISION",
+    });
+    const move = { type: "END_TURN" };
+    const command = { requestId: "retry-1", expectedRevision: 0 };
+    const req = createReq({
+      params: { id: "match-42" },
+      body: { move, ...command },
+    });
+    const res = createRes();
+
+    await handleSubmitMove(req, res);
+
+    expect(mockProcessMove).toHaveBeenCalledWith("match-42", "user-1", move, command);
+    expect(res.statusCode).toBe(409);
+  });
+
   it("returns 404 ApiError when processMove returns NOT_FOUND", async () => {
     mockProcessMove.mockResolvedValue({
       success: false,

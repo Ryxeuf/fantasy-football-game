@@ -149,7 +149,14 @@ export async function handleSubmitMove(
     const matchId = req.params.id;
     const { move }: { move: Move } = req.body;
 
-    const result = await processMove(matchId, req.user!.id, move, req.body);
+    const { requestId, expectedRevision } = req.body;
+    const result =
+      requestId === undefined && expectedRevision === undefined
+        ? await processMove(matchId, req.user!.id, move)
+        : await processMove(matchId, req.user!.id, move, {
+            requestId,
+            expectedRevision,
+          });
 
     if (!result.success) {
       sendError(res, result.error, MOVE_ERROR_STATUS[result.code] ?? 500);
