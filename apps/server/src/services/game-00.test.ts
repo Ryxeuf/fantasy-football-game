@@ -8,6 +8,10 @@ const mocks = vi.hoisted(() => ({
   insert: vi.fn(),
   broadcast: vi.fn(),
   apply: vi.fn(),
+  dodge: vi.fn(),
+  reroll: vi.fn(),
+  start: vi.fn(),
+  resume: vi.fn(),
 }));
 
 vi.mock("../prisma", () => ({
@@ -43,6 +47,10 @@ vi.mock("../prisma", () => ({
 vi.mock("@bb/game-engine", () => ({
   makeRNG: vi.fn(),
   applyMove: mocks.apply,
+  startDodgeResolution: mocks.dodge,
+  resumeDodgeResolution: mocks.reroll,
+  startBlockInjuryResolution: mocks.start,
+  resumeBlockResolution: mocks.resume,
   isMatchEnded: () => false,
   FULL_RULES: { turnTimerSeconds: 0 },
 }));
@@ -55,7 +63,7 @@ vi.mock("./player-death", () => ({}));
 vi.mock("./permanent-injuries", () => ({}));
 vi.mock("./elo-update", () => ({}));
 vi.mock("./push-notifications", () => ({}));
-vi.mock("./connected-users", () => ({}));
+vi.mock("./connected-users", () => ({ isUserConnectedToMatch: () => true }));
 vi.mock("./ai-loop", () => ({}));
 vi.mock("./ai-setup", () => ({}));
 vi.mock("./ai-kickoff", () => ({}));
@@ -79,10 +87,103 @@ const command = { requestId: "r1", expectedRevision: 0 };
 describe("GAME-01 — commandes asynchrones", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    mocks.dodge.mockReturnValue({ status: "unsupported" });
     saved = structuredClone(match);
     mocks.read.mockImplementation(async () => structuredClone(saved));
     mocks.insert.mockImplementation(async ({ data }) => saved.turns.push(data));
     mocks.apply.mockReturnValue(state);
+  });
+
+  it("réserve la réponse au défenseur et recharge le journal sans retirer les dés", async () => {
+    const decision = { id: "d", coach: "B", options: [{ id: "push" }] };
+    const journal = [{ kind: "die", value: 4 }];
+    const replay = { revision: 1, command: { type: "BLOCK" }, journal };
+    mocks.start.mockReturnValue({ status: "waiting", state, decision, replay });
+    mocks.resume.mockReturnValue({ status: "completed", state, journal });
+    const result = await processMove(
+      "m",
+      "alice",
+      { type: "BLOCK", playerId: "p", targetId: "q" },
+      command,
+    );
+    expect(result).toMatchObject({
+      success: true,
+      isMyTurn: false,
+      gameState: { asyncDecision: decision },
+    });
+    expect(mocks.update.mock.calls[0]?.[0].data).toMatchObject({
+      currentTurnUserId: "bob",
+      currentTurnDeadline: null,
+    });
+    saved = JSON.parse(JSON.stringify(saved));
+    const reply = {
+      type: "ANSWER_DECISION",
+      decisionId: "d",
+      optionId: "push",
+    } as unknown as typeof move;
+    const meta = { requestId: "answer", expectedRevision: 1 };
+    expect(await processMove("m", "alice", reply, meta)).toMatchObject({
+      code: "NOT_YOUR_TURN",
+    });
+    expect(await processMove("m", "bob", reply, command)).toMatchObject({
+      code: "STALE_REVISION",
+    });
+    expect(await processMove("m", "bob", move, meta)).toMatchObject({
+      success: false,
+    });
+    expect(await processMove("m", "bob", reply, meta)).toMatchObject({
+      success: true,
+      isMyTurn: false,
+    });
+    expect(mocks.resume.mock.calls[0]?.[0]).toEqual(replay);
+    expect(mocks.resume).toHaveBeenCalledTimes(1);
+    expect(mocks.apply).not.toHaveBeenCalled();
+  });
+
+  it("reprend une esquive sans relancer le mouvement initial", async () => {
+    const decision = {
+      id: "dodge",
+      coach: "A",
+      options: [{ id: "decline-reroll" }],
+    };
+    const replay = {
+      revision: 1,
+      command: move,
+      journal: [{ kind: "die", value: 1 }],
+    };
+    mocks.dodge.mockReturnValue({ status: "waiting", state, decision, replay });
+    mocks.reroll.mockReturnValue({
+      status: "completed",
+      state,
+      journal: replay.journal,
+    });
+    await processMove("m", "alice", move, command);
+    const meta = { requestId: "choose", expectedRevision: 1 };
+    const answer = {
+      type: "ANSWER_DECISION",
+      decisionId: "dodge",
+      optionId: "decline-reroll",
+    };
+    for (const invalid of [
+      { ...answer, optionId: "other" },
+      { ...answer, decisionId: "old" },
+    ]) {
+      expect(
+        await processMove(
+          "m",
+          "alice",
+          invalid as unknown as typeof move,
+          meta,
+        ),
+      ).toMatchObject({ success: false });
+    }
+    await processMove("m", "alice", answer as unknown as typeof move, meta);
+    expect(mocks.reroll.mock.calls[0]?.[3]).toEqual({
+      type: "REROLL_CHOOSE",
+      useReroll: false,
+    });
+    expect(mocks.dodge).toHaveBeenCalledTimes(1);
+    expect(mocks.apply).not.toHaveBeenCalled();
   });
 
   it("arbitre deux intentions concurrentes sur la même révision", async () => {

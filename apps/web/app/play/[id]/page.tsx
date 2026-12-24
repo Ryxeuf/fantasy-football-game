@@ -87,7 +87,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
   const createRNG = () => makeRNG(`ui-seed-${Date.now()}-${Math.random()}`);
 
   // Move submission uses the single WebSocket from useGameState (no duplicate connection)
-  const { submitMove, submitting: moveSubmitting } = useGameMoves(matchId, {
+  const { submitMove, submitting: moveSubmitting, error: moveError } = useGameMoves(matchId, {
     wsSubmitMove,
   });
 
@@ -393,8 +393,42 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
     );
   }
 
+  const decision = (state as ExtendedGameState & {asyncDecision?: {
+    id:string; rule:string; coach:string;
+    options:{id:string; kind:string; position?:{x:number;y:number}; playerId?:string}[];
+  }}).asyncDecision;
+  const prompts: Record<string,string> = {
+    "team-reroll":"Utiliser une relance d’équipe ?", "block-die-choice":"Choisissez un dé de blocage",
+    "push-direction":"Choisissez la case de recul", "chain-push-direction":"Choisissez la case du prochain recul",
+    "follow-up":"Poursuivre après le blocage ?", "block-apothecary":"Utiliser l’apothicaire ?",
+    "crowd-apothecary":"Utiliser l’apothicaire ?", "push-fend":"Utiliser Parade ?",
+    "dump-off":"Choisissez un receveur ou refusez la passe", "trickster":"Choisissez une case de déplacement",
+    "push-skill":"Choisissez une compétence", "block-reaction-order":"Choisissez la première réaction",
+    "trickster-pickup":"Ramasser le ballon ?",
+  };
+
   return (
     <ToastProvider>
+    {decision && <div role="dialog" aria-label="Décision en cours" className="fixed inset-x-3 bottom-5 z-[9999] mx-auto max-w-lg rounded-xl border border-amber-400 bg-slate-950 p-5 text-white shadow-xl">
+      <p className="text-sm text-amber-300">Équipe {decision.coach} · {decision.coach === myTeamSide ? "À vous de choisir" : "En attente de l’autre coach"}</p>
+      <h2 className="my-2 text-lg font-bold">{prompts[decision.rule] ?? decision.rule}</h2>
+      {decision.coach === myTeamSide && <div className="flex flex-wrap gap-2">
+        {decision.options.map(option => <button key={option.id} disabled={moveSubmitting}
+          className="rounded-lg bg-amber-400 px-3 py-2 font-semibold text-slate-950 disabled:opacity-50"
+          onClick={async () => {
+            const result = await submitMove({type:"ANSWER_DECISION", decisionId:decision.id, optionId:option.id} as unknown as Move);
+            if (result?.success) {
+              setState(normalizeState(result.gameState));
+              setIsMyTurn(result.isMyTurn);
+            }
+          }}>
+          {option.position ? `Case (${option.position.x}, ${option.position.y})` :
+           option.kind === "decline" ? "Refuser" : option.kind === "accept" && decision.options.length === 2 ? "Accepter" : option.playerId ?? option.id}
+        </button>)}
+      </div>}
+      {moveError && <p role="alert">{moveError}</p>}
+    </div>}
+    <div ref={node => { if (node) node.toggleAttribute("inert", Boolean(decision)); }}>
     <TurnNotificationListener isMyTurn={isMyTurn} isActiveMatch={isActiveMatch} />
     <SoundEffectsListener state={state} />
     <SoundToggleButton />
@@ -567,6 +601,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
         setThrowTeamMateThrownId={setThrowTeamMateThrownId}
         createRNG={createRNG}
       />
+    </div>
     </div>
     </ToastProvider>
   );
