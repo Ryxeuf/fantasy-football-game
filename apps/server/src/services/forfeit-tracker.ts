@@ -70,10 +70,10 @@ async function executeForfeit(matchId: string, forfeitingUserId: string): Promis
   // Verify match is still active
   const match = await prisma.match.findUnique({
     where: { id: matchId },
-    select: { id: true, status: true },
+    select: { id: true, status: true, mode: true },
   });
 
-  if (!match || match.status !== "active") {
+  if (!match || match.mode === "async" || match.status !== "active") {
     return;
   }
 

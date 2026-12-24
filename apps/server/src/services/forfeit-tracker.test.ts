@@ -95,7 +95,7 @@ describe("forfeit-tracker", () => {
 
       expect(prisma.match.findUnique).toHaveBeenCalledWith({
         where: { id: "match-1" },
-        select: { id: true, status: true },
+        select: { id: true, status: true, mode: true },
       });
       expect(prisma.match.update).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -108,6 +108,14 @@ describe("forfeit-tracker", () => {
         "user-a",
         expect.any(Object),
       );
+    });
+
+    it("keeps an async match active after disconnection", async () => {
+      vi.mocked(prisma.match.findUnique).mockResolvedValue({ id: "m", status: "active", mode: "async" } as any);
+      startForfeitTimer("m", "u");
+      await vi.advanceTimersByTimeAsync(FORFEIT_TIMEOUT_MS);
+      expect(prisma.teamSelection.findMany).not.toHaveBeenCalled();
+      expect(prisma.match.update).not.toHaveBeenCalled();
     });
 
     it("does not forfeit if match is no longer active", async () => {

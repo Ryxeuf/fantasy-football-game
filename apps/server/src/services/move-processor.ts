@@ -238,7 +238,9 @@ export async function processMove(
             ? {
                 currentTurnDeadline: matchEnded || (newState as any).asyncDecision
                   ? null
-                  : computeDeadline(new Date(), match.turnDeadlineHours),
+                  : match.currentTurnUserId === nextUserId && match.currentTurnDeadline
+                    ? match.currentTurnDeadline
+                    : computeDeadline(new Date(), match.turnDeadlineHours),
               }
             : {}),
           lastMoveAt: new Date(),
@@ -280,7 +282,7 @@ async function afterCommit({
   matchId: string;
   userId: string;
   move: Move;
-  match: { aiOpponent: boolean; aiTeamSide: string | null };
+  match: { mode: string; leagueSeasonId?: string | null; aiOpponent: boolean; aiTeamSide: string | null };
   newState: ExtendedGameState;
   matchEnded: boolean;
   selections: { userId: string }[];
@@ -290,7 +292,8 @@ async function afterCommit({
   moveCount: number;
 }): Promise<MoveResult> {
   // Persist post-match data when the match ends
-  if (matchEnded && newState.players) {
+  const asyncFriendly = match.mode === "async" && !match.leagueSeasonId;
+  if (matchEnded && newState.players && !asyncFriendly) {
     const teamSelections = await prisma.teamSelection.findMany({
       where: { matchId },
       orderBy: { createdAt: "asc" },
@@ -479,7 +482,7 @@ async function afterCommit({
   // Manage turn timer: start/reset on turn change, cancel on match end
   const turnTimerSecs =
     newState.turnTimerSeconds ?? FULL_RULES.turnTimerSeconds;
-  if (!(newState as any).asyncDecision) handleTurnTimerAfterMove(
+  if (match.mode !== "async" && !(newState as any).asyncDecision) handleTurnTimerAfterMove(
     matchId,
     prevPlayer,
     newState.currentPlayer,

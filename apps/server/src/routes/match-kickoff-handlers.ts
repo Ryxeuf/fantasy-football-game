@@ -281,13 +281,18 @@ export async function handleResolveKickoffEvent(
         ? selections[0]?.userId
         : selections[1]?.userId;
 
+    const now = new Date();
+    const deadline = match.mode === 'async'
+      ? (await import('../services/async-match')).computeDeadline(now, match.turnDeadlineHours)
+      : null;
     // Passer le match en statut "active" pour autoriser les coups
     await prisma.match.update({
       where: { id: matchId },
       data: {
         status: 'active',
         currentTurnUserId: firstPlayerUserId || null,
-        lastMoveAt: new Date(),
+        ...(deadline ? { currentTurnDeadline: deadline } : {}),
+        lastMoveAt: now,
       },
     });
 

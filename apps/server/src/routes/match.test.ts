@@ -194,6 +194,18 @@ describe("Route: POST /match/create (S25.5)", () => {
     });
   });
 
+  it("creates an async match without the real-time timer", async () => {
+    mockPrisma.match.create.mockResolvedValue({ id: "async-1" });
+    const req = createReq({ body: { mode: "async", turnDeadlineHours: 48, turnTimerEnabled: true } });
+    await handleCreateMatch(req, createRes());
+    expect(mockPrisma.match.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ mode: "async", turnDeadlineHours: 48 }),
+    });
+    expect(mockPrisma.turn.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({payload: expect.objectContaining({turnTimerEnabled: false})}),
+    });
+  });
+
   it("persists rulesMode/turnTimerEnabled/terrainSkin in turn options", async () => {
     mockPrisma.match.create.mockResolvedValue({ id: "match-2" });
     const req = createReq({
