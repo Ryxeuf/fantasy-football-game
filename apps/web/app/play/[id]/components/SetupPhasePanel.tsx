@@ -52,55 +52,10 @@ export function SetupPhasePanel({
 
   return (
     <div>
-      {/* Etapes de setup */}
-      <div className="mb-2">
-        <div className="flex items-center justify-center gap-2 text-xs text-gray-400 mb-2">
-          <span
-            className={`px-2 py-0.5 rounded ${
-              state.preMatch?.currentCoach === state.preMatch?.receivingTeam
-                ? "bg-green-100 text-green-700 font-semibold"
-                : "bg-gray-100 text-gray-500 line-through"
-            }`}
-          >
-            1.{" "}
-            {state.preMatch?.receivingTeam === "A"
-              ? state.teamNames.teamA
-              : state.teamNames.teamB}{" "}
-            place
-          </span>
-          <span className="text-gray-300">&rarr;</span>
-          <span
-            className={`px-2 py-0.5 rounded ${
-              state.preMatch?.currentCoach === state.preMatch?.kickingTeam
-                ? "bg-green-100 text-green-700 font-semibold"
-                : "bg-gray-100 text-gray-400"
-            }`}
-          >
-            2.{" "}
-            {state.preMatch?.kickingTeam === "A"
-              ? state.teamNames.teamA
-              : state.teamNames.teamB}{" "}
-            place
-          </span>
-          <span className="text-gray-300">&rarr;</span>
-          <span className="px-2 py-0.5 rounded bg-gray-100 text-gray-400">
-            3. Kickoff
-          </span>
-        </div>
+      <div className="flex items-center justify-between gap-3 text-left">
+        <strong className="text-slate-900">Placement · {currentCoach === "A" ? state.teamNames.teamA : state.teamNames.teamB}</strong>
+        <span className="shrink-0 rounded-full bg-emerald-100 px-3 py-1 font-bold text-emerald-900">{onFieldCount} / {target}</span>
       </div>
-
-      <div className="font-semibold text-gray-800">
-        Au tour de{" "}
-        <span className="px-2 py-1 rounded bg-green-600 text-white">
-          {currentCoach === "A" ? state.teamNames.teamA : state.teamNames.teamB}
-        </span>{" "}
-        de placer ses joueurs
-      </div>
-
-      <div className="text-xs text-gray-500 mt-1">
-        Joueurs placés : {onFieldCount}/{target}
-      </div>
-
       {setupError && (
         <div className="mt-2 px-3 py-2 bg-red-100 text-red-700 rounded border border-red-300">
           {setupError}

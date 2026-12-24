@@ -70,12 +70,12 @@ export function BoardSection({
       onDrop={onDrop}
     >
       {/* Board et sidebar */}
-      <div className="flex-1 flex justify-center">
+      <div className="w-full min-w-0 flex-1 flex justify-center">
         <GameBoardWithDugouts
           state={state}
           onCellClick={onCellClick}
           legalMoves={
-            draggedPlayerId && state.preMatch?.phase === "setup"
+            (draggedPlayerId || selectedFromReserve) && state.preMatch?.phase === "setup"
               ? state.preMatch.legalSetupPositions
               : movesForSelected
           }

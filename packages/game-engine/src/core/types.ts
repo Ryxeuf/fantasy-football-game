@@ -438,6 +438,7 @@ export interface PreMatchState {
   };
   weatherType?: string;
   weather?: {
+    faces?: number[];
     total: number;
     condition: string;
     description: string;
@@ -545,6 +546,7 @@ export interface BlockDiceResult {
 
 // --- RNG déterministe (mulberry32) ---
 export type RNG = (() => number) & {
+  observeDie?: (value: number, faces: number, purpose: string, actor?: string) => void;
   /** Resolution-owned dice are recorded by purpose and skip legacy notification callbacks. */
   rollDie?: (faces: number, purpose: string, actor?: string) => number;
 };

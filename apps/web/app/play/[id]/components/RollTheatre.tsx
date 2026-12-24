@@ -1,0 +1,197 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import {
+  BLOCK_DIE_FACES,
+  blockResultNameFr,
+  type ExtendedGameState,
+} from "@bb/game-engine";
+import {
+  getDiceSkin,
+  OUTCOME_BY_BLOCK_RESULT,
+  SkinnedBlockFace,
+  SkinnedNumberFace,
+  SkinnedPipFace,
+} from "@bb/ui";
+import { apiRequest } from "../../../lib/api-client";
+
+interface Step {
+  id: string;
+  title: string;
+  actor: string;
+  skin: string;
+  result: string;
+  block?: boolean;
+  dice: { value: number; sides: number }[];
+}
+
+function Scene({
+  step,
+  index,
+  total,
+  next,
+}: {
+  step: Step;
+  index: number;
+  total: number;
+  next: () => void;
+}) {
+  const [settled, setSettled] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const node = dialog.current;
+    node?.showModal();
+    const timer = setTimeout(
+      () => setSettled(true),
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 0 : 850,
+    );
+    return () => {
+      clearTimeout(timer);
+      node?.close();
+    };
+  }, []);
+  const skin = getDiceSkin(step.skin);
+  const face = step.block
+    ? BLOCK_DIE_FACES[(step.dice[0]?.value ?? 0) - 1]
+    : undefined;
+  return (
+    <dialog
+      ref={dialog}
+      onCancel={(e) => e.preventDefault()}
+      aria-label={step.title}
+      className="m-auto w-[min(92vw,26rem)] overflow-auto rounded-3xl border border-amber-400/50 bg-slate-950 p-0 text-center text-white shadow-2xl backdrop:bg-slate-950/75"
+    >
+      <style>{`@keyframes arena-tumble{0%{transform:translate(-45px,-24px) rotate(-330deg) scale(.6)}65%{transform:translate(6px,7px) rotate(25deg)}85%{transform:translateY(-5px) rotate(-8deg)}100%{transform:none}}@media(prefers-reduced-motion:no-preference){.arena-die{animation:arena-tumble .82s ease-out both}}`}</style>
+      <div className="bg-gradient-to-b from-emerald-900 to-slate-950 p-6">
+        <div className="text-xs font-bold uppercase tracking-widest text-amber-300">
+          Journal · {index + 1} / {total}
+        </div>
+        <h2 className="mt-4 font-heading text-2xl font-bold">{step.title}</h2>
+        <p className="break-words text-sm text-emerald-100">{step.actor}</p>
+        <div className="flex flex-wrap justify-center gap-5 py-7">
+          {step.dice.map(({ value, sides }, i) => {
+            const props = {
+              skin,
+              label: `D${sides} · ${value}`,
+              style: { width: 74, height: 74 },
+            };
+            return (
+              <div key={i} className="arena-die">
+                {face ? (
+                  <SkinnedBlockFace
+                    {...props}
+                    outcome={OUTCOME_BY_BLOCK_RESULT[face]}
+                  />
+                ) : sides === 6 ? (
+                  <SkinnedPipFace {...props} value={value} />
+                ) : (
+                  <SkinnedNumberFace {...props} value={value} sides={sides} />
+                )}
+                <div className="mt-2 text-xs text-slate-300">
+                  {face ? "Blocage" : "D" + sides}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <p aria-live="polite" className="min-h-12 break-words font-bold">
+          {settled
+            ? face
+              ? blockResultNameFr(face)
+              : step.result
+            : "Résolution…"}
+        </p>
+        <button
+          type="button"
+          disabled={!settled}
+          onClick={next}
+          className="mt-4 w-full rounded-xl bg-amber-400 py-3 font-bold text-slate-950 disabled:opacity-40"
+        >
+          {index + 1 === total ? "Retour au terrain" : "Étape suivante →"}
+        </button>
+      </div>
+    </dialog>
+  );
+}
+
+export function RollTheatre({
+  matchId,
+  side,
+  state,
+}: {
+  matchId: string;
+  side: string | null;
+  state: ExtendedGameState;
+}) {
+  const [steps, setSteps] = useState<Step[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const key = "arena-rolls:" + matchId + ":" + side;
+  const revision = (state as ExtendedGameState & { commandRevision?: number })
+    .commandRevision;
+  useEffect(() => {
+    setSteps([]);
+    try {
+      setCursor(localStorage.getItem(key));
+    } catch {
+      setCursor(null);
+    }
+  }, [key]);
+  useEffect(() => {
+    if (!side) return;
+    let active = true;
+    apiRequest<{ steps: Step[] }>(`/match/${matchId}/sequence`)
+      .then((data) => {
+        if (active) {
+          setSteps(data.steps);
+          setFailed(false);
+        }
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [
+    matchId,
+    side,
+    revision,
+    state.preMatch?.phase,
+    state.preMatch?.kickoffStep,
+    state.gameLog?.length,
+    retry,
+  ]);
+  const index = steps.findIndex((s) => s.id === cursor) + 1;
+  const step = steps[index];
+  if (!side) return null;
+  if (failed)
+    return (
+      <button onClick={() => setRetry((r) => r + 1)}>Recharger les jets</button>
+    );
+  if (!step)
+    return steps.length ? (
+      <button
+        className="block mx-auto py-2 text-sm font-bold text-slate-700"
+        onClick={() => setCursor(null)}
+      >
+        Revoir les jets ({steps.length})
+      </button>
+    ) : null;
+  return (
+    <Scene
+      key={step.id}
+      step={step}
+      index={index}
+      total={steps.length}
+      next={() => {
+        setCursor(step.id);
+        try {
+          localStorage.setItem(key, step.id);
+        } catch {
+          /* session only */
+        }
+      }}
+    />
+  );
+}

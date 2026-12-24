@@ -38,7 +38,7 @@ export function PreMatchPanel({
   return (
     <div className="text-center text-sm text-gray-600 bg-white border border-gray-200 shadow-sm p-4 rounded-lg w-full max-w-md">
       {/* Resume du coin toss */}
-      {state.preMatch?.kickingTeam && state.preMatch?.receivingTeam && (
+      {state.preMatch?.phase !== "setup" && state.preMatch?.kickingTeam && state.preMatch?.receivingTeam && (
         <div className="mb-3 pb-3 border-b border-gray-200">
           <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">
             Coin Toss

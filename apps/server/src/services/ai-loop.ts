@@ -1,3 +1,4 @@
+import { recordDice, type RecordedDie } from "./roll-sequence";
 /**
  * Server-side AI move loop for online practice matches.
  *
@@ -191,9 +192,11 @@ async function executeAILoop(
     }
 
     const chosen: Move = move ?? ({ type: "END_TURN" } as Move);
+    const actionRng = makeRNG(seed);
+    const recordedDice = recordDice(actionRng);
     let nextState: ExtendedGameState;
     try {
-      nextState = applyMove(state, chosen, makeRNG(seed)) as ExtendedGameState;
+      nextState = applyMove(state, chosen, actionRng) as ExtendedGameState;
     } catch (err) {
       serverLog.error(`[ai-loop] ${matchId} applyMove failed`, err);
       return report("engine-error", start, now, movesApplied);
@@ -206,7 +209,7 @@ async function executeAILoop(
       if (!(await lockActiveMatch(tx, matchId))) return false;
       const latest = await loadLatestGameState(tx, matchId);
       if (!latest || revisionOf(latest) !== expectedRevision || latest.currentPlayer !== aiTeam) return false;
-      await persistAITurn(tx, matchId, aiUserId, chosen, nextState);
+      await persistAITurn(tx, matchId, aiUserId, chosen, nextState, recordedDice);
       const selections = await tx.teamSelection.findMany({
         where: { matchId }, orderBy: { createdAt: "asc" }, select: { userId: true },
       });
@@ -281,6 +284,7 @@ async function persistAITurn(
   aiUserId: string,
   move: Move,
   gameState: ExtendedGameState,
+  recordedDice: RecordedDie[],
 ): Promise<void> {
   const existing = await db.turn.findMany({
     where: { matchId },
@@ -297,6 +301,7 @@ async function persistAITurn(
         userId: aiUserId,
         move,
         gameState,
+        ...(recordedDice.length ? {recordedDice} : {}),
         ai: true,
         timestamp: new Date().toISOString(),
       } as any,

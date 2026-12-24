@@ -28,7 +28,7 @@ export function TurnStatusBanner({
 }: TurnStatusBannerProps) {
   return (
     <div
-      className={`fixed top-0 left-0 right-0 z-50 text-center py-2 text-sm font-bold flex items-center justify-center gap-4 ${
+      className={`relative flex-wrap text-center py-2 text-sm font-bold flex items-center justify-center gap-4 ${
         isMyTurn ? "bg-green-500 text-white" : "bg-yellow-400 text-gray-900"
       }`}
     >
@@ -69,7 +69,7 @@ export function PreMatchSetupBanner({
 }: PreMatchSetupBannerProps) {
   return (
     <div
-      className={`fixed top-0 left-0 right-0 z-50 text-center py-3 text-sm font-bold flex items-center justify-center gap-4 transition-colors duration-300 ${
+      className={`relative flex-wrap text-center py-3 text-sm font-bold flex items-center justify-center gap-4 transition-colors duration-300 ${
         isMyTurn ? "bg-green-600 text-white" : "bg-yellow-400 text-gray-900"
       }`}
     >

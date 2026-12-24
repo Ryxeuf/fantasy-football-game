@@ -22,6 +22,9 @@ import { useGameState } from "./hooks/useGameState";
 import {
   computeBlockTargets,
 } from "./hooks/useBlockPopups";
+import { FormationGrid } from "./components/FormationGrid";
+import { ReserveStrip } from "./components/ReserveStrip";
+import { RollTheatre } from "./components/RollTheatre";
 import PreMatchSummary from "../../components/PreMatchSummary";
 import { BlockingOverlays } from "./components/BlockingOverlays";
 import { InducementsPhaseUI } from "./components/InducementsPhaseUI";
@@ -442,7 +445,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
       onAcknowledgeHalftime={setHalftimeDismissedHalf}
     />
     <div
-      className="min-h-screen bg-gray-100"
+      className="min-h-screen min-w-0 max-w-full bg-slate-100"
       data-testid="game-view"
       data-match-status={matchStatus}
       data-game-phase={state?.gamePhase}
@@ -450,6 +453,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
       data-my-team-side={localSide}
       data-is-my-turn={isMyTurn ? "true" : "false"}
     >
+      <div className="hidden lg:block [&>div]:!relative">
       <GameScoreboard
         state={state}
         leftTeamName={state.teamNames?.teamA}
@@ -463,6 +467,19 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
         turnTimerSeconds={turnTimerSeconds}
         {...(state?.half > 0 && (!isActiveMatch || isMyTurn) ? { onEndTurn: handleEndTurn } : {})}
       />
+      </div>
+      <header className="lg:hidden bg-slate-950 text-white rounded-b-xl px-3 py-2">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 font-bold">
+          <span className="truncate text-red-300">{state.teamNames?.teamA}</span>
+          <span className="text-xl tabular-nums">{state.score.teamA} – {state.score.teamB}</span>
+          <span className="truncate text-right text-blue-300">{state.teamNames?.teamB}</span>
+        </div>
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <span>{state.half ? `Mi-temps ${state.half} · Tour ${state.turn}` : "Avant-match"} · {wsConnected ? "Connecté" : "Reconnexion…"}</span>
+          {state.half > 0 && isMyTurn && !state.preMatch && <button className="rounded bg-amber-400 px-3 py-2 font-bold text-slate-950" disabled={moveSubmitting} onClick={handleEndTurn}>Fin du tour</button>}
+        </div>
+      </header>
+      <RollTheatre matchId={matchId} side={myTeamSide} state={state as ExtendedGameState} />
       {isActiveMatch && (
         <ForfeitWarning
           opponentDisconnected={opponentDisconnected}
@@ -482,11 +499,11 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
         <PreMatchSetupBanner state={state as ExtendedGameState} isMyTurn={isMyTurn} />
       )}
       {/* Wrapper pour éléments pré-match, à l'intérieur du container principal */}
-      <div className="pt-32">
+      <div className="w-full min-w-0">
         {" "}
         {/* Augmenté de pt-24 à pt-32 pour espace bouton */}
-        <div className="container mx-auto px-4 py-6">
-          <div className="flex flex-col items-center space-y-4 mb-6">
+        <div className="mx-auto w-full max-w-screen-2xl min-w-0 px-1 py-2 sm:px-4">
+          <div className="flex flex-col items-center space-y-2 mb-2">
             {" "}
             {/* Wrapper centralisé pour pré-match */}
             {/* Pre-match loading (idle phase, server is running automation) */}
@@ -503,7 +520,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
             )}
             {/* Pre-match summary (fan factor, weather, journeymen) */}
             {state && state.half === 0 && state.preMatch?.fanFactor && (
-              <PreMatchSummary state={state as ExtendedGameState} />
+              <details className="w-full max-w-md text-sm"><summary className="cursor-pointer p-2">Résumé de l’avant-match</summary><PreMatchSummary state={state as ExtendedGameState} /></details>
             )}
             {/* Phase inducements */}
             {state && state.half === 0 && state.preMatch?.phase === "inducements" && (
@@ -517,7 +534,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
               />
             )}
             {/* Statut pré-match (si half=0) */}
-            {state && state.half === 0 && stateSource === "server" && state.preMatch?.phase !== "inducements" && (
+            {state && (state.half === 0 || state.preMatch?.phase === "setup" || state.preMatch?.phase === "kickoff-sequence") && stateSource === "server" && state.preMatch?.phase !== "inducements" && (
               <PreMatchPanel
                 state={state as ExtendedGameState}
                 myTeamSide={myTeamSide}
@@ -531,18 +548,18 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
               />
             )}
             {/* Phase idle: le serveur gère la transition vers setup automatiquement */}
-            {/* Compteur si setup */}
-            {state && state.preMatch?.phase === "setup" && (
-              <div className="text-sm text-gray-600">
-                Joueurs placés: {(() => {
-                  const currentCoach = state.preMatch?.currentCoach;
-                  return state.players?.filter(p => p.team === currentCoach && p.pos.x >= 0).length || 0;
-                })()} / 11
-              </div>
-            )}
-            {/* Le kick-off est géré automatiquement par le backend après validation des deux placements */}
           </div>
-
+          <ReserveStrip state={state as ExtendedGameState} myTeamSide={myTeamSide}
+            selectedFromReserve={selectedFromReserve} setSelectedFromReserve={setSelectedFromReserve}
+            setupSubmitting={setupSubmitting} />
+          {state.preMatch?.phase === "setup" && myTeamSide === state.preMatch.currentCoach && (
+            <div className="lg:hidden">
+              <FormationGrid state={state as ExtendedGameState} selected={selectedFromReserve}
+                pick={id => setSelectedFromReserve(id === selectedFromReserve ? null : id)}
+                place={onCellClick} />
+            </div>
+          )}
+          <div className={state.preMatch?.phase === "setup" && myTeamSide === state.preMatch.currentCoach ? "hidden lg:block" : ""}>
           <BoardSection
             state={state as ExtendedGameState}
             onCellClick={onCellClick}
@@ -571,6 +588,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
             onCellSizeChange={setCurrentCellSize}
           />
 
+          </div>
           {/* Match log + post-match SPP (S26.0w — extracted) */}
           <MatchLogAndSpp
             state={state as ExtendedGameState}
@@ -587,7 +605,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
         isMyTurn={isMyTurn}
         isActiveMatch={isActiveMatch}
         myTeamSide={myTeamSide}
-        showDicePopup={showDicePopup}
+        showDicePopup={showDicePopup && stateSource !== "server"}
         currentAction={currentAction}
         throwTeamMateThrownId={throwTeamMateThrownId}
         chatMessages={chatMessages}
