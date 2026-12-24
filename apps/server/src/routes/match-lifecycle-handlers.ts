@@ -49,10 +49,12 @@ export async function handleCreateMatch(
 ): Promise<void> {
   try {
     const { terrainSkin, turnTimerEnabled, rulesMode } = req.body || {};
+    const asyncMode = req.body?.mode === 'async';
     const seed = `match-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     const match = await prisma.match.create({
       data: {
         status: 'pending',
+        ...(asyncMode ? { mode: 'async', turnDeadlineHours: req.body.turnDeadlineHours ?? 24 } : {}),
         seed,
         players: { connect: { id: req.user!.id } },
       },
@@ -60,7 +62,7 @@ export async function handleCreateMatch(
 
     // Stocker les options de match dans un turn initial de type "options"
     const hasOptions =
-      terrainSkin || typeof turnTimerEnabled === 'boolean' || rulesMode;
+      asyncMode || terrainSkin || typeof turnTimerEnabled === 'boolean' || rulesMode;
     if (hasOptions) {
       await prisma.turn.create({
         data: {
@@ -69,7 +71,7 @@ export async function handleCreateMatch(
           payload: {
             type: 'match-options',
             terrainSkin: terrainSkin || 'grass',
-            turnTimerEnabled: turnTimerEnabled !== false,
+            turnTimerEnabled: !asyncMode && turnTimerEnabled !== false,
             // N.2 — Mode simplifie pour debutants (leverager SIMPLIFIED_RULES).
             rulesMode: rulesMode === 'simplified' ? 'simplified' : 'full',
           },

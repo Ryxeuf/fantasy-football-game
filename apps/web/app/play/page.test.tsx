@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import PlayPage from "./page";
 import { LanguageProvider } from "../contexts/LanguageContext";
 import { FeatureFlagProvider } from "../contexts/FeatureFlagContext";
@@ -147,11 +147,31 @@ describe("PlayPage — ai_training feature flag", () => {
       expect(screen.getByTestId("create-match-button")).toBeTruthy(),
     );
     expect(screen.queryByTestId("practice-ai-card")).toBeNull();
+    expect(screen.queryByTestId("simplified-mode-toggle")).toBeNull();
+    expect(screen.queryByTestId("play-training")).toBeNull();
+    fireEvent.click(screen.getByText(/^(Asynchrone|Async)$/));
+    expect(document.getElementById("turnTimer")).toBeNull();
+    expect((document.getElementById("turn-hours") as HTMLSelectElement).value).toBe("24");
+  });
+
+  it("opens an invitation with the match identifier and restores optional controls", async () => {
+    window.history.replaceState({}, "", "/play?join=match-42");
+    try {
+      mockedFetchMyFlags.mockResolvedValue(["play_advanced_options", "play_matchmaking"]);
+      renderWithProvider();
+      expect(await screen.findByTestId("simplified-mode-toggle")).toBeTruthy();
+      expect(screen.getByTestId("matchmaking-card")).toBeTruthy();
+      expect((screen.getByTestId("match-id-input") as HTMLInputElement).value).toBe("match-42");
+    } finally {
+      window.history.replaceState({}, "", "/play");
+    }
   });
 
   it("shows the 'Entrainement contre l'IA' card when the flag is active", async () => {
     mockedFetchMyFlags.mockResolvedValue(["ai_training"]);
     renderWithProvider();
+    fireEvent.click(await screen.findByTestId("play-training"));
+    expect(screen.queryByTestId("create-match-button")).toBeNull();
     await waitFor(() =>
       expect(screen.getByTestId("practice-ai-card")).toBeTruthy(),
     );

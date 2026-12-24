@@ -1,6 +1,12 @@
 import { prisma } from "../prisma";
 import { hasRole } from "../utils/roles";
 
+export const PLAY_MATCHMAKING_FLAG = "play_matchmaking" as const;
+export const PLAY_ADVANCED_FLAG = "play_advanced_options" as const;
+
+// Les options de présentation restent masquées même pour les coachs admins.
+const PLAY_OPT_IN = new Set<string>([PLAY_MATCHMAKING_FLAG, PLAY_ADVANCED_FLAG]);
+
 /**
  * Feature Flag service.
  *
@@ -187,6 +193,14 @@ export const KNOWN_FLAGS: ReadonlyArray<KnownFlagSpec> = [
     description: "Jouer en ligne — matchmaking, leaderboard.",
   },
   {
+    key: PLAY_MATCHMAKING_FLAG,
+    description: "Versus — proposer la recherche automatique d’un adversaire.",
+  },
+  {
+    key: PLAY_ADVANCED_FLAG,
+    description: "Versus — afficher les terrains et les règles simplifiées.",
+  },
+  {
     key: AI_TRAINING_FLAG,
     description: "Entraînement contre l'IA (practice + ai-next-move).",
   },
@@ -347,7 +361,7 @@ export async function isEnabled(
 ): Promise<boolean> {
   const isKillSwitch = KILL_SWITCH_FLAGS.has(key);
   if (!isKillSwitch && isForceEnabled()) return true;
-  if (!isKillSwitch && isAdmin(context)) return true;
+  if (!isKillSwitch && !PLAY_OPT_IN.has(key) && isAdmin(context)) return true;
   const flags = await getAllFlagsCached();
   const flag = flags.find((f) => f.key === key);
   if (!flag) return false;
@@ -370,10 +384,11 @@ export async function listEnabledKeysForUser(
   context?: EvaluationContext,
 ): Promise<string[]> {
   const flags = await getAllFlagsCached();
-  if (isForceEnabled() || isAdmin(context)) {
+  const admin = isAdmin(context);
+  if (isForceEnabled() || (admin && !flags.some(f => PLAY_OPT_IN.has(f.key)))) {
     return flags.map((f) => f.key).sort();
   }
-  const globallyEnabled = flags.filter((f) => f.enabled).map((f) => f.key);
+  const globallyEnabled = flags.filter((f) => f.enabled || (admin && !PLAY_OPT_IN.has(f.key))).map((f) => f.key);
   if (!userId) {
     return globallyEnabled.slice().sort();
   }

@@ -226,6 +226,16 @@ describe("featureFlags service", () => {
       expect(await listEnabledKeysForUser("user-1")).toEqual(["beta"]);
     });
 
+    it("keeps optional play controls hidden for admins unless enabled", async () => {
+      mockPrisma.featureFlag.findMany.mockResolvedValue([
+        flag("f1", "play_matchmaking", false),
+        flag("f2", "play_advanced_options", true),
+        flag("f3", "beta", false),
+      ]);
+      mockPrisma.featureFlagUser.findMany.mockResolvedValue([]);
+      expect(await listEnabledKeysForUser("admin-id", { roles: ["admin"] })).toEqual(["beta", "play_advanced_options"]);
+    });
+
     it("returns all flag keys for admin regardless of state", async () => {
       mockPrisma.featureFlag.findMany.mockResolvedValue([
         flag("f1", "alpha", false),

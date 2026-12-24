@@ -186,6 +186,13 @@ describe("GAME-01 — commandes asynchrones", () => {
     expect(mocks.apply).not.toHaveBeenCalled();
   });
 
+  it("ne renouvelle pas le délai à chaque déplacement du coach actif", async () => {
+    const currentTurnDeadline = new Date("2030-01-02T00:00:00Z");
+    Object.assign(saved, {currentTurnUserId: "alice", currentTurnDeadline});
+    await processMove("m", "alice", move, command);
+    expect(mocks.update.mock.calls[0]?.[0].data.currentTurnDeadline).toEqual(currentTurnDeadline);
+  });
+
   it("arbitre deux intentions concurrentes sur la même révision", async () => {
     const results = await Promise.all(
       ["a", "b"].map((requestId) =>

@@ -24,6 +24,8 @@ export const chooseTeamSchema = z.object({
 });
 
 export const createMatchSchema = z.object({
+  mode: z.enum(["realtime", "async"]).optional(),
+  turnDeadlineHours: z.union([z.literal(24), z.literal(48), z.literal(72)]).optional(),
   terrainSkin: z.string().max(50).optional(),
   turnTimerEnabled: z.boolean().optional(),
   // N.2 — Mode simplifie pour debutants : leverager SIMPLIFIED_RULES.
