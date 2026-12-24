@@ -227,7 +227,7 @@ export async function handleGetMatchState(
       const isMyTurn = userTeamSide
         ? phase === 'setup' || phase === 'kickoff-sequence'
           ? gameState.preMatch?.currentCoach === userTeamSide
-          : gameState.currentPlayer === userTeamSide
+          : (gameState.asyncDecision?.coach ?? gameState.currentPlayer) === userTeamSide
         : false;
       const moveCount = match.turns.filter(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any

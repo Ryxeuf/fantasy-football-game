@@ -275,7 +275,8 @@ export function useGameState(matchId: string): GameStateInfo {
         setState(gs);
         setStateSource("server");
         // Derive isMyTurn from game state so opponent instantly knows when it's their turn
-        const derived = deriveIsMyTurn(gs, myTeamSideRef.current);
+        const coach = (gs as ExtendedGameState & {asyncDecision?: {coach:string}}).asyncDecision?.coach;
+        const derived = coach ? coach === myTeamSideRef.current : deriveIsMyTurn(gs, myTeamSideRef.current);
         setIsMyTurn(derived);
         // Detect phase transitions (e.g. prematch-setup → active)
         if (gs.gamePhase === "playing" && gs.half >= 1) {

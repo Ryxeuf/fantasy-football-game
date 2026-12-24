@@ -1,3 +1,4 @@
+import { actingCoach, resolveAsync } from "./async-resolution";
 import { prisma } from "../prisma";
 import { applyMove, makeRNG, isMatchEnded } from "@bb/game-engine";
 import type { Move, ExtendedGameState } from "@bb/game-engine";
@@ -118,7 +119,7 @@ export async function processMove(
           return {
             success: true,
             gameState: receipt.gameState,
-            isMyTurn: receipt.gameState.currentPlayer === userTeamSide,
+            isMyTurn: actingCoach(receipt.gameState) === userTeamSide,
             moveCount: receipt.moveCount,
           };
         }
@@ -158,10 +159,10 @@ export async function processMove(
       }
 
       // Verify it's this player's turn
-      if (gameState.currentPlayer !== userTeamSide) {
+      if (actingCoach(gameState) !== userTeamSide) {
         return {
           success: false,
-          error: `Ce n'est pas votre tour. C'est au tour de l'equipe ${gameState.currentPlayer}.`,
+          error: `Ce n'est pas votre tour. C'est au tour de l'equipe ${actingCoach(gameState)}.`,
           code: "NOT_YOUR_TURN",
         };
       }
@@ -176,9 +177,17 @@ export async function processMove(
       const rng = makeRNG(`${match.seed}-move-${moveCount}`);
 
       // Apply the move
+      let metadata: object = {};
       let newState: ExtendedGameState;
       try {
-        newState = applyMove(gameState, move, rng) as ExtendedGameState;
+        if (match.mode === "async" && !match.aiOpponent && !gameState.preMatch) {
+          const resolved = resolveAsync(gameState, move, userTeamSide, rng, revision,
+            expectedRevision, (lastTurnWithState as any).payload.resolutionReplay);
+          newState = resolved.state;
+          metadata = resolved.metadata;
+        } else {
+          newState = applyMove(gameState, move, rng) as ExtendedGameState;
+        }
       } catch (e: unknown) {
         const message = e instanceof Error ? e.message : "Erreur moteur de jeu";
         return { success: false, error: message, code: "ENGINE_ERROR" };
@@ -201,6 +210,7 @@ export async function processMove(
               : {}),
             userId,
             move,
+            ...metadata,
             gameState: newState,
             timestamp: new Date().toISOString(),
           },
@@ -208,7 +218,7 @@ export async function processMove(
       });
 
       // Determine next player
-      const nextTeamSide = newState.currentPlayer;
+      const nextTeamSide = actingCoach(newState);
       const selections = await tx.teamSelection.findMany({
         where: { matchId },
         orderBy: { createdAt: "asc" },
@@ -218,7 +228,7 @@ export async function processMove(
         nextTeamSide === "A" ? selections[0]?.userId : selections[1]?.userId;
 
       // N.2 — Check if match ended (honors rulesConfig.turnsPerHalf: 8 in full, 6 in simplified)
-      const matchEnded = isMatchEnded(newState);
+      const matchEnded = !(newState as any).asyncDecision && isMatchEnded(newState);
       await tx.match.update({
         where: { id: matchId },
         data: {
@@ -226,7 +236,7 @@ export async function processMove(
           currentTurnUserId: matchEnded ? null : nextUserId || null,
           ...(match.mode === "async"
             ? {
-                currentTurnDeadline: matchEnded
+                currentTurnDeadline: matchEnded || (newState as any).asyncDecision
                   ? null
                   : computeDeadline(new Date(), match.turnDeadlineHours),
               }
@@ -469,7 +479,7 @@ async function afterCommit({
   // Manage turn timer: start/reset on turn change, cancel on match end
   const turnTimerSecs =
     newState.turnTimerSeconds ?? FULL_RULES.turnTimerSeconds;
-  handleTurnTimerAfterMove(
+  if (!(newState as any).asyncDecision) handleTurnTimerAfterMove(
     matchId,
     prevPlayer,
     newState.currentPlayer,
@@ -528,7 +538,7 @@ async function afterCommit({
     }
   }
 
-  const isMyTurn = newState.currentPlayer === userTeamSide;
+  const isMyTurn = actingCoach(newState) === userTeamSide;
 
   return {
     success: true,
