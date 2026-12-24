@@ -265,7 +265,12 @@ export async function handleResolveKickoffEvent(
     const { resolveKickoffEvent, startMatchFromKickoff, makeRNG } =
       await import('@bb/game-engine');
     const kickoffRng = makeRNG(`${match.seed}-kickoff-event`);
-    const newState = resolveKickoffEvent(gameState, kickoffRng);
+    const kickoffFaces: number[] = [];
+    const newState = resolveKickoffEvent(gameState, () => {
+      const value = kickoffRng();
+      if (kickoffFaces.length < 2) kickoffFaces.push(1 + Math.floor(value * 6));
+      return value;
+    });
 
     // Demarrer le match apres resolution de l'evenement (avec RNG pour effets meteo)
     const matchState = startMatchFromKickoff(newState, kickoffRng);
@@ -318,7 +323,8 @@ export async function handleResolveKickoffEvent(
         payload: {
           type: 'resolve-kickoff-event',
           userId: req.user!.id,
-          kickoffEvent: gameState.preMatch.kickoffEvent,
+          kickoffEvent: newState.preMatch.kickoffEvent,
+          kickoffFaces,
           gameState: matchState,
           timestamp: new Date().toISOString(),
         },

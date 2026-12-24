@@ -270,6 +270,11 @@ export async function handleGetMatchState(
       return;
     }
 
+    if (match.status === 'ended') {
+      const myTeamSide = await getUserTeamSide(prisma as any, matchId, req.user!.id);
+      sendSuccess(res, { gameState, myTeamSide, matchStatus: match.status, isMyTurn: false });
+      return;
+    }
     sendSuccess(res, { gameState });
   } catch (e: unknown) {
     serverLog.error(e);

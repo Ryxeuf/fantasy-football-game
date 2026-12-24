@@ -284,6 +284,16 @@ export async function acceptAndMaybeStartMatch(
     };
   }
 
+  // Freeze both equipped skins at match creation, independently of the viewer.
+  const diceSkins = { A: "nuffle", B: "nuffle" };
+  try {
+    const { getDiceThemePreference } = await import("./dice-theme-preference");
+    const [a,b] = await Promise.all([getDiceThemePreference(s1.userId), getDiceThemePreference(s2.userId)]);
+    diceSkins.A = a.themeId;
+    diceSkins.B = b.themeId;
+  } catch {
+    // Cosmetic data is optional for historical matches.
+  }
   // Créer turn pour coin toss et setup initial
   const nextNumber = (await prisma.turn.count({ where: { matchId } })) + 1;
   await prisma.turn.create({
@@ -292,6 +302,8 @@ export async function acceptAndMaybeStartMatch(
       number: nextNumber,
       payload: {
         type: "coin-toss",
+        diceSkins,
+        kickingSide: kickingUserId === s1.userId ? "A" : "B",
         receivingUserId,
         kickingUserId,
         gameState, // État initial avec idle

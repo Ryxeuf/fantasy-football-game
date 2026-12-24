@@ -1,3 +1,4 @@
+import { recordDice } from "./roll-sequence";
 import { actingCoach, resolveAsync } from "./async-resolution";
 import { prisma } from "../prisma";
 import { applyMove, makeRNG, isMatchEnded } from "@bb/game-engine";
@@ -176,6 +177,7 @@ export async function processMove(
       ).length;
       const rng = makeRNG(`${match.seed}-move-${moveCount}`);
 
+      const recordedDice = recordDice(rng);
       // Apply the move
       let metadata: object = {};
       let newState: ExtendedGameState;
@@ -211,6 +213,7 @@ export async function processMove(
             userId,
             move,
             ...metadata,
+            ...(recordedDice.length ? {recordedDice} : {}),
             gameState: newState,
             timestamp: new Date().toISOString(),
           },

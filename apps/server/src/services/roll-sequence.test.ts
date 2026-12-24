@@ -1,0 +1,50 @@
+import { describe, it, expect } from "vitest";
+import { rollSequence } from "./roll-sequence";
+const state = {
+  players: [{ id: "p", team: "B", name: "Gus", number: 3 }],
+  teamNames: { teamA: "A", teamB: "B" },
+};
+const turn = (id: string, data: object) => ({
+  id,
+  payload: { gameState: state, ...data },
+});
+describe("séquences publiques", () => {
+  it("rejoue une seule fois les dés communs sans divulguer l’origine", () => {
+    const entry = {
+      id: "r1",
+      kind: "die",
+      spec: { faces: 6, actor: "p", purpose: "block" },
+      value: 5,
+    };
+    const turns = [
+      turn("1", { diceSkins: { B: "or" } }),
+      turn("2", {
+        resolutionReplay: { origin: { secret: 1 }, journal: [entry] },
+      }),
+      turn("3", { resolutionJournal: [entry, { ...entry, id: "r2" }] }),
+    ];
+    const steps = rollSequence(turns);
+    expect(steps).toHaveLength(2);
+    expect(steps[0]).toMatchObject({
+      actor: "B · #3 Gus",
+      skin: "or",
+      dice: [{ value: 5, sides: 6 }],
+    });
+    expect(JSON.stringify(steps)).not.toContain("secret");
+    expect(rollSequence(JSON.parse(JSON.stringify(turns)))).toEqual(steps);
+  });
+  it("ne décompose pas les anciens totaux", () => {
+    const weather = { total: 7, condition: "Clair" };
+    const steps = rollSequence([
+      turn("1", { gameState: { preMatch: { weather } } }),
+    ]);
+    expect(steps[0]?.dice).toEqual([]);
+  });
+  it("conserve les faces météo dans l’ordre", () => {
+    const weather = { total: 7, condition: "Clair", faces: [5, 2] };
+    const payload = { gameState: { preMatch: { weather } } };
+    const steps = rollSequence([turn("1", payload), turn("2", payload)]);
+    expect(steps).toHaveLength(1);
+    expect(steps[0]?.dice.map((d) => d.value)).toEqual([5, 2]);
+  });
+});

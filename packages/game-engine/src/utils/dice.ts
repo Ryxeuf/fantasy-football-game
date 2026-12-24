@@ -9,7 +9,10 @@ import { hasSkill } from '../skills/skill-effects';
 
 /** Supplies a named die to an interruptible resolution or draws it normally. */
 export function rollDie(rng: RNG, faces: number, purpose: string, actor?: string): number {
-  return rng.rollDie ? rng.rollDie(faces, purpose, actor) : Math.floor(rng() * faces) + 1;
+  if (rng.rollDie) return rng.rollDie(faces, purpose, actor);
+  const value = Math.floor(rng() * faces) + 1;
+  rng.observeDie?.(value, faces, purpose, actor);
+  return value;
 }
 
 /**
@@ -18,7 +21,9 @@ export function rollDie(rng: RNG, faces: number, purpose: string, actor?: string
  * @returns Un nombre entre 1 et 6
  */
 export function rollD6(rng: RNG): number {
-  return Math.floor(rng() * 6) + 1;
+  const value = Math.floor(rng() * 6) + 1;
+  rng.observeDie?.(value, 6, 'D6');
+  return value;
 }
 
 /**
@@ -166,6 +171,7 @@ export function blockResultFromRoll(roll: number): BlockResult {
  */
 export function rollBlockDice(rng: RNG): BlockResult {
   const roll = Math.floor(rng() * 6) + 1;
+  rng.observeDie?.(roll, 6, 'block');
   return blockResultFromRoll(roll);
 }
 
@@ -196,6 +202,7 @@ export function rollBlockDiceManyWithRolls(
   const results: Array<{ diceRoll: number; result: BlockResult }> = [];
   for (let i = 0; i < count; i++) {
     const diceRoll = Math.floor(rng() * 6) + 1;
+    rng.observeDie?.(diceRoll, 6, 'block');
     const result = blockResultFromRoll(diceRoll);
     results.push({ diceRoll, result });
   }
@@ -223,6 +230,7 @@ export function performBlockRoll(
 
   // Single die roll — derive both display value and result from same RNG call
   const diceRoll = Math.floor(rng() * 6) + 1;
+  rng.observeDie?.(diceRoll, 6, 'block', attacker.id);
   const result = blockResultFromRoll(diceRoll);
 
   return {

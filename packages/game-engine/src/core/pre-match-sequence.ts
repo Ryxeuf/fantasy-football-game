@@ -93,6 +93,7 @@ export function determineWeather(
   if (state.preMatch.phase !== 'weather') return state;
 
   let total: number;
+  let faces: number[] | undefined;
 
   if (manualTotal !== undefined) {
     // Utiliser la valeur totale manuelle
@@ -105,6 +106,7 @@ export function determineWeather(
     const dice1 = Math.floor(rng() * 6) + 1;
     const dice2 = Math.floor(rng() * 6) + 1;
     total = dice1 + dice2;
+    faces = [dice1, dice2];
   }
 
   const weatherData = getWeatherCondition(weatherType, total);
@@ -124,6 +126,7 @@ export function determineWeather(
       phase: 'journeymen',
       weatherType,
       weather: {
+        ...(faces ? { faces } : {}),
         total,
         condition: weatherData.condition,
         description: weatherData.description,
