@@ -1,3 +1,10 @@
+## [1.270.1](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.270.0...v1.270.1) (2026-12-26)
+
+
+### 🐛 Bug Fixes
+
+* réserver les maillots aux coachs autorisés à jouer en ligne ([#1119](https://github.com/Ryxeuf/fantasy-football-game/issues/1119)) ([e0b08fe](https://github.com/Ryxeuf/fantasy-football-game/commit/e0b08fea4e6816ffbe67f7d488ebe0f6a8e95413))
+
 ## [1.270.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.269.0...v1.270.0) (2026-12-26)
 
 
