@@ -1,0 +1,6 @@
+- [x] Ajouter un scénario API sur moteur réel : deux coachs, deux mi-temps, retry, résultat/replay et effectifs inchangés.
+- [x] Corriger et couvrir un ancien snapshot de placement, les placements invalides et la lecture terminale.
+- [x] Ajouter un scénario Playwright invitation/reconnexion à deux comptes indépendants avec canevas Pixi.
+- [ ] Exécuter avec succès le scénario API et le scénario navigateur sur CI (SQLite).
+- [ ] Qualifier PostgreSQL et redémarrage réel ; ne pas assimiler SQLite à une validation PostgreSQL.
+- [ ] Qualifier les réactions adverses et événements interactifs ainsi que le match complet piloté via l'UI.
