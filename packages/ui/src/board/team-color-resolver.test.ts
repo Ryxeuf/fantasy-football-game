@@ -489,15 +489,12 @@ describe("Regle: shouldUseTeamSprite (H.6 sprite sheets - sub-task 4)", () => {
     }
   });
 
-  it("as a global invariant, returns false for every real roster today", () => {
-    // Until sub-task 5/5 ships atlases, the renderer must always fall back to
-    // the circle path for every real roster. This is the contract that lets
-    // sub-task 4/5 merge safely without visual regressions.
+  it("uses the registered human atlas and preserves all other roster fallbacks", () => {
     for (const slug of Object.keys(ROSTER_COLORS)) {
       expect(
         shouldUseTeamSprite(makePlayer("A"), { teamA: slug }),
         `unexpected sprite path for "${slug}"`,
-      ).toBe(false);
+      ).toBe(slug === "human");
     }
   });
 });

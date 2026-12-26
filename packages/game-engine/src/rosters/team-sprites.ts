@@ -10,9 +10,7 @@
  * Design choices:
  *   - pure, side-effect free so it is trivially unit-testable and usable from
  *     both the server (asset preflight) and the browser (renderer).
- *   - `TEAM_SPRITE_MANIFESTS` starts empty on purpose: every known roster must
- *     visibly fall back to the circle path until actual atlases ship. The
- *     unit test suite enforces this invariant.
+ *   - unregistered rosters keep the circle fallback. The human pilot ships real layered assets.
  *   - structural `isTeamSpriteManifest` type guard so callers can safely
  *     validate manifests loaded from JSON / Prisma / user overrides.
  *
@@ -52,16 +50,28 @@ export interface TeamSpriteManifest {
    * renderer should use `getTeamColors(rosterSlug).primary` as tint.
    */
   tint?: number;
+  /** Optional grayscale overlays, tinted independently of the neutral base. */
+  primaryMaskUrl?: string;
+  secondaryMaskUrl?: string;
 }
 
 /**
- * Roster slug → sprite manifest. Intentionally empty today: sub-task 5/5
- * will populate this map once PNG atlases are shipped.
+ * Roster slug → sprite manifest. Only the human pilot ships an atlas initially.
  *
  * Exported as a mutable record to allow the renderer (or tests) to register
  * manifests dynamically, e.g. for storybook fixtures or A/B experiments.
  */
-export const TEAM_SPRITE_MANIFESTS: Record<string, TeamSpriteManifest> = {};
+const humanFrames = Object.fromEntries(
+  ["lineman", "thrower", "catcher", "blitzer", "ogre"].map((role, i) => [role, { x: i * 160, y: 0, w: 160, h: 160 }]),
+);
+export const TEAM_SPRITE_MANIFESTS: Record<string, TeamSpriteManifest> = {
+  human: {
+    atlasUrl: "/images/team-sprites/human-base.webp",
+    primaryMaskUrl: "/images/team-sprites/human-primary.webp",
+    secondaryMaskUrl: "/images/team-sprites/human-secondary.webp",
+    frames: { ...humanFrames, idle: humanFrames.lineman },
+  },
+};
 
 /**
  * Structural type guard for {@link TeamSpriteManifest}. Accepts any value
@@ -93,6 +103,9 @@ export function isTeamSpriteManifest(value: unknown): value is TeamSpriteManifes
   }
   if (candidate.tint !== undefined && typeof candidate.tint !== 'number') {
     return false;
+  }
+  for (const key of ['primaryMaskUrl', 'secondaryMaskUrl']) {
+    if (candidate[key] !== undefined && (typeof candidate[key] !== 'string' || !candidate[key])) return false;
   }
   return true;
 }

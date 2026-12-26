@@ -125,33 +125,13 @@ describe("Regle: terrain-skins (H.7 variantes de terrain)", () => {
     });
   });
 
-  describe("grass skin has original hardcoded colors", () => {
-    it("fieldColor matches original 0x6b8e23", () => {
-      expect(TERRAIN_SKINS.grass.fieldColor).toBe(0x6b8e23);
-    });
-
-    it("endzoneTeamAColor matches original red", () => {
-      expect(TERRAIN_SKINS.grass.endzoneTeamAColor).toBe(0xff0000);
-    });
-
-    it("endzoneTeamBColor matches original blue", () => {
-      expect(TERRAIN_SKINS.grass.endzoneTeamBColor).toBe(0x0000ff);
-    });
-
-    it("lineColor matches original white", () => {
-      expect(TERRAIN_SKINS.grass.lineColor).toBe(0xffffff);
-    });
-
-    it("centerLineColor matches original yellow", () => {
-      expect(TERRAIN_SKINS.grass.centerLineColor).toBe(0xffff00);
-    });
-
-    it("gridColor matches original light grey", () => {
-      expect(TERRAIN_SKINS.grass.gridColor).toBe(0xcccccc);
-    });
-
-    it("gridAlpha matches original 0.3", () => {
-      expect(TERRAIN_SKINS.grass.gridAlpha).toBe(0.3);
+  describe("grass tabletop palette", () => {
+    it("uses muted end zones and readable chalk lines", () => {
+      expect(TERRAIN_SKINS.grass.fieldColor).toBe(0x496c37);
+      expect(TERRAIN_SKINS.grass.endzoneTeamAColor).toBe(0x783c36);
+      expect(TERRAIN_SKINS.grass.endzoneTeamBColor).toBe(0x334f70);
+      expect(TERRAIN_SKINS.grass.lineColor).toBe(0xe7e0c6);
+      expect(TERRAIN_SKINS.grass.gridAlpha).toBe(0.22);
     });
   });
 

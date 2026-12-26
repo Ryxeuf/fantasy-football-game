@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { vi } from 'vitest';
 import GameBoardWithDugouts from '../GameBoardWithDugouts';
 import type { GameState } from '@bb/game-engine';
@@ -69,6 +69,16 @@ describe('GameBoardWithDugouts', () => {
     isSetupPhase: false,
     selectedForRepositioning: null
   };
+
+  it('only zooms the board on an explicit coach action', () => {
+    render(<GameBoardWithDugouts {...defaultProps} />);
+    const zoom = screen.getByRole('button', { name: /Agrandir le terrain/ });
+    expect(zoom).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(zoom);
+    expect(screen.getByRole('button', { name: 'Vue complète' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Vue complète' }));
+    expect(screen.getByRole('button', { name: /Agrandir le terrain/ })).toHaveAttribute('aria-pressed', 'false');
+  });
 
   it('should render without crashing with minimal state', () => {
     render(<GameBoardWithDugouts {...defaultProps} />);
