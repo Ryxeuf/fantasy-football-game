@@ -18,11 +18,13 @@ import {
   updateInitialBudgetSchema,
   renameTeamSchema,
   updateTeamDescriptionSchema,
+  updateTeamJerseySchema,
   buildInducementsQuerySchema,
 } from "../schemas/team.schemas";
 import { handleGetBuildInducements } from "./team-build-inducements-handler";
 import { chooseTeamSchema } from "../schemas/match.schemas";
 import { handleSetTeamShare, shareTeamSchema } from "./team-share-handlers";
+import { handleUpdateTeamJersey } from "./team-jersey-handler";
 
 const router = Router();
 
@@ -192,6 +194,7 @@ import {
   handleDeleteTeamLogo as handleDeleteTeamLogoImpl,
 } from './team-logo-handlers';
 
+router.patch("/:id/jersey", authUser, validate(updateTeamJerseySchema), handleUpdateTeamJersey);
 router.post("/:id/logo", authUser, parseRawLogo, handleUploadTeamLogoImpl);
 router.delete("/:id/logo", authUser, handleDeleteTeamLogoImpl);
 

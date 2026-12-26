@@ -49,6 +49,7 @@ import TeamMatchStatsPanel from "./TeamMatchStatsPanel";
 import { resolveTeamMatchStats } from "./team-match-stats";
 import TeamLogo from "../../../components/TeamLogo";
 import TeamLogoUploader from "../components/TeamLogoUploader";
+import TeamJerseyEditor from "../components/TeamJerseyEditor";
 
 async function fetchJSON(path: string) {
   const token = localStorage.getItem("auth_token");
@@ -620,6 +621,9 @@ export default function TeamDetailPage() {
           initialLogoUrl={team.logoUrl ?? null}
           onChange={refetchTeam}
         />
+      ) : null}
+      {id && team?.roster === "human" && !isDeleted ? (
+        <TeamJerseyEditor key={id} teamId={id} initialPrimary={team.jerseyPrimary} initialSecondary={team.jerseySecondary} />
       ) : null}
       {id && team && !isDeleted ? (
         <TeamShareToggle

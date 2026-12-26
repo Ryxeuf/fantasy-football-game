@@ -384,7 +384,7 @@ describe("Regle: resolveTeamSpriteManifest (H.6 sprite sheets - sub-task 4)", ()
       ).toBeNull();
     });
 
-    it("stunned players never return a sprite (greyed-out circle fallback)", () => {
+    it("stunned players without a supported pose retain the greyed-out circle fallback", () => {
       const testSlug = "__test_sprite_stunned__";
       withFakeSprite(testSlug, () => {
         expect(
@@ -472,7 +472,7 @@ describe("Regle: shouldUseTeamSprite (H.6 sprite sheets - sub-task 4)", () => {
     }
   });
 
-  it("stunned players never use a sprite", () => {
+  it("stunned players with a generic manifest keep the fallback", () => {
     const testSlug = "__test_should_stunned__";
     (TEAM_SPRITE_MANIFESTS as Record<string, TeamSpriteManifest>)[testSlug] = {
       atlasUrl: "/a.png",
@@ -487,6 +487,11 @@ describe("Regle: shouldUseTeamSprite (H.6 sprite sheets - sub-task 4)", () => {
         testSlug
       ];
     }
+  });
+
+  it("keeps the human miniature for prone or stunned players", () => {
+    expect(shouldUseTeamSprite(makePlayer("A", true), { teamA: "human" })).toBe(true);
+    expect(resolveTeamSpriteManifest(makePlayer("A", true), { teamA: "human" })?.atlasUrl).toContain("human-base");
   });
 
   it("uses the registered human atlas and preserves all other roster fallbacks", () => {

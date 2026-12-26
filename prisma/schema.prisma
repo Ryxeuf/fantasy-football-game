@@ -539,6 +539,9 @@ model Team {
   // serveur, cf. utils/team-logo-upload.ts). null => logo programmatique
   // dérivé du roster (`renderTeamLogoSvg`).
   logoUrl String?
+  // Cosmetic jersey colors, null restores the canonical roster palette.
+  jerseyPrimary String?
+  jerseySecondary String?
 
   // Fluff libre saisi par le coach sur la fiche d'édition (≤ 1000
   // caractères). Purement cosmétique : aucun effet sur la VE, le budget ou
