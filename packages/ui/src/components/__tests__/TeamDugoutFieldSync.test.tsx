@@ -172,4 +172,19 @@ describe('TeamDugout Field Synchronization Fix', () => {
     // A2, A3, A4, A5 devraient être dans leurs sections respectives
     // A1 ne devrait pas apparaître en réserve car il est sur le terrain
   });
+  it('keeps KO, casualty and sent-off players out of reserves and not draggable', () => {
+    const player = { id: 'A1', team: 'A', pos: { x: -1, y: -1 }, name: 'Reserve', number: 1, position: 'Lineman', ma: 6, st: 3, ag: 3, pa: 3, av: 8, pm: 6, skills: '', stunned: false, state: 'active' } as Player;
+    const players: Player[] = [
+      player,
+      { ...player, id: 'A2', name: 'KO', number: 2, state: 'knocked_out' },
+      { ...player, id: 'A3', name: 'Blessé', number: 3, state: 'casualty' },
+      { ...player, id: 'A4', name: 'Expulsé', number: 4, state: 'sent_off' },
+    ];
+    render(<TeamDugout dugout={{ teamId: 'A', zones: { reserves: { players: [] }, stunned: { players: [] }, knockedOut: { players: [] }, casualty: { players: [] }, sentOff: { players: [] } } } as any}
+      allPlayers={players} teamName="Équipe A" isSetupPhase />);
+    expect(screen.getByRole('button', { name: 'Reserve (#1) - Lineman' })).toHaveAttribute('draggable', 'true');
+    for (const [name, number] of [['KO', 2], ['Blessé', 3], ['Expulsé', 4]] as const) {
+      expect(screen.getByRole('button', { name: `${name} (#${number}) - Lineman` })).toHaveAttribute('draggable', 'false');
+    }
+  });
 });

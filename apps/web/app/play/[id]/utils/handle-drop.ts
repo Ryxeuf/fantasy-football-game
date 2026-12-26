@@ -82,8 +82,10 @@ export function handleSetupDrop(ctx: HandleDropContext): void {
   const pixelY = nativeEvent.clientY - rect.top;
   // pixelX -> colonne (y), pixelY -> ligne (x) — meme logique que
   // PixiBoard.handleStageClick.
-  const gridCol = Math.floor(pixelX / currentCellSize);
-  const gridRow = Math.floor(pixelY / currentCellSize);
+  const cellWidth = canvas ? rect.width / state.height : currentCellSize;
+  const cellHeight = canvas ? rect.height / state.width : currentCellSize;
+  const gridCol = Math.floor(pixelX / cellWidth);
+  const gridRow = Math.floor(pixelY / cellHeight);
 
   if (
     gridCol >= 0 &&
