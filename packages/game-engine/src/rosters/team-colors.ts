@@ -108,3 +108,20 @@ export function getTeamColors(
   if (!rosterSlug) return DEFAULT_TEAM_COLORS;
   return ROSTER_COLORS[rosterSlug] ?? DEFAULT_TEAM_COLORS;
 }
+
+/** Parse the optional persisted jersey pair. Invalid legacy data falls back to roster colors. */
+export function parseTeamJerseyColors(primary: unknown, secondary: unknown): TeamColors | undefined {
+  const valid = (value: unknown): value is string => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
+  if (!valid(primary) || !valid(secondary)) return undefined;
+  return { primary: Number.parseInt(primary.slice(1), 16), secondary: Number.parseInt(secondary.slice(1), 16) };
+}
+
+/** Freeze the two independent palettes in the initial match state. */
+export function snapshotTeamJerseyColors(
+  teamA: { jerseyPrimary?: unknown; jerseySecondary?: unknown },
+  teamB: { jerseyPrimary?: unknown; jerseySecondary?: unknown },
+): { teamA?: TeamColors; teamB?: TeamColors } | undefined {
+  const a = parseTeamJerseyColors(teamA.jerseyPrimary, teamA.jerseySecondary);
+  const b = parseTeamJerseyColors(teamB.jerseyPrimary, teamB.jerseySecondary);
+  return a || b ? { ...(a && { teamA: a }), ...(b && { teamB: b }) } : undefined;
+}

@@ -13,6 +13,7 @@ export const ENGINE_VER = '1.0.0';
 export type EngineVersion = string;
 
 import type { GameRuleset } from './ruleset';
+import type { TeamColors } from '../rosters/team-colors';
 
 export type TeamId = 'A' | 'B';
 
@@ -280,6 +281,8 @@ export interface GameState {
     teamA?: string;
     teamB?: string;
   };
+  /** Optional cosmetic palette snapshot: identical for both viewers and historical replays. */
+  teamColorOverrides?: { teamA?: TeamColors; teamB?: TeamColors };
   // Système de relances (rerolls)
   teamRerolls: { teamA: number; teamB: number };
   rerollUsedThisTurn: boolean;

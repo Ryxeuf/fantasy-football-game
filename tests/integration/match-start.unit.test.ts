@@ -96,6 +96,8 @@ function makePrismaMock(opts: {
         id: _.where.id,
         name: `Team ${_.where.id}`,
         roster: "humans",
+        jerseyPrimary: _.where.id === "t1" ? "#aa0011" : null,
+        jerseySecondary: _.where.id === "t1" ? "#ffeecc" : null,
         players: [
           {
             id: "p1",
@@ -178,6 +180,9 @@ describe("acceptAndMaybeStartMatch (unitaire, sans DB)", () => {
     expect(r.status).toBe("prematch-setup");
     expect(r.kickingUserId).toBeTruthy();
     expect(r.receivingUserId).toBeTruthy();
+    const turns = await prisma.turn.findMany({});
+    const coinToss = turns.find(t => t.payload?.type === "coin-toss");
+    expect(coinToss?.payload.gameState.teamColorOverrides).toEqual({ teamA: { primary: 0xaa0011, secondary: 0xffeecc } });
   });
 
   it("refuse si même coach", async () => {

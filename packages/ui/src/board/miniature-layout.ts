@@ -22,3 +22,9 @@ export function getMiniatureNameplate(name: string, cellSize: number): string {
   const chars = Array.from(normalized);
   return chars.length <= limit ? normalized : chars.slice(0, limit - 1).join("") + "…";
 }
+
+/** The engine's legacy stunned flag means prone, except an actual stunned injury. */
+export function getMiniaturePose(player: { stunned?: boolean; state?: string }): "standing" | "prone" | "stunned" {
+  if (player.state === "stunned") return "stunned";
+  return player.stunned ? "prone" : "standing";
+}

@@ -323,3 +323,13 @@ export const buildInducementsQuerySchema = z.object({
   stars: z.string().trim().max(1000).optional(),
 });
 export type BuildInducementsQuery = z.infer<typeof buildInducementsQuerySchema>;
+
+/** An entire palette is updated atomically; null/null restores the default. */
+const jerseyHexSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/).transform(value => value.toLowerCase());
+export const updateTeamJerseySchema = z.object({
+  primary: jerseyHexSchema.nullable(),
+  secondary: jerseyHexSchema.nullable(),
+}).strict().refine(value => (value.primary === null) === (value.secondary === null), {
+  message: "Les deux couleurs doivent être définies ou réinitialisées ensemble",
+});
+export type UpdateTeamJerseyBody = z.infer<typeof updateTeamJerseySchema>;

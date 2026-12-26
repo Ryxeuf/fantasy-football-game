@@ -18,7 +18,7 @@ import { useSpriteTextures } from "./useSpriteTextures";
 import { resolvePlayerSpriteFrame } from "./sprite-frame-resolver";
 import { resolveTeamSpriteManifest } from "./team-color-resolver";
 import { getTerrainSkin, type TerrainSkinId } from "./terrain-skins";
-import { getBoardCellSize, getHumanMiniatureFrame, getMiniatureNameplate } from "./miniature-layout";
+import { getBoardCellSize, getHumanMiniatureFrame, getMiniatureNameplate, getMiniaturePose } from "./miniature-layout";
 import { getBlockDisplayFace } from "./diceEffects";
 import { useDiceSkin } from "../dice/DiceSkinContext";
 import { Texture } from "@pixi/core";
@@ -119,6 +119,7 @@ export default function PixiBoard({
 
   /* ── H.7 — Terrain skin ──────────────────────────────────────────── */
   const skin = getTerrainSkin(terrainSkinId);
+  const effectiveColors = { ...state.teamColorOverrides, ...teamColorOverrides };
 
   /* ── Viewport (zoom/pan disabled — fixed at 1:1) ─────────────────── */
 
@@ -438,20 +439,23 @@ export default function PixiBoard({
             const useSpritePath = !!spriteTexture;
             const layered = !!manifest?.primaryMaskUrl;
             const nameplate = getMiniatureNameplate(player.name ?? "", cs);
+            const pose = isHuman && useSpritePath ? getMiniaturePose(player) : "standing";
+            const grounded = pose !== "standing";
+            const jerseyPlayer = grounded ? { ...player, stunned: false } : player;
 
             const resolvedPlayerColor = resolveTeamFillColor(
-              player,
+              jerseyPlayer,
               teamRosters,
-              teamColorOverrides,
+              effectiveColors,
             );
             const resolvedOutlineColor = resolveTeamOutlineColor(
-              player,
+              jerseyPlayer,
               teamRosters,
-              teamColorOverrides,
+              effectiveColors,
             );
 
             // A mirror match must remain distinguishable even without custom jerseys.
-            const mirrorAway = isHuman && player.team === "B" && teamRosters?.teamA === "human" && !teamColorOverrides?.teamB && !player.stunned;
+            const mirrorAway = isHuman && player.team === "B" && teamRosters?.teamA === "human" && !effectiveColors.teamB && !jerseyPlayer.stunned;
             const playerColor = mirrorAway ? 0x8c2639 : resolvedPlayerColor;
             const outlineColor = mirrorAway ? 0xe9ddd0 : resolvedOutlineColor;
 
@@ -460,13 +464,21 @@ export default function PixiBoard({
                 {/* A neutral miniature and independent fabric/armor layers. */}
                 {useSpritePath && spriteTexture && (
                   <Container x={posY * cs + shakeX} y={posX * cs + shakeY}>
-                    <Sprite texture={spriteTexture} x={0} y={-cs * .08} width={cs} height={cs} tint={layered ? 0xffffff : manifest?.tint ?? playerColor} />
+                    <Container
+                      x={cs / 2} y={grounded ? cs * .37 : cs / 2}
+                      pivot={{ x: cs / 2, y: cs / 2 }}
+                      rotation={pose === "prone" ? Math.PI / 2 : pose === "stunned" ? -Math.PI / 2 : 0}
+                      scale={{ x: grounded ? .72 : 1, y: grounded ? .72 : 1 }}
+                      alpha={pose === "stunned" ? .68 : 1}
+                    >
+                    <Sprite texture={spriteTexture} x={0} y={grounded ? 0 : -cs * .08} width={cs} height={cs} tint={layered ? 0xffffff : manifest?.tint ?? playerColor} />
                     {spriteFrame && frameTextures?.["primary:" + spriteFrame] && (
-                      <Sprite texture={frameTextures["primary:" + spriteFrame]} x={0} y={-cs * .08} width={cs} height={cs} tint={playerColor} />
+                      <Sprite texture={frameTextures["primary:" + spriteFrame]} x={0} y={grounded ? 0 : -cs * .08} width={cs} height={cs} tint={playerColor} />
                     )}
                     {spriteFrame && frameTextures?.["secondary:" + spriteFrame] && (
-                      <Sprite texture={frameTextures["secondary:" + spriteFrame]} x={0} y={-cs * .08} width={cs} height={cs} tint={outlineColor} />
+                      <Sprite texture={frameTextures["secondary:" + spriteFrame]} x={0} y={grounded ? 0 : -cs * .08} width={cs} height={cs} tint={outlineColor} />
                     )}
+                    </Container>
                   </Container>
                 )}
 
@@ -577,7 +589,7 @@ export default function PixiBoard({
                     const bx = posY * cs + cs - r + shakeX;
                     const by = posX * cs + r + shakeY;
                     g.beginFill(
-                      player.stunned ? 0xeeeeee : 0x111111,
+                      pose === "stunned" ? 0xffc857 : player.stunned ? 0xeeeeee : 0x111111,
                       0.85,
                     );
                     g.drawCircle(bx, by, r);
@@ -587,7 +599,7 @@ export default function PixiBoard({
                 <Text
                   x={posY * cs + cs - cs * 0.2 + shakeX}
                   y={posX * cs + cs * 0.2 + shakeY}
-                  text={String(player.pm)}
+                  text={pose === "stunned" ? "Zz" : pose === "prone" ? "↓" : String(player.pm)}
                   anchor={{ x: 0.5, y: 0.5 }}
                   style={
                     {

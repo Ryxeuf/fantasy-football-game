@@ -9,7 +9,6 @@
 import {
   getTeamColors,
   getTeamSpriteManifest,
-  hasTeamSprite,
   type TeamColors,
   type TeamSpriteManifest,
 } from "@bb/game-engine";
@@ -130,8 +129,7 @@ export function resolveTeamOutlineColor(
  * and the future Pixi.Sprite + tint path.
  *
  * Resolution order:
- *   1. stunned players always return `null` (keep the greyed-out circle
- *      fallback regardless of whether a sprite is shipped)
+ *   1. grounded humans reuse their layered miniature; other grounded rosters keep the fallback
  *   2. `teamRosters[team]` → `getTeamSpriteManifest(slug)`
  *   3. `null` when no roster slug is available (legacy red/blue fallback)
  */
@@ -139,10 +137,8 @@ export function resolveTeamSpriteManifest(
   player: Pick<Player, "team" | "stunned">,
   teamRosters?: TeamRostersMap,
 ): TeamSpriteManifest | null {
-  if (player.stunned) return null;
-
-  const rosterSlug =
-    player.team === "A" ? teamRosters?.teamA : teamRosters?.teamB;
+  const rosterSlug = player.team === "A" ? teamRosters?.teamA : teamRosters?.teamB;
+  if (player.stunned && rosterSlug !== "human") return null;
   return getTeamSpriteManifest(rosterSlug);
 }
 
@@ -158,8 +154,5 @@ export function shouldUseTeamSprite(
   player: Pick<Player, "team" | "stunned">,
   teamRosters?: TeamRostersMap,
 ): boolean {
-  if (player.stunned) return false;
-  const rosterSlug =
-    player.team === "A" ? teamRosters?.teamA : teamRosters?.teamB;
-  return hasTeamSprite(rosterSlug);
+  return resolveTeamSpriteManifest(player, teamRosters) !== null;
 }

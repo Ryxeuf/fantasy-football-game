@@ -1,6 +1,7 @@
 import {
   makeRNG,
   setupPreMatchWithTeams,
+  snapshotTeamJerseyColors,
   TeamPlayerData,
   type RulesMode,
 } from "@bb/game-engine";
@@ -274,6 +275,9 @@ export async function acceptAndMaybeStartMatch(
       ruleset: teamA.ruleset,
     },
   );
+
+  // Freeze team cosmetics in the initial persisted state; later edits affect future matches only.
+  gameState = { ...gameState, teamColorOverrides: snapshotTeamJerseyColors(teamA, teamB) };
 
   // Injecter les options de match restantes (terrain skin, timer enable flag)
   if (opts) {

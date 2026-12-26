@@ -185,7 +185,7 @@ export async function handleGetMatchState(
       const teamAName = s1.teamRef?.name || s1.team || 'Team A';
       const teamBName = s2.teamRef?.name || s2.team || 'Team B';
 
-      const { setupPreMatchWithTeams } = await import('@bb/game-engine');
+      const { setupPreMatchWithTeams, snapshotTeamJerseyColors } = await import('@bb/game-engine');
       // H.6 — propagate roster slugs so the client renderer can pick per-roster colors.
       gameState = setupPreMatchWithTeams(
         teamAData,
@@ -198,6 +198,7 @@ export async function handleGetMatchState(
           ruleset: teamA.ruleset,
         },
       );
+      gameState = { ...gameState, teamColorOverrides: snapshotTeamJerseyColors(teamA, teamB) };
     } else {
       // Pour active, dernier turn
       const lastTurn = match.turns[match.turns.length - 1];

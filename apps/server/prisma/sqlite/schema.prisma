@@ -424,6 +424,9 @@ model Team {
 
   // Logo d'équipe uploadé (miroir SQLite de schema.prisma).
   logoUrl String?
+  // Cosmetic jersey colors, null restores the canonical roster palette.
+  jerseyPrimary String?
+  jerseySecondary String?
 
   // Fluff libre saisi par le coach (miroir SQLite de schema.prisma).
   description String?

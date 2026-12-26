@@ -57,6 +57,8 @@ export {
   DEFAULT_TEAM_COLORS,
   ROSTER_COLORS,
   getTeamColors,
+  parseTeamJerseyColors,
+  snapshotTeamJerseyColors,
   type TeamColors,
 } from './team-colors';
 
