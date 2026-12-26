@@ -1,3 +1,15 @@
+## [1.271.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.270.2...v1.271.0) (2026-12-26)
+
+
+### ✨ Features
+
+* **game:** formations et commandes tactiles pour le PvP asynchrone ([1948008](https://github.com/Ryxeuf/fantasy-football-game/commit/19480086b3d1486cf3513405872b55eee7a27480))
+
+
+### 🐛 Bug Fixes
+
+* **e2e:** attendre la fin du journal de chaque coach pour la révision en cours ([e2396b5](https://github.com/Ryxeuf/fantasy-football-game/commit/e2396b53cda0c857efe6f95b2146a29c97eabf2a))
+
 ## [1.270.2](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.270.1...v1.270.2) (2026-12-26)
 
 
