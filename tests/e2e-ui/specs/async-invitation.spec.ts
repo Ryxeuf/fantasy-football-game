@@ -48,6 +48,14 @@ test("Versus asynchrone : match complet et reprise sur deux navigateurs sans pr√
     firstSide === "A" ? "B" : "A",
   );
   await expect(bGame.gameBoard.locator("canvas")).toBeVisible();
+  const revisionBeforeRecovery = await bGame.root.getAttribute("data-revision");
+  await bob.page.goto(`/play/${id}?terrain=simple`);
+  await expect(bob.page.getByTestId("lite-pitch")).toHaveCount(1);
+  await expect(bGame.root).toHaveAttribute(
+    "data-revision",
+    revisionBeforeRecovery!,
+  );
+  await expect(bGame.gameBoard.locator("canvas")).toHaveCount(0);
   await bob.page.reload();
   await bGame.waitUntilLoaded();
   await expect(bGame.root).toHaveAttribute("data-prematch-phase", "setup");
@@ -80,7 +88,9 @@ test("Versus asynchrone : match complet et reprise sur deux navigateurs sans pr√
     if (coach !== (await root.getAttribute("data-my-team-side"))) {
       const other = current === aGame ? bGame : aGame;
       await current.page.goto("about:blank");
-      await other.page.goto(`/play/${id}`);
+      await other.page.goto(
+        `/play/${id}${other === bGame ? "?terrain=simple" : ""}`,
+      );
       await expect(other.root).toHaveAttribute("data-revision", rev!);
       await expect(other.root).toHaveAttribute("data-my-team-side", coach!);
       current = other;
