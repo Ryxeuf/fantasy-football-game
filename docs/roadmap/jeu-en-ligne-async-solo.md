@@ -160,3 +160,10 @@ Mesurer : délai p95 de commande hors réseau/à l'usage, erreurs et conflits de
 - Prix réels, prestataire, éventuelles offres alternatives en Couronnes, droits d'usage et modalités de vente. Ne rien activer avant validation explicite.
 
 Ce plan remplace les anciennes priorités « monétisation avant PvP async » pour cette verticale. Il ne modifie pas les specs vivantes existantes : les changements contractuels seront spécifiés et synchronisés par OpenSpec à chaque livraison.
+
+
+## Priorité des prochains packs de figurines
+
+Décision du 26 décembre 2026 : après la validation du plateau V2 et du pilote humain, développer **d'abord les Skavens, puis les Gobelins**. Les autres rosters conservent leurs pions de secours jusqu'à la disponibilité de leurs propres atlas. Ces packs ne sont pas déclarés livrés par cette feuille de route.
+
+Chaque pack doit disposer de figurines originales par poste éligible, d'un socle et d'un cartouche dynamiques (nom et numéro), de masques de textiles/armures indépendants du reste de la figurine, d'états à terre/sonné, d'un repli si un atlas manque et d'un aperçu des couleurs dans l'éditeur d'équipe. Vérifier les rosters et postes de la base de données pour chaque ruleset avant de produire les atlas. Valider le rendu en match miroir et en PvP asynchrone, au zoom normal et agrandi, sur téléphone et desktop. Aucun achat ni avantage de jeu n'est introduit par ce lot.
