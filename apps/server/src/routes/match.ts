@@ -237,10 +237,10 @@ router.get("/:id/sequence", authUser, async (req: AuthenticatedRequest, res: Res
   try {
     const match = await prisma.match.findFirst({
       where: { id: req.params.id, players: { some: { id: req.user!.id } } },
-      select: { turns: { orderBy: [{number:"asc"}, {id:"asc"}], select: {id:true, payload:true} } },
+      select: { seed: true, turns: { orderBy: [{number:"asc"}, {id:"asc"}], select: {id:true, payload:true} } },
     });
     if (!match) { sendError(res,"Partie inaccessible",404); return; }
-    sendSuccess(res,{steps:rollSequence(match.turns)});
+    sendSuccess(res,{steps:rollSequence(match.turns, match.seed)});
   } catch (error) {
     serverLog.error("Lecture des jets impossible", error);
     sendError(res,"Journal indisponible",500);

@@ -451,7 +451,7 @@ export function resolveKickoffBallLanding(
   }
 
   const catchModifiers = calculatePickupModifiers(state, ballPos, playerAtBall.team);
-  const catchResult = performPickupRoll(playerAtBall, rng, catchModifiers);
+  const catchResult = performPickupRoll(playerAtBall, rng, catchModifiers, "catch");
 
   const catchLog = createLogEntry(
     'dice',

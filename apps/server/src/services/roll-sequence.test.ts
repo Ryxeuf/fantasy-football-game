@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { makeRNG } from "@bb/game-engine";
 import { rollSequence } from "./roll-sequence";
 const state = {
   players: [{ id: "p", team: "B", name: "Gus", number: 3 }],
@@ -39,6 +40,22 @@ describe("séquences publiques", () => {
       turn("1", { gameState: { preMatch: { weather } } }),
     ]);
     expect(steps[0]?.dice).toEqual([]);
+  });
+  it("récupère les vrais dés météo d’un ancien pré-match automatisé seulement si la trace correspond", () => {
+    const seed = "old-match";
+    const rng = makeRNG(seed + "-prematch");
+    const fan = () => ({ d3: 1 + Math.floor(rng() * 3), dedicatedFans: 1, total: 3 });
+    const fanFactor = { teamA: fan(), teamB: fan() };
+    const faces = [1 + Math.floor(rng() * 6), 1 + Math.floor(rng() * 6)];
+    const weather = { total: faces[0] + faces[1], condition: "Clair" };
+    const turns = [turn("old", { type: "pre-match-sequence", gameState: { preMatch: { weather, fanFactor } } })];
+    expect(rollSequence(turns, seed).find(s => s.id === "weather")?.dice.map(d => d.value)).toEqual(faces);
+    expect(rollSequence(turns).find(s => s.id === "weather")?.dice).toEqual([]);
+  });
+  it("complète un ancien total si une vraie paire apparaît ensuite", () => {
+    const weather = { total: 3, condition: "Très ensoleillé" };
+    const steps = rollSequence([turn("old", {gameState:{preMatch:{weather}}}), turn("new", {gameState:{preMatch:{weather:{...weather,faces:[1,2]}}}})]);
+    expect(steps[0].dice).toEqual([{value:1,sides:6},{value:2,sides:6}]);
   });
   it("conserve les faces météo dans l’ordre", () => {
     const weather = { total: 7, condition: "Clair", faces: [5, 2] };

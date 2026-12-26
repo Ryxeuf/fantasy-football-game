@@ -226,7 +226,7 @@ export async function handleGetMatchState(
       const phase = gameState.preMatch?.phase;
       const isMyTurn = userTeamSide
         ? phase === 'setup' || phase === 'kickoff-sequence'
-          ? gameState.preMatch?.currentCoach === userTeamSide
+          ? (phase === 'kickoff-sequence' ? gameState.preMatch?.kickingTeam : gameState.preMatch?.currentCoach) === userTeamSide
           : (gameState.asyncDecision?.coach ?? gameState.currentPlayer) === userTeamSide
         : false;
       const moveCount = match.turns.filter(
@@ -241,6 +241,8 @@ export async function handleGetMatchState(
       sendSuccess(res, {
         gameState,
         matchStatus: match.status,
+        matchMode: match.mode,
+        aiTeamSide: match.aiOpponent ? match.aiTeamSide : null,
         currentTeam: gameState.currentPlayer,
         isMyTurn,
         myTeamSide: userTeamSide,
@@ -262,9 +264,11 @@ export async function handleGetMatchState(
       sendSuccess(res, {
         gameState,
         matchStatus: match.status,
+        matchMode: match.mode,
+        aiTeamSide: match.aiOpponent ? match.aiTeamSide : null,
         myTeamSide: userTeamSide,
         isMyTurn: userTeamSide
-          ? gameState?.preMatch?.currentCoach === userTeamSide
+          ? (gameState?.preMatch?.phase === 'kickoff-sequence' ? gameState.preMatch.kickingTeam : gameState?.preMatch?.currentCoach) === userTeamSide
           : false,
       });
       return;
@@ -272,7 +276,9 @@ export async function handleGetMatchState(
 
     if (match.status === 'ended') {
       const myTeamSide = await getUserTeamSide(prisma as any, matchId, req.user!.id);
-      sendSuccess(res, { gameState, myTeamSide, matchStatus: match.status, isMyTurn: false });
+      sendSuccess(res, { gameState, myTeamSide, matchStatus: match.status,
+        matchMode: match.mode,
+        aiTeamSide: match.aiOpponent ? match.aiTeamSide : null, isMyTurn: false });
       return;
     }
     sendSuccess(res, { gameState });

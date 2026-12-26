@@ -175,11 +175,14 @@ function scatterInFlight(
   state: GameState,
   from: { x: number; y: number },
   times: number,
-  rng: RNG
+  rng: RNG,
+  faces: number[]
 ): { x: number; y: number } {
   let pos = { ...from };
   for (let i = 0; i < times; i += 1) {
-    const dir = SCATTER_DIRECTIONS[Math.floor(rng() * SCATTER_DIRECTIONS.length) % 8];
+    const index = Math.floor(rng() * SCATTER_DIRECTIONS.length) % 8;
+    faces.push(index + 1);
+    const dir = SCATTER_DIRECTIONS[index];
     pos = {
       x: Math.max(0, Math.min(state.width - 1, pos.x + dir.x)),
       y: Math.max(0, Math.min(state.height - 1, pos.y + dir.y)),
@@ -340,7 +343,11 @@ export function applyKickoffEvent(
             : teamName(newState, 'B');
       const log = createLogEntry(
         'action',
-        `Fans en folie : ${beneficiaries} — Soutien Offensif supplémentaire sur la première Action de Blocage du prochain Tour (${detail})`
+        `Fans en folie : ${beneficiaries} — Soutien Offensif supplémentaire sur la première Action de Blocage du prochain Tour (${detail})`,
+        undefined, undefined, { kickoffRolls: [
+          { team: 'A', title: 'Fans en folie', dice: [{ value: d6A, sides: 6 }], result: `${d6A} + ${clA} = ${scoreA}` },
+          { team: 'B', title: 'Fans en folie', dice: [{ value: d6B, sides: 6 }], result: `${d6B} + ${clB} = ${scoreB}` },
+        ] }
       );
       newState.gameLog = [...newState.gameLog, log];
       break;
@@ -368,7 +375,11 @@ export function applyKickoffEvent(
           : `${teamName(newState, gainA ? 'A' : 'B')} gagne`;
       const log = createLogEntry(
         'action',
-        `Coaching brillant : ${beneficiaries} 1 Relance d'Équipe gratuite (${detail})`
+        `Coaching brillant : ${beneficiaries} 1 Relance d'Équipe gratuite (${detail})`,
+        undefined, undefined, { kickoffRolls: [
+          { team: 'A', title: 'Coaching brillant', dice: [{ value: d6A, sides: 6 }], result: `${d6A} + ${acA} = ${scoreA}` },
+          { team: 'B', title: 'Coaching brillant', dice: [{ value: d6B, sides: 6 }], result: `${d6B} + ${acB} = ${scoreB}` },
+        ] }
       );
       newState.gameLog = [...newState.gameLog, log];
       break;
@@ -393,7 +404,7 @@ export function applyKickoffEvent(
         };
         const log = createLogEntry(
           'action',
-          `Météo capricieuse ! 2D6=${total} → ${newWeather.condition} : ${newWeather.description}`
+          `Météo capricieuse ! 2D6=${total} → ${newWeather.condition} : ${newWeather.description}`, undefined, undefined, { kickoffRolls: [{ title: 'Météo capricieuse', dice: [{ value: dice1, sides: 6 }, { value: dice2, sides: 6 }], result: newWeather.condition }] }
         );
         newState.gameLog = [...newState.gameLog, log];
       }
@@ -402,10 +413,11 @@ export function applyKickoffEvent(
       // est encore EN L'AIR : on ne déplace que sa case, sans résoudre
       // de réception ni de rebond au sol (ce que fera l'atterrissage).
       if (isIdealConditions(newWeather?.condition) && newState.ball) {
-        newState.ball = scatterInFlight(newState, newState.ball, 3, rng);
+        const faces: number[] = [];
+        newState.ball = scatterInFlight(newState, newState.ball, 3, rng, faces);
         const scatterLog = createLogEntry(
           'action',
-          `Conditions Idéales : le ballon Valdingue (3) → (${newState.ball.x}, ${newState.ball.y})`
+          `Conditions Idéales : le ballon Valdingue (3) → (${newState.ball.x}, ${newState.ball.y})`, undefined, undefined, { kickoffRolls: [{ title: "Valdingue", dice: faces.map(value => ({ value, sides: 8 })), result: "Nouvelle case du ballon" }] }
         );
         newState.gameLog = [...newState.gameLog, scatterLog];
       }
@@ -460,7 +472,7 @@ export function applyKickoffEvent(
         d6A === d6B ? ['A', 'B'] : d6A < d6B ? ['A'] : ['B'];
       const log = createLogEntry(
         'action',
-        `En-cas suspect : D6 ${d6A} vs ${d6B} → ${affected.map(t => teamName(newState, t)).join(' et ')}`
+        `En-cas suspect : D6 ${d6A} vs ${d6B} → ${affected.map(t => teamName(newState, t)).join(' et ')}`, undefined, undefined, { kickoffRolls: [{ team: 'A', title: 'En-cas suspect', dice: [{ value: d6A, sides: 6 }], result: String(d6A) }, { team: 'B', title: 'En-cas suspect', dice: [{ value: d6B, sides: 6 }], result: String(d6B) }] }
       );
       newState.gameLog = [...newState.gameLog, log];
 
@@ -483,7 +495,8 @@ export function applyKickoffEvent(
           newState.dugouts = moved.dugouts;
           const outLog = createLogEntry(
             'action',
-            `En-cas suspect : ${victim.name} (D6=1) est enfermé dans les latrines — Box des Réserves pour le reste de la Phase`
+            `En-cas suspect : ${victim.name} (D6=1) est enfermé dans les latrines — Box des Réserves pour le reste de la Phase`,
+            victim.id, team, { kickoffRolls: [{ team, title: 'Joueur désigné au hasard', dice: [], result: `#${victim.number} ${victim.name}`, playerIds: [victim.id] }, { team, playerId: victim.id, title: 'Effet de l’en-cas', dice: [{ value: effectRoll, sides: 6 }], result: effectRoll === 1 ? 'Rejoint les réserves' : '−1 MO / −1 AR' }] }
           );
           newState.gameLog = [...newState.gameLog, outLog];
         } else {
@@ -502,7 +515,8 @@ export function applyKickoffEvent(
           };
           const malusLog = createLogEntry(
             'action',
-            `En-cas suspect : ${victim.name} (D6=${effectRoll}) perd 1 MO et 1 AR pour la Phase`
+            `En-cas suspect : ${victim.name} (D6=${effectRoll}) perd 1 MO et 1 AR pour la Phase`,
+            victim.id, team, { kickoffRolls: [{ team, title: 'Joueur désigné au hasard', dice: [], result: `#${victim.number} ${victim.name}`, playerIds: [victim.id] }, { team, playerId: victim.id, title: 'Effet de l’en-cas', dice: [{ value: effectRoll, sides: 6 }], result: effectRoll === 1 ? 'Rejoint les réserves' : '−1 MO / −1 AR' }] }
           );
           newState.gameLog = [...newState.gameLog, malusLog];
         }
@@ -531,7 +545,11 @@ export function applyKickoffEvent(
         'action',
         `Invasion du terrain : D6:${d6A}+${fansA} = ${scoreA} vs D6:${d6B}+${fansB} = ${scoreB} → ${affected
           .map(t => teamName(newState, t))
-          .join(' et ')}`
+          .join(' et ')}`,
+        undefined, undefined, { kickoffRolls: [
+          { team: 'A', title: 'Invasion du terrain', dice: [{ value: d6A, sides: 6 }], result: `${d6A} + ${fansA} = ${scoreA}` },
+          { team: 'B', title: 'Invasion du terrain', dice: [{ value: d6B, sides: 6 }], result: `${d6B} + ${fansB} = ${scoreB}` },
+        ] }
       );
       newState.gameLog = [...newState.gameLog, log];
 
@@ -541,14 +559,18 @@ export function applyKickoffEvent(
         for (const victim of victims) {
           const idx = newState.players.findIndex(p => p.id === victim.id);
           if (idx === -1) continue;
-          newState.players[idx] = { ...newState.players[idx], stunned: true };
+          newState.players[idx] = { ...newState.players[idx], stunned: true, state: 'stunned' };
         }
         if (victims.length > 0) {
           const stunLog = createLogEntry(
             'action',
             `Invasion du terrain : ${victims.length} joueur(s) de ${teamName(newState, team)} Mis à Terre et Sonnés (${victims
               .map(v => v.name)
-              .join(', ')})`
+              .join(', ')})`,
+            undefined, team, { kickoffRolls: [
+              { team, title: 'Nombre de joueurs sonnés', dice: [{ value: count, sides: 3 }], result: `${count} joueur(s) à désigner` },
+              { team, title: 'Sélection aléatoire', dice: [], result: victims.map(v => `#${v.number} ${v.name}`).join(', ') + ' — Mis à Terre et Sonnés', playerIds: victims.map(v => v.id) },
+            ] }
           );
           newState.gameLog = [...newState.gameLog, stunLog];
         }
