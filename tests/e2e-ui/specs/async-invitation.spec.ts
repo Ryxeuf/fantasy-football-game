@@ -55,21 +55,6 @@ test("Versus asynchrone : match complet et reprise sur deux navigateurs sans pr�
   const views = [aGame, bGame];
   for (const view of views) {
     await view.page.emulateMedia({ reducedMotion: "reduce" });
-    await view.page.addLocatorHandler(
-      view.page.locator("dialog[open]").filter({ hasText: "Journal ·" }),
-      async (dialog) => {
-        await dialog
-          .getByRole("button", { name: /Étape suivante|Retour au terrain/ })
-          .click();
-      },
-      { noWaitAfter: true },
-    );
-    await view.page.addLocatorHandler(
-      view.page.getByTestId("halftime-acknowledge"),
-      async (button) => {
-        await button.click();
-      },
-    );
   }
   await alice.page.setViewportSize({ width: 390, height: 844 });
   let current = bGame;
@@ -101,6 +86,23 @@ test("Versus asynchrone : match complet et reprise sur deux navigateurs sans pr�
       current = other;
     }
     const page = current.page;
+    // Each coach has an independent cursor. Wait for this revision, then
+    // acknowledge every result before attempting a board command.
+    const replay = page.locator('[data-rolls-complete="' + rev + '"]');
+    const journal = page
+      .locator("dialog[open]")
+      .filter({ hasText: "Journal ·" });
+    for (;;) {
+      await expect(replay.or(journal)).toBeVisible({ timeout: 15000 });
+      if (await replay.isVisible()) break;
+      const advance = journal.getByRole("button", {
+        name: /Étape suivante|Retour au terrain/,
+      });
+      await advance.click({ timeout: 10000 });
+    }
+    await expect(replay).toBeVisible();
+    const halftime = page.getByTestId("halftime-acknowledge");
+    if (await halftime.isVisible()) await halftime.click();
     const click = (name: string) =>
       page.getByRole("button", { name, exact: true }).click({ timeout: 15000 });
     const phase = await current.preMatchPhase();

@@ -154,6 +154,7 @@ export function RollTheatre({
 }) {
   const [steps, setSteps] = useState<Step[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
+  const [loadedRevision, setLoadedRevision] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   const key = "arena-rolls:" + matchId + ":" + side;
@@ -161,6 +162,7 @@ export function RollTheatre({
     .commandRevision;
   useEffect(() => {
     setSteps([]);
+    setLoadedRevision(null);
     try {
       setCursor(localStorage.getItem(key));
     } catch {
@@ -174,6 +176,7 @@ export function RollTheatre({
       .then((data) => {
         if (active) {
           setSteps(data.steps);
+          setLoadedRevision(revision ?? 0);
           setFailed(false);
         }
       })
@@ -202,6 +205,7 @@ export function RollTheatre({
   if (!step)
     return steps.length ? (
       <button
+        data-rolls-complete={loadedRevision}
         className="block mx-auto py-2 text-sm font-bold text-slate-700"
         onClick={() => { setCursor(null); try { localStorage.removeItem(key); } catch {} }}
       >
