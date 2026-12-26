@@ -161,6 +161,10 @@ interface RosterProgression {
 }
 ```
 
+### Jeu en ligne : personnalisation des maillots
+
+La gestion des maillots dans la fiche d’équipe est une fonctionnalité du jeu en ligne : elle doit toujours partager le flag `online_play` (UI et API), sans flag séparé. Masquer complètement l’éditeur si le coach n’a pas accès au jeu en ligne ; protéger `PATCH /team/:id/jersey` avec `requireFeatureFlag(ONLINE_PLAY_FLAG)`. Les nouvelles races et extensions de personnalisation suivent la même règle. Ne pas bloquer la gestion classique des équipes ni effacer les palettes déjà sauvegardées lorsque le flag est désactivé.
+
 ### Kill-switch flag ≠ feature flag (O.B.1)
 Quand un flag implemente une logique de **blocage** (validation,
 maintenance, rate-limit strict) plutot que d'activation feature, l'env
