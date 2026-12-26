@@ -129,6 +129,7 @@ import { maintenanceMode } from "./middleware/maintenance";
 import {
   AI_TRAINING_FLAG,
   ONLINE_PLAY_FLAG,
+  PLAY_MATCHMAKING_FLAG,
   OFFLINE_MATCH_FLAG,
   COMPETITION_PDF_EXPORTS_FLAG,
   HOME_NEWS_TICKER_FLAG,
@@ -1542,6 +1543,10 @@ if (process.env.TEST_SQLITE === "1") {
           key: ONLINE_PLAY_FLAG,
           description:
             "Active toute la zone multijoueur (lobby, leaderboard, etc.)",
+        },
+        {
+          key: PLAY_MATCHMAKING_FLAG,
+          description: "Active la recherche automatique d’un adversaire pour les tests E2E.",
         },
         {
           key: AI_TRAINING_FLAG,

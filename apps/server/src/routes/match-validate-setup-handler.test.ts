@@ -9,7 +9,9 @@ import type { Response } from 'express';
 
 vi.mock('../prisma', () => ({
   prisma: {
-    match: { findUnique: vi.fn() },
+    match: { findUnique: vi.fn(), updateMany: vi.fn(), update: vi.fn() },
+    turn: { findMany: vi.fn(), create: vi.fn() },
+    $transaction: vi.fn(),
     teamSelection: { findMany: vi.fn() },
   },
 }));
@@ -39,11 +41,15 @@ vi.mock('../services/turn-ownership', () => ({
 }));
 
 import { prisma } from '../prisma';
+import { enterSetupPhase, setupPreMatchWithTeams } from '@bb/game-engine';
+import { getUserTeamSide } from '../services/turn-ownership';
 import { handleValidateSetup } from './match-validate-setup-handler';
 import type { AuthenticatedRequest } from '../middleware/authUser';
 
 const mockPrisma = prisma as unknown as {
-  match: { findUnique: ReturnType<typeof vi.fn> };
+  match: { findUnique: ReturnType<typeof vi.fn>; updateMany: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
+  turn: { findMany: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn> };
+  $transaction: ReturnType<typeof vi.fn>;
   teamSelection: { findMany: ReturnType<typeof vi.fn> };
 };
 
@@ -124,5 +130,69 @@ describe('handleValidateSetup — defensive gates', () => {
     const res = createRes();
     await handleValidateSetup(req, res);
     expect(res.statusCode).toBe(403);
+  });
+});
+
+describe('placement de reprise avec moteur réel', () => {
+  function prepare() {
+    const roster = (side: string) => Array.from({ length: 11 }, (_, i) => ({
+      id: side + i, name: side + i, position: 'Lineman', number: i + 1,
+      ma: 6, st: 3, ag: 3, pa: 4, av: 8, skills: '',
+    }));
+    const first = enterSetupPhase(setupPreMatchWithTeams(roster('A'), roster('B'), 'A', 'B'), 'A');
+    const halftime = {
+      ...first, half: 2, turn: 1, commandRevision: 20,
+      score: { teamA: 1, teamB: 0 },
+      preMatch: { ...first.preMatch, currentCoach: 'A', receivingTeam: 'A', kickingTeam: 'B' },
+    };
+    const turns = [
+      { number: 2, payload: { type: 'validate-setup', gameState: first } },
+      { number: 30, payload: { type: 'gameplay-move', gameState: halftime } },
+    ];
+    mockPrisma.match.findUnique.mockResolvedValue({ id: 'm1', status: 'active', turns });
+    mockPrisma.teamSelection.findMany.mockResolvedValue([{ userId: 'user-1' }, { userId: 'user-2' }]);
+    mockPrisma.$transaction.mockImplementation((fn) => fn(mockPrisma));
+    mockPrisma.match.updateMany.mockResolvedValue({ count: 1 });
+    mockPrisma.turn.findMany.mockResolvedValue(turns);
+    vi.mocked(getUserTeamSide).mockResolvedValue('A');
+    const positions = [6, 7, 8, 1, 2, 12, 13, 5, 6, 7, 8].map((y, i) => ({
+      playerId: 'A' + (i + 1), x: i < 3 ? 12 : 6, y,
+    }));
+    return { halftime, positions, request: createReq({ body: {
+      placedPlayers: positions.map(p => p.playerId), playerPositions: positions,
+    } }) };
+  }
+
+  it('conserve la mi-temps, le score, la révision et le placement de l’adversaire', async () => {
+    const { request, halftime } = prepare();
+    request.body.playerPositions.push({ playerId: 'B1', x: 24, y: 7 });
+    const res = createRes();
+    await handleValidateSetup(request, res);
+    expect(res.payload).toMatchObject({
+      success: true, gameState: { half: 2, turn: 1, commandRevision: 21,
+        score: { teamA: 1, teamB: 0 }, preMatch: { currentCoach: 'B' } },
+    });
+    const persisted = mockPrisma.turn.create.mock.calls[0][0].data;
+    expect(persisted.number).toBe(31);
+    expect(persisted.payload.gameState.players.find((p: any) => p.id === 'B1').pos)
+      .toEqual(halftime.players.find(p => p.id === 'B1')!.pos);
+  });
+
+  it('refuse le mauvais coach sans journaliser de tour', async () => {
+    const { request } = prepare();
+    vi.mocked(getUserTeamSide).mockResolvedValue('B');
+    const res = createRes();
+    await handleValidateSetup(request, res);
+    expect(res.statusCode).toBe(403);
+    expect(mockPrisma.turn.create).not.toHaveBeenCalled();
+  });
+
+  it('refuse une case occupée sans journaliser de tour', async () => {
+    const { request } = prepare();
+    request.body.playerPositions[1] = { playerId: 'A2', x: 12, y: 6 };
+    const res = createRes();
+    await handleValidateSetup(request, res);
+    expect(res.statusCode).toBe(400);
+    expect(mockPrisma.turn.create).not.toHaveBeenCalled();
   });
 });

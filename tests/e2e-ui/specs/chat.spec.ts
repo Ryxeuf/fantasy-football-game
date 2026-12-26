@@ -41,6 +41,8 @@ test.describe("E2E UI — chat in-game", () => {
     await aliceView.waitUntilLoaded();
     await bobView.waitUntilLoaded();
 
+    await Promise.all([aliceView.acknowledgeRollSequence(), bobView.acknowledgeRollSequence()]);
+
     const message = `GL HF ${Date.now()}`;
     await aliceView.sendChat(message);
 

@@ -1437,6 +1437,24 @@ describe("Route: GET /match/:id/state (S25.5l)", () => {
     expect((res.payload as { data: { gameState: unknown } }).data.gameState).toBeDefined();
   });
 
+  it("returns the terminal snapshot rather than the coin toss on reconnect", async () => {
+    const finalState = { half: 2, turn: 9, score: { teamA: 2, teamB: 1 }, commandRevision: 42 };
+    mockPrisma.match.findUnique.mockResolvedValue({
+      id: "m1", status: "ended", mode: "async",
+      turns: [
+        { number: 1, payload: { type: "coin-toss", gameState: { half: 0 } } },
+        { number: 50, payload: { type: "gameplay-move", gameState: finalState } },
+        { number: 51, payload: { type: "technical-event" } },
+      ],
+    });
+    mockGetUserTeamSide.mockResolvedValue("A");
+    const res = createRes();
+    await handleGetMatchState(createReq({ params: { id: "m1" } }), res);
+    expect(res.payload).toMatchObject({
+      success: true, data: { gameState: finalState, matchStatus: "ended", isMyTurn: false },
+    });
+  });
+
   it("returns 500 ApiError when prisma throws", async () => {
     mockPrisma.match.findUnique.mockRejectedValue(new Error("db down"));
     const req = createReq({ params: { id: "m1" } });

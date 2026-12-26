@@ -421,6 +421,7 @@ export default function ProfilePage() {
             </div>
             <div className="flex gap-3 pt-4">
               <button
+                data-testid="profile-save"
                 onClick={handleSave}
                 disabled={
                   saving ||

@@ -39,10 +39,9 @@ test.describe("E2E UI — lobby errors", () => {
 
     // Au chargement, aucun teamId n'est sélectionné (option "" par défaut).
     // Le bouton matchmaking-start est rendu mais avec l'attribut disabled.
-    // S'il n'est pas dans le DOM (pas d'équipes), on skip ; sinon on assert.
-    if (await lobby.matchmakingStart.isVisible().catch(() => false)) {
-      await expect(lobby.matchmakingStart).toBeDisabled();
-    }
+    await expect(lobby.teamSelect).toHaveValue("");
+    await expect(lobby.matchmakingStart).toBeVisible();
+    await expect(lobby.matchmakingStart).toBeDisabled();
   });
 
   test("join-match-button est désactivé quand l'input matchId est vide", async ({
