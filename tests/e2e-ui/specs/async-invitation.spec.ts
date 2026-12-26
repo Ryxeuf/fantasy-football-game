@@ -3,12 +3,17 @@ import { LobbyPage } from "../pages/LobbyPage";
 import { WaitingRoomPage } from "../pages/WaitingRoomPage";
 import { GameViewPage } from "../pages/GameViewPage";
 
-test("Versus asynchrone : invitation et reprise sur deux navigateurs sans présence simultanée", async ({ alice, bob }) => {
-  test.setTimeout(120_000);
+test("Versus asynchrone : match complet et reprise sur deux navigateurs sans présence simultanée", async ({
+  alice,
+  bob,
+}) => {
+  test.setTimeout(360_000);
   const a = new LobbyPage(alice.page);
   await a.goto();
   await alice.page.getByTestId("play-versus").click();
-  await alice.page.getByRole("button", { name: /^(Asynchrone|Async)$/ }).click();
+  await alice.page
+    .getByRole("button", { name: /^(Asynchrone|Async)$/ })
+    .click();
   await alice.page.locator("#turn-hours").selectOption("24");
   const id = await a.createMatch();
   await alice.page.goto("about:blank");
@@ -38,9 +43,98 @@ test("Versus asynchrone : invitation et reprise sur deux navigateurs sans prése
   const bGame = new GameViewPage(bob.page);
   await bGame.waitUntilLoaded();
   await expect(bGame.root).toHaveAttribute("data-prematch-phase", "setup");
-  await expect(bGame.root).toHaveAttribute("data-my-team-side", firstSide === "A" ? "B" : "A");
+  await expect(bGame.root).toHaveAttribute(
+    "data-my-team-side",
+    firstSide === "A" ? "B" : "A",
+  );
   await expect(bGame.gameBoard.locator("canvas")).toBeVisible();
   await bob.page.reload();
   await bGame.waitUntilLoaded();
   await expect(bGame.root).toHaveAttribute("data-prematch-phase", "setup");
+
+  const views = [aGame, bGame];
+  for (const view of views) {
+    await view.page.emulateMedia({ reducedMotion: "reduce" });
+  }
+  await alice.page.setViewportSize({ width: 390, height: 844 });
+  let current = bGame;
+  let moved = false;
+  const halves = new Set<string>();
+  for (let step = 0; step < 65; step++) {
+    const root = current.root;
+    const rev = await root.getAttribute("data-revision");
+    if (
+      (await current.matchStatus()) === "ended" ||
+      (await current.gamePhase()) === "ended"
+    ) {
+      for (const view of views) {
+        await view.page.goto(`/play/${id}`);
+        await expect(view.root).toHaveAttribute("data-match-status", "ended");
+        await expect(view.root).toHaveAttribute("data-revision", rev!);
+      }
+      expect(halves.size).toBe(2);
+      expect(moved).toBe(true);
+      return;
+    }
+    const coach = await root.getAttribute("data-coach");
+    if (coach !== (await root.getAttribute("data-my-team-side"))) {
+      const other = current === aGame ? bGame : aGame;
+      await current.page.goto("about:blank");
+      await other.page.goto(`/play/${id}`);
+      await expect(other.root).toHaveAttribute("data-revision", rev!);
+      await expect(other.root).toHaveAttribute("data-my-team-side", coach!);
+      current = other;
+    }
+    const page = current.page;
+    // Each coach has an independent cursor. Wait for this revision, then
+    // acknowledge every result before attempting a board command.
+    const replay = page.locator('[data-rolls-complete="' + rev + '"]');
+    const journal = page
+      .locator("dialog[open]")
+      .filter({ hasText: "Journal ·" });
+    for (;;) {
+      await expect(replay.or(journal)).toBeVisible({ timeout: 15000 });
+      if (await replay.isVisible()) break;
+      const advance = journal.getByRole("button", {
+        name: /Étape suivante|Retour au terrain/,
+      });
+      await advance.click({ timeout: 10000 });
+    }
+    await expect(replay).toBeVisible();
+    const halftime = page.getByTestId("halftime-acknowledge");
+    if (await halftime.isVisible()) await halftime.click();
+    const click = (name: string) =>
+      page.getByRole("button", { name, exact: true }).click({ timeout: 15000 });
+    const phase = await current.preMatchPhase();
+    if (phase === "setup") {
+      await click("Formation équilibrée");
+      await click("Prêt !");
+    } else if (phase === "kickoff-sequence") {
+      const kick = await current.root.getAttribute("data-kick");
+      await click(
+        kick === "place-ball"
+          ? "Viser le centre adverse"
+          : kick === "kick-deviation"
+            ? "Lancer la déviation"
+            : "Lancer l’événement",
+      );
+    } else {
+      halves.add((await current.root.getAttribute("data-half"))!);
+      if (!moved) {
+        await page
+          .locator('[data-testid="coach-player"][data-can-move="true"]')
+          .last()
+          .click({ timeout: 15000 });
+        await page.getByTestId("action-MOVE").first().click({ timeout: 10000 });
+        await click("Confirmer");
+        moved = true;
+      } else {
+        await page.getByTestId("coach-end").click({ timeout: 15000 });
+      }
+    }
+    await expect(current.root).not.toHaveAttribute("data-revision", rev!, {
+      timeout: 15000,
+    });
+  }
+  throw new Error("Match non terminé");
 });

@@ -38,6 +38,7 @@ import {
   PreMatchSetupBanner,
 } from "./components/TopStatusBanners";
 import { normalizeState } from "./utils/normalize-state";
+import { CoachControls, formation } from "./components/CoachControls";
 import * as kickoffActions from "./utils/kickoff-actions";
 import { applyOrSubmitMove } from "./utils/apply-or-submit-move";
 import { handlePlayerClick } from "./utils/handle-player-click";
@@ -463,6 +464,11 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
     <div
       className="min-h-screen min-w-0 max-w-full bg-slate-100"
       data-testid="game-view"
+      data-coach={state.preMatch?.phase === "setup" ? state.preMatch.currentCoach : kickoff ? state.preMatch?.kickingTeam : decision?.coach ?? state.currentPlayer}
+      data-half={state.half}
+      data-revision={(state as ExtendedGameState & {commandRevision?:number}).commandRevision ?? 0}
+      data-turn={state.turn}
+      data-kick={kickoff ? state.preMatch?.kickoffStep : undefined}
       data-match-status={matchStatus}
       data-game-phase={state?.gamePhase}
       data-prematch-phase={state?.preMatch?.phase}
@@ -481,7 +487,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
         wsReconnectAttempt={wsReconnectAttempt}
         turnTimerDeadline={turnTimerDeadline ?? undefined}
         turnTimerSeconds={turnTimerSeconds}
-        {...(state?.half > 0 && (!isActiveMatch || isMyTurn) ? { onEndTurn: handleEndTurn } : {})}
+        {...(matchMode !== "async" && state?.half > 0 && (!isActiveMatch || isMyTurn) ? { onEndTurn: handleEndTurn } : {})}
       />
       </div>
       <header className="lg:hidden bg-slate-950 text-white rounded-b-xl px-3 py-2">
@@ -492,7 +498,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
         </div>
         <div className="flex items-center justify-between gap-2 text-xs">
           <span>{state.half ? `Mi-temps ${state.half} · Tour ${state.turn}` : "Avant-match"} · {wsConnected ? "Connecté" : "Reconnexion…"}</span>
-          {state.half > 0 && isMyTurn && !state.preMatch && <button className="rounded bg-amber-400 px-3 py-2 font-bold text-slate-950" disabled={moveSubmitting} onClick={handleEndTurn}>Fin du tour</button>}
+          {matchMode !== "async" && state.half > 0 && isMyTurn && !state.preMatch && <button className="rounded bg-amber-400 px-3 py-2 font-bold text-slate-950" disabled={moveSubmitting} onClick={handleEndTurn}>Fin du tour</button>}
         </div>
       </header>
       <RollTheatre matchId={matchId} side={myTeamSide} state={state as ExtendedGameState} />
@@ -502,6 +508,33 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
           disconnectedAt={opponentDisconnectedAt}
         />
       )}
+      {matchMode === "async" && !decision && <>
+        {moveError && <p role="alert" className="text-center text-red-800">{moveError}</p>}
+        {state.preMatch?.phase === "setup" && myTeamSide && state.preMatch.currentCoach === myTeamSide &&
+          <div className="my-2 flex justify-center gap-2">{[false,true].map(deep =>
+            <button type="button" key={String(deep)} disabled={setupSubmitting}
+              className="rounded-lg bg-slate-900 px-4 py-3 font-semibold text-white"
+              onClick={()=>{
+                const draft = formation(state,myTeamSide,deep);
+                if (!draft) return showSetupError("Formation indisponible pour cette équipe.");
+                setSelectedFromReserve(null);
+                setState(draft);
+              }}>{deep ? "Défense profonde" : "Formation équilibrée"}</button>)}</div>}
+        {kickoff && state.preMatch?.kickoffStep === "place-ball" && myTeamSide === state.preMatch.kickingTeam &&
+          <button disabled={kickoffBusy} className="mx-auto block rounded-lg bg-slate-900 p-3 text-white"
+            onClick={()=>handlePlaceKickoffBall({x:myTeamSide==="A"?20:5,y:7})}>Viser le centre adverse</button>}
+        {isActiveMatch && isMyTurn && state.half>0 && !kickoff && state.preMatch?.phase !== "setup" && state.gamePhase !== "ended" &&
+          <CoachControls state={state} busy={moveSubmitting} moves={legal.filter((m): m is Move=>m.type!=="PLACE")}
+            select={id=>{setCurrentAction("MOVE");setState({...state,selectedPlayerId:id})}}
+            play={async move=>{
+              const result=await submitMove(move);
+              if(result?.success){
+                setState(normalizeState(result.gameState));
+                setIsMyTurn(result.isMyTurn);
+                if(result.gameState.gamePhase==="ended") setMatchStatus("ended");
+              }
+            }}/>}
+      </>}
       {/* Bandeau de statut de tour (match actif) */}
       {isActiveMatch && !kickoff && (
         <TurnStatusBanner
