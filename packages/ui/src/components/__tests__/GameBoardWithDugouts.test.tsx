@@ -1,12 +1,14 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { vi } from 'vitest';
 import GameBoardWithDugouts from '../GameBoardWithDugouts';
-import type { GameState } from '@bb/game-engine';
+import type { GameState, Player } from '@bb/game-engine';
 
 // Mock PixiBoard to avoid WebGL renderer issues in jsdom
 vi.mock('../../board/PixiBoard', () => ({
-  default: () => <div data-testid="pixi-board">MockPixiBoard</div>,
+  default: ({ onPlayerClick }: { onPlayerClick?: (id: string) => void }) => <button type="button" data-testid="pixi-board" onClick={() => onPlayerClick?.("A1")}>MockPixiBoard</button>,
 }));
+
+vi.mock("../PlayerDetails", () => ({ default: ({ player }: { player: Player }) => <div data-testid="player-details">{player.name}</div> }));
 
 // Helper pour créer un état de jeu minimal compatible avec GameState
 const createMinimalGameState = (overrides: Partial<GameState> = {}): GameState => ({
@@ -78,6 +80,17 @@ describe('GameBoardWithDugouts', () => {
     expect(screen.getByRole('button', { name: 'Vue complète' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Vue complète' }));
     expect(screen.getByRole('button', { name: /Agrandir le terrain/ })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('selects a player without opening an overlay, then opens details on request', () => {
+    const player = { id: 'A1', team: 'A', pos: { x: 8, y: 7 }, name: 'Ragnar', number: 12, position: 'Lineman', ma: 6, st: 3, ag: 3, pa: 3, av: 8, pm: 6, skills: '', stunned: false } as Player;
+    const onPlayerClick = vi.fn();
+    render(<GameBoardWithDugouts {...defaultProps} state={createMinimalGameState({ players: [player] })} onPlayerClick={onPlayerClick} />);
+    fireEvent.click(screen.getByTestId('pixi-board'));
+    expect(onPlayerClick).toHaveBeenCalledWith('A1');
+    expect(screen.queryByTestId('player-details')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Fiche de Ragnar (#12)' }));
+    expect(screen.getAllByTestId('player-details').length).toBeGreaterThan(0);
   });
 
   it('should render without crashing with minimal state', () => {

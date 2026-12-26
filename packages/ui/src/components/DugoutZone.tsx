@@ -41,16 +41,17 @@ export default function DugoutZoneComponent({
 
   return (
     <div
-      className={`dugout-zone ${zoneType} p-1.5 border rounded ${teamColor === "red" ? "border-red-300" : "border-blue-300"}`}
+      className={`dugout-zone ${zoneType} p-1.5 border rounded-md bg-stone-900/30 ${teamColor === "red" ? "border-red-500/60" : "border-blue-500/60"}`}
     >
-      <h4 className="text-xs font-bold text-gray-700 mb-1 capitalize">
-        {zoneName}
+      <h4 className="mb-1 flex justify-between text-xs font-bold text-stone-100 capitalize">
+        {zoneName}<span className="tabular-nums text-stone-300">{players.length}</span>
       </h4>
       <div className="flex flex-wrap gap-1.5">
         {players.map((player, index) => (
-          <div
+          <button
+            type="button"
             key={`${player.id}-${zoneType}-${index}`}
-            className={`player-token w-8 h-8 rounded-full flex items-center justify-center text-[10px] font-bold cursor-pointer border-2 transition-transform active:scale-95 ${
+            className={`player-token h-10 w-10 rounded-md flex flex-col items-center justify-center text-[10px] leading-none font-bold cursor-pointer border-2 shadow-md transition-transform active:scale-95 ${
               player.stunned
                 ? "bg-gray-400 text-white border-gray-500"
                 : teamColor === "red"
@@ -59,13 +60,15 @@ export default function DugoutZoneComponent({
             } ${player.hasBall ? "ring-2 ring-yellow-400 ring-offset-1" : ""}`}
             onClick={() => onPlayerClick?.(player.id)}
             draggable={
-              zoneType === "reserve" || player.pos.x < 0 || isSetupPhase
+              zoneType === "reserve" && isSetupPhase
             }
             onDragStart={(e) => onDragStart?.(e, player.id)}
             title={`${player.name} (#${player.number}) - ${player.position}`}
+            aria-label={`${player.name} (#${player.number}) - ${player.position}`}
           >
-            {getInitials(player)}
-          </div>
+            <span className="text-xs">{getInitials(player)}</span>
+            <span className="mt-1 text-[9px]">#{player.number}</span>
+          </button>
         ))}
       </div>
     </div>

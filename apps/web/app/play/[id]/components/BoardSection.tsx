@@ -66,8 +66,6 @@ export function BoardSection({
   return (
     <div
       className="flex flex-col lg:flex-row items-start gap-6 mb-6"
-      onDragOver={onDragOver}
-      onDrop={onDrop}
     >
       {/* Board et sidebar */}
       <div className="w-full min-w-0 flex-1 flex justify-center">

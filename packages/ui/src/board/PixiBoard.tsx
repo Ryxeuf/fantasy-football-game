@@ -18,6 +18,8 @@ import { useSpriteTextures } from "./useSpriteTextures";
 import { resolvePlayerSpriteFrame } from "./sprite-frame-resolver";
 import { resolveTeamSpriteManifest } from "./team-color-resolver";
 import { getTerrainSkin, type TerrainSkinId } from "./terrain-skins";
+import { isPitchTap, pitchCellAt, pitchEndzoneLabel } from "./pitch-layout";
+import { drawTabletopPitch, drawTabletopBall } from "./tabletop-pitch";
 import { getBoardCellSize, getHumanMiniatureFrame, getMiniatureNameplate, getMiniaturePose } from "./miniature-layout";
 import { getBlockDisplayFace } from "./diceEffects";
 import { useDiceSkin } from "../dice/DiceSkinContext";
@@ -121,7 +123,7 @@ export default function PixiBoard({
   const skin = getTerrainSkin(terrainSkinId);
   const effectiveColors = { ...state.teamColorOverrides, ...teamColorOverrides };
 
-  /* ── Viewport (zoom/pan disabled — fixed at 1:1) ─────────────────── */
+  /* ── Viewport: scale is explicit; the surrounding scroll area handles pan. ── */
 
   // Orientation verticale : largeur devient hauteur et vice versa
   const safeWidth = typeof state.width === "number" && !isNaN(state.width) ? state.width : 26;
@@ -175,38 +177,35 @@ export default function PixiBoard({
   /* ── H.6 sub-task 5/5: sprite textures ───────────────────────────── */
   const spriteTextures = useSpriteTextures(teamRosters);
 
-  /* ── Zoom disabled ────────────────────────────────────────────────── */
+  const paintPitch = React.useCallback((g: PixiGraphics) => {
+    drawTabletopPitch(g, safeWidth, safeHeight, cs, skin);
+  }, [safeWidth, safeHeight, cs, skin]);
 
-  /* ── Pan/zoom disabled ─────────────────────────────────────────────── */
+  // Pointer-down alone is not a game action: a touch may start a scroll/pan.
+  const touchStart = React.useRef<{ pointerId: number; clientX: number; clientY: number } | null>(null);
+  const handlePointerDown = (event: React.PointerEvent<HTMLElement>) => {
+    if (!event.isPrimary || event.button !== 0) { touchStart.current = null; return; }
+    touchStart.current = { pointerId: event.pointerId, clientX: event.clientX, clientY: event.clientY };
+  };
+  const cancelTap = () => { touchStart.current = null; };
+  const handlePointerMove = (event: React.PointerEvent<HTMLElement>) => {
+    const start = touchStart.current;
+    if (start && start.pointerId === event.pointerId && !isPitchTap(start, event)) cancelTap();
+  };
+  const handlePointerUp = (event: React.PointerEvent<HTMLElement>) => {
+    const start = touchStart.current;
+    cancelTap();
+    if (!start || start.pointerId !== event.pointerId || !isPitchTap(start, event)) return;
+    const rect = containerRef.current?.querySelector("canvas")?.getBoundingClientRect();
+    if (!rect) return;
+    const position = pitchCellAt(rect, event.clientX, event.clientY, safeWidth, safeHeight);
+    if (!position) return;
 
-  /* ── Stage click → grid coordinate conversion ───────────────────── */
-  const handleStageClick = (event: any) => {
-    const nativeEvent = event.nativeEvent;
-    if (!nativeEvent) return;
-
-    const rect = event.currentTarget.getBoundingClientRect();
-    const pixelX = (nativeEvent.clientX ?? nativeEvent.touches?.[0]?.clientX) - rect.left;
-    const pixelY = (nativeEvent.clientY ?? nativeEvent.touches?.[0]?.clientY) - rect.top;
-
-    const boardX = pixelX;
-    const boardY = pixelY;
-
-    const gridX = Math.floor(boardX / cs);
-    const gridY = Math.floor(boardY / cs);
-
-    if (gridX >= 0 && gridX < safeHeight && gridY >= 0 && gridY < safeWidth) {
-      const position: Position = { x: gridY, y: gridX };
-
-      const playerAtPosition = state.players?.find(
-        (p) => p.pos.x === position.x && p.pos.y === position.y,
-      );
-
-      if (playerAtPosition && onPlayerClick) {
-        onPlayerClick(playerAtPosition.id);
-      } else if (onCellClick) {
-        onCellClick(position);
-      }
-    }
+    const playerAtPosition = state.players?.find(
+      (p) => p.pos.x === position.x && p.pos.y === position.y,
+    );
+    if (playerAtPosition && onPlayerClick) onPlayerClick(playerAtPosition.id);
+    else onCellClick?.(position);
   };
 
   return (
@@ -216,7 +215,7 @@ export default function PixiBoard({
         (containerRef as any).current = el;
         if (ref && typeof ref === "object") (ref as any).current = el;
       }}
-      className="w-full mx-auto relative [&_canvas]:mx-auto [&_canvas]:block [&_canvas]:rounded-sm [&_canvas]:shadow-lg"
+      className="w-full mx-auto relative [&_canvas]:mx-auto [&_canvas]:block [&_canvas]:!touch-auto [&_canvas]:rounded-sm [&_canvas]:shadow-[0_0_0_2px_#bfa676,0_0_0_5px_#37352c,0_8px_12px_#0008]"
       style={maxWidth ? { maxWidth } : { maxWidth: "600px" }}
       onContextMenu={(e: React.MouseEvent) => e.preventDefault()}
     >
@@ -224,77 +223,18 @@ export default function PixiBoard({
         width={width}
         height={height}
         options={{ backgroundColor: skin.fieldColor }}
-        onPointerDown={handleStageClick}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={cancelTap}
+        onPointerLeave={cancelTap}
       >
         <Container>
-          {/* Painted tabletop surface, stable grain and real pitch markings. */}
-          <Graphics
-            draw={(g: PixiGraphics) => {
-              g.clear();
-              g.beginFill(skin.fieldColor);
-              g.drawRect(0, 0, width, height);
-              g.endFill();
-              for (let row = 1; row < safeWidth - 1; row++) {
-                g.beginFill(row % 4 < 2 ? 0xffffff : 0x000000, 0.035);
-                g.drawRect(0, row * cs, width, cs);
-                g.endFill();
-                for (let col = 0; col < safeHeight; col++) {
-                  const seed = (row * 101 + col * 37) % 97;
-                  for (let j = 0; j < 4; j++) {
-                    const x = (col + ((seed * 7 + j * 23) % 89 + 5) / 100) * cs;
-                    const y = (row + ((seed * 3 + j * 19) % 89 + 5) / 100) * cs;
-                    g.beginFill(j % 2 ? 0xffffff : 0x000000, 0.075);
-                    g.drawEllipse(x, y, Math.max(0.5, cs * 0.04), Math.max(0.5, cs * 0.025));
-                    g.endFill();
-                  }
-                }
-              }
-              // Painted end zones, subdued rather than bright checkerboards.
-              for (const [y, color] of [[0, skin.endzoneTeamAColor], [height - cs, skin.endzoneTeamBColor]]) {
-                g.beginFill(color);
-                g.drawRect(0, y, width, cs);
-                g.endFill();
-                for (let col = 0; col < safeHeight; col++) {
-                  if (col % 2 === 0) {
-                    g.beginFill(skin.endzoneSecondaryColor, 0.10);
-                    g.drawRect(col * cs, y, cs, cs);
-                    g.endFill();
-                  }
-                }
-                g.lineStyle(Math.max(1, cs * .055), skin.lineColor, .9);
-                g.drawRect(0, y, width, cs);
-                g.lineStyle(0);
-              }
-              g.lineStyle(Math.max(1, cs * .055), skin.lineColor, .9);
-              g.drawRect(0, 0, width, height);
-              for (const x of [4 * cs, width - 4 * cs]) {
-                g.moveTo(x, 0); g.lineTo(x, height);
-              }
-              g.lineStyle(Math.max(1, cs * .075), skin.centerLineColor, .95);
-              g.moveTo(0, height / 2);
-              g.lineTo(width, height / 2);
-            }}
-          />
-          {([["EN-BUT", cs / 2], ["EN-BUT", height - cs / 2]] as const).map(([label, y]) => (
-            <Text key={y} x={width / 2} y={y} text={label} anchor={{ x: 0.5, y: 0.5 }}
-              alpha={0.35} style={{ fill: skin.lineColor, fontFamily: "Arial", fontWeight: "bold", fontSize: Math.max(9, cs * .55), letterSpacing: cs * .16 } as any} />
+          <Graphics draw={paintPitch} />
+          {([[state.teamNames?.teamA, cs / 2], [state.teamNames?.teamB, height - cs / 2]] as const).map(([name, y]) => (
+            <Text key={y} x={width / 2} y={y} text={pitchEndzoneLabel(name, safeHeight)} anchor={{ x: 0.5, y: 0.5 }}
+              alpha={0.78} style={{ fill: 0xfff2d8, fontFamily: "Arial", fontWeight: "bold", fontSize: Math.max(4, cs * .48), letterSpacing: cs * .045, stroke: 0x251e15, strokeThickness: Math.max(.5, cs * .025) } as any} />
           ))}
-
-          {/* Grille */}
-          <Graphics
-            draw={(g: PixiGraphics) => {
-              g.clear();
-              g.lineStyle(1, skin.gridColor, skin.gridAlpha);
-              for (let x = 0; x <= safeHeight; x++) {
-                g.moveTo(x * cs, 0);
-                g.lineTo(x * cs, height);
-              }
-              for (let y = 0; y <= safeWidth; y++) {
-                g.moveTo(0, y * cs);
-                g.lineTo(width, y * cs);
-              }
-            }}
-          />
 
           {/* Tackle zone heatmap overlay */}
           {showTackleZones && tackleZoneHeatmap && (
@@ -488,7 +428,7 @@ export default function PixiBoard({
                     g.clear();
                     const x = posY * cs + cs / 2 + shakeX;
                     const y = posX * cs + cs / 2 + shakeY;
-                    const radius = cs / 2 - 2;
+                    const radius = Math.max(1, cs / 2 - 2);
 
                     // Circle fill: only when not using a sprite
                     if (!useSpritePath || !spriteTexture) {
@@ -498,15 +438,11 @@ export default function PixiBoard({
                     }
 
                     if (isSelected) {
-                      g.lineStyle(3, 0xffff00, 1);
-                      g.drawCircle(x, y, radius + 2);
-                      g.lineStyle(2, 0xffff00, 0.4);
-                      g.drawCircle(x, y, radius + 6);
+                      g.lineStyle(Math.max(1.5, cs * .07), 0xffd76b, 1);
+                      g.drawRoundedRect(x - cs * .47, y - cs * .47, cs * .94, cs * .94, cs * .13);
                     } else if (isSelectedForRepositioning) {
-                      g.lineStyle(3, 0xff8800, 1);
-                      g.drawCircle(x, y, radius + 2);
-                      g.lineStyle(2, 0xff8800, 0.4);
-                      g.drawCircle(x, y, radius + 6);
+                      g.lineStyle(Math.max(1.5, cs * .07), 0xff9f43, 1);
+                      g.drawRoundedRect(x - cs * .47, y - cs * .47, cs * .94, cs * .94, cs * .13);
                     } else if (!useSpritePath) {
                       // H.6 sub-task 3/5: outline uses the per-roster secondary
                       // color so teams are distinguished beyond the jersey fill.
@@ -514,18 +450,15 @@ export default function PixiBoard({
                       g.drawCircle(x, y, radius);
                     }
 
-                    if (isCurrentTeam && !isSelected && !useSpritePath) {
-                      g.lineStyle(1, 0x00ff00, 0.7);
-                      g.drawCircle(x, y, radius + 3);
+                    if (isCurrentTeam && !isSelected && !isSelectedForRepositioning) {
+                      g.lineStyle(Math.max(.8, cs * .035), 0xa2eaa5, .85);
+                      if (useSpritePath) {
+                        g.moveTo(x - cs * .37, y + cs * .47);
+                        g.lineTo(x + cs * .37, y + cs * .47);
+                      } else g.drawCircle(x, y, radius + 1);
                     }
 
-                    if (player.hasBall) {
-                      g.lineStyle(3, 0xffd700, 1);
-                      g.drawCircle(x, y, radius + 5);
-                      g.beginFill(0xffd700, 0.8);
-                      g.drawCircle(useSpritePath ? x - cs * .32 : x, useSpritePath ? y + cs * .24 : y, Math.max(2, cs * .09));
-                      g.endFill();
-                    }
+                    if (player.hasBall) drawTabletopBall(g, x - cs * .30, y + cs * .05, cs, true);
 
                     // Block impact flash ring
                     if (fx && fx.flashAlpha > 0) {
@@ -550,9 +483,9 @@ export default function PixiBoard({
                     }} />
                     {cs >= 44 ? <>
                       <Text x={cs / 2} y={cs * .79} anchor={{ x: 0.5, y: 0.5 }} text={String(player.number)}
-                        style={{ fill: 0xffffff, fontFamily: "Arial", fontSize: Math.min(10, cs * .13), fontWeight: "bold" } as any} />
+                        style={{ fill: 0xffffff, fontFamily: "Arial", fontSize: Math.min(12, cs * .15), fontWeight: "bold" } as any} />
                       <Text x={cs / 2} y={cs * .91} anchor={{ x: 0.5, y: 0.5 }} text={nameplate}
-                        style={{ fill: 0xf3ecd4, fontFamily: "Arial", fontSize: Math.min(9, cs * .13), fontWeight: "bold" } as any} />
+                        style={{ fill: 0xf3ecd4, fontFamily: "Arial", fontSize: Math.min(11, cs * .15), fontWeight: "bold" } as any} />
                     </> : (
                       <Text x={cs / 2} y={cs * .855} anchor={{ x: 0.5, y: 0.5 }}
                         text={`${player.number} ${getMiniatureNameplate(player.name ?? "", Math.max(8, cs - 13))}`}
@@ -614,28 +547,13 @@ export default function PixiBoard({
             );
           })}
 
-          {/* Balle */}
-          {state.ball && (
+          {/* Loose ball only. A carrier has its own moving leather-ball marker. */}
+          {state.ball && !state.players?.some(player => player.hasBall) && (
             <Graphics
               draw={(g: PixiGraphics) => {
                 g.clear();
                 const ballPos = anim.ball ?? state.ball!;
-                const x = ballPos.y * cs + cs / 2;
-                const y = ballPos.x * cs + cs / 2;
-                const radius = cs / 3;
-
-                g.beginFill(0x8b4513);
-                g.drawCircle(x, y, radius);
-                g.endFill();
-
-                g.lineStyle(2, 0xffffff, 1);
-                g.drawCircle(x, y, radius);
-
-                g.lineStyle(1, 0xffffff, 1);
-                g.moveTo(x - radius, y);
-                g.lineTo(x + radius, y);
-                g.moveTo(x, y - radius);
-                g.lineTo(x, y + radius);
+                drawTabletopBall(g, ballPos.y * cs + cs / 2, ballPos.x * cs + cs / 2, cs, false);
               }}
             />
           )}

@@ -3,7 +3,7 @@
  * Layout responsive : sur mobile le terrain est plein écran avec dugouts en accordéon
  */
 
-import React, { useState, useMemo, useEffect, useCallback } from "react";
+import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { GameState, Player, calculateTackleZoneHeatmap, getReachableCells, getPassRangeBands, type TeamColors } from "@bb/game-engine";
 import PixiBoard from "../board/PixiBoard";
 import { resolveTeamRostersFromState } from "../board/team-color-resolver";
@@ -77,7 +77,11 @@ export default function GameBoardWithDugouts({
   const [showDugoutA, setShowDugoutA] = useState(false);
   const [zoomedBoard, setZoomedBoard] = useState(false);
   const [showDugoutB, setShowDugoutB] = useState(false);
-  const [inspectedPlayer, setInspectedPlayer] = useState<Player | null>(null);
+  const [inspectedPlayerId, setInspectedPlayerId] = useState<string | null>(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const viewportRef = boardContainerRef ?? scrollRef;
+  const inspectedPlayer: Player | null = state?.players?.find(p => p.id === inspectedPlayerId) ?? null;
   const [showTackleZones, setShowTackleZones] = useState(false);
   const [showReachability, setShowReachability] = useState(false);
   const [showPassRange, setShowPassRange] = useState(false);
@@ -128,6 +132,12 @@ export default function GameBoardWithDugouts({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [toggleTackleZones, toggleReachability, togglePassRange]);
 
+  useEffect(() => {
+    // Zoom is a user action; center the scrollable pitch once, never on a scroll or turn update.
+    const viewport = viewportRef.current;
+    if (viewport) viewport.scrollLeft = zoomedBoard ? Math.max(0, (viewport.scrollWidth - viewport.clientWidth) / 2) : 0;
+  }, [zoomedBoard, viewportRef]);
+
   if (!state) {
     return (
       <div className="flex items-center justify-center min-h-[50vh] bg-gray-100">
@@ -137,10 +147,10 @@ export default function GameBoardWithDugouts({
   }
 
   const handlePlayerClick = (playerId: string) => {
-    const player = state.players?.find((p) => p.id === playerId) || null;
-    // En phase setup, ne pas afficher le panneau d'inspection (il bloque les clics sur mobile)
+    // Selecting a player must not summon a modal over legal moves.
     if (!isSetupPhase) {
-      setInspectedPlayer(player);
+      setInspectedPlayerId(playerId);
+      setDetailsOpen(false);
     }
     onPlayerClick?.(playerId);
   };
@@ -170,10 +180,11 @@ export default function GameBoardWithDugouts({
   );
 
   return (
-    <div className="relative w-full min-w-0 max-w-full bg-slate-100 rounded-xl">
+    <div className="relative w-full min-w-0 max-w-full rounded-xl border border-stone-700 bg-[#332f27] shadow-md">
       {/* Mobile: dugout toggle buttons (hidden on desktop) */}
-      <div className="lg:hidden flex gap-2 px-3 pt-3 pb-1">
+      <div className="lg:hidden flex gap-2 px-2 pt-2 pb-1">
         <button
+          aria-expanded={showDugoutA}
           onClick={() => { setShowDugoutA(!showDugoutA); setShowDugoutB(false); }}
           className={`min-w-0 truncate flex-1 px-2 py-2 rounded-lg text-sm font-semibold transition-colors ${
             showDugoutA
@@ -184,6 +195,7 @@ export default function GameBoardWithDugouts({
           Banc · {state.teamNames?.teamA || "Equipe A"}
         </button>
         <button
+          aria-expanded={showDugoutB}
           onClick={() => { setShowDugoutB(!showDugoutB); setShowDugoutA(false); }}
           className={`min-w-0 truncate flex-1 px-2 py-2 rounded-lg text-sm font-semibold transition-colors ${
             showDugoutB
@@ -204,7 +216,7 @@ export default function GameBoardWithDugouts({
       )}
 
       {/* Tactical indicator toggle buttons */}
-      {!isSetupPhase && <details className="text-center text-sm text-slate-700">
+      {!isSetupPhase && <details className="text-center text-sm text-stone-100">
         <summary className="cursor-pointer py-2">Affichage du terrain</summary>
       <div className="flex justify-center gap-1.5 px-3 pb-1 flex-wrap">
         <button
@@ -255,24 +267,31 @@ export default function GameBoardWithDugouts({
       </div>
 
       </details>}
-      {!boardMaxWidth && (
-        <div className="flex justify-end px-3 pt-1">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-2 py-2 text-stone-100">
+        {!isSetupPhase && inspectedPlayer && (
+          <button type="button" onClick={() => setDetailsOpen(true)}
+            className="min-w-0 flex-1 truncate rounded-md bg-stone-700 px-2 py-2 text-left text-xs font-semibold"
+            aria-label={`Fiche de ${inspectedPlayer.name} (#${inspectedPlayer.number})`}>
+            #{inspectedPlayer.number} · {inspectedPlayer.name} · Fiche
+          </button>
+        )}
+        {!boardMaxWidth && (
           <button type="button" aria-pressed={zoomedBoard} onClick={() => setZoomedBoard(value => !value)}
-            className="rounded-md border border-stone-300 bg-white px-2 py-1 text-xs font-semibold text-slate-700">
+            className="ml-auto rounded-md border border-stone-400 bg-stone-100 px-3 py-2 text-xs font-semibold text-stone-900">
             {zoomedBoard ? "Vue complète" : "🔎 Agrandir le terrain"}
           </button>
-        </div>
-      )}
+        )}
+      </div>
       {/* Main layout: desktop side-by-side, mobile board-only */}
-      <div className="flex flex-col lg:flex-row items-start gap-4 p-2 lg:p-4">
+      <div className="flex flex-col items-start gap-2 p-2 lg:flex-row lg:gap-3">
         {/* Dugout A - desktop only */}
-        <div className="hidden lg:block flex-shrink-0">{dugoutA}</div>
+        <div className="hidden lg:block lg:w-36 xl:w-48 shrink-0">{dugoutA}</div>
 
         {/* Board - single instance, always rendered */}
         <div
           data-testid="game-board"
-          className="w-full min-w-0 lg:flex-1 overflow-x-auto"
-          ref={boardContainerRef}
+          className="w-full min-w-0 lg:flex-1 overflow-x-auto touch-auto rounded-md bg-[#211f1a] px-2 py-2"
+          ref={viewportRef}
           onDragOver={onDragOver}
           onDrop={onDrop}
         >
@@ -303,14 +322,14 @@ export default function GameBoardWithDugouts({
         </div>
 
         {/* Dugout B - desktop only */}
-        <div className="hidden lg:block flex-shrink-0">{dugoutB}</div>
+        <div className="hidden lg:block lg:w-36 xl:w-48 shrink-0">{dugoutB}</div>
       </div>
 
       {/* Player info bottom sheet (mobile) / floating panel (desktop) */}
-      {inspectedPlayer && (
+      {inspectedPlayer && detailsOpen && !isSetupPhase && (
         <>
           {/* Mobile: bottom sheet overlay */}
-          <div className="lg:hidden fixed inset-0 z-40" onClick={() => setInspectedPlayer(null)}>
+          <div className="lg:hidden fixed inset-0 z-40" onClick={() => setDetailsOpen(false)}>
             <div className="absolute inset-0 bg-black/30" />
             <div
               className="absolute bottom-0 left-0 right-0 max-h-[70vh] overflow-y-auto rounded-t-2xl bg-white shadow-2xl animate-in slide-in-from-bottom"
@@ -322,7 +341,7 @@ export default function GameBoardWithDugouts({
               </div>
               <PlayerDetails
                 player={inspectedPlayer}
-                onClose={() => setInspectedPlayer(null)}
+                onClose={() => setDetailsOpen(false)}
                 variant="sidebar"
                 usedStarPlayerRules={state.usedStarPlayerRules}
               />
@@ -332,7 +351,7 @@ export default function GameBoardWithDugouts({
           <div className="hidden lg:block">
             <PlayerDetails
               player={inspectedPlayer}
-              onClose={() => setInspectedPlayer(null)}
+              onClose={() => setDetailsOpen(false)}
               variant="floating"
               usedStarPlayerRules={state.usedStarPlayerRules}
             />
