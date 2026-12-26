@@ -4,9 +4,14 @@ import {
   getTeamSpriteManifest,
   hasTeamSprite,
   isTeamSpriteManifest,
+  TABLETOP_MINIATURE_ROSTERS,
+  getTabletopMiniatureRoles,
+  resolveTabletopMiniatureFrame,
   type TeamSpriteManifest,
 } from './team-sprites';
 import { ROSTER_COLORS, getTeamColors } from './team-colors';
+import { getTeamPositions, RULESETS } from './positions';
+import { readFileSync } from 'node:fs';
 
 describe('Regle: team-sprites (H.6 sprite sheets - sub-task 4)', () => {
   describe('TeamSpriteManifest shape', () => {
@@ -110,11 +115,11 @@ describe('Regle: team-sprites (H.6 sprite sheets - sub-task 4)', () => {
       }
     });
 
-    it('ships layered human sprites and preserves fallback for other rosters', () => {
+    it('ships three layered packs and preserves fallback for other rosters', () => {
       expect(getTeamSpriteManifest('human')?.primaryMaskUrl).toContain('human-primary');
       expect(getTeamSpriteManifest('human')?.secondaryMaskUrl).toContain('human-secondary');
       for (const slug of Object.keys(ROSTER_COLORS)) {
-        expect(hasTeamSprite(slug)).toBe(slug === 'human');
+        expect(hasTeamSprite(slug)).toBe(TABLETOP_MINIATURE_ROSTERS.some(pack => pack === slug));
       }
     });
   });
@@ -168,5 +173,40 @@ describe('Regle: team-sprites (H.6 sprite sheets - sub-task 4)', () => {
         expect(sprite !== null || typeof colors.primary === 'number').toBe(true);
       }
     });
+  });
+});
+
+describe("tabletop roster packs", () => {
+  it.each(["skaven", "goblin"] as const)("maps every %s position in both rulesets by slug and display name", roster => {
+    const roles = getTabletopMiniatureRoles(roster);
+    expect(roles).toHaveLength(roster === "skaven" ? 5 : 8);
+    for (const ruleset of RULESETS) {
+      for (const position of getTeamPositions(roster, ruleset)) {
+        const frame = resolveTabletopMiniatureFrame(roster, position.slug);
+        expect(frame, `${ruleset} ${position.slug}`).toBeDefined();
+        expect(resolveTabletopMiniatureFrame(roster, position.displayName)).toBe(frame);
+        expect(getTeamSpriteManifest(roster)?.frames[frame!]).toBeDefined();
+      }
+    }
+    expect(resolveTabletopMiniatureFrame(roster, "Star Player")).toBeUndefined();
+    expect(resolveTabletopMiniatureFrame(roster, "unknown")).toBeUndefined();
+  });
+
+  it.each(["skaven", "goblin"] as const)("ships a complete three-layer %s atlas", roster => {
+    const manifest = getTeamSpriteManifest(roster)!;
+    const roles = getTabletopMiniatureRoles(roster);
+    for (const [i, role] of roles.entries()) {
+      expect(manifest.frames[role.frame]).toEqual({ x: i * 160, y: 0, w: 160, h: 160 });
+    }
+    for (const url of [manifest.atlasUrl, manifest.primaryMaskUrl!, manifest.secondaryMaskUrl!]) {
+      const file = readFileSync(new URL("../../../../apps/web/public" + url, import.meta.url));
+      expect(file.toString("ascii", 0, 4)).toBe("RIFF");
+      expect(file.toString("ascii", 8, 12)).toBe("WEBP");
+      // The lossless WebP VP8L header encodes dimensions as 14-bit values.
+      expect(file.toString("ascii", 12, 16)).toBe("VP8L");
+      const bits = file.readUInt32LE(21);
+      expect((bits & 0x3fff) + 1).toBe(roles.length * 160);
+      expect(((bits >>> 14) & 0x3fff) + 1).toBe(160);
+    }
   });
 });

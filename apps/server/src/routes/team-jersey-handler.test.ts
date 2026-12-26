@@ -31,13 +31,13 @@ describe("team jersey customization", () => {
     expect(updateTeamJerseySchema.safeParse({ primary: "red", secondary: "#ffffff" }).success).toBe(false);
     expect(updateTeamJerseySchema.safeParse({ primary: "#ffffff", secondary: "#000000", ownerId: "other" }).success).toBe(false);
   });
-  it("updates only an active human team owned by the authenticated coach", async () => {
+  it("updates only an active supported team owned by the authenticated coach", async () => {
     vi.mocked(prisma.team.findFirst).mockResolvedValue({ jerseyPrimary: null, jerseySecondary: null } as never);
     vi.mocked(prisma.team.updateMany).mockResolvedValue({ count: 1 });
     const res = response();
     await handleUpdateTeamJersey(request("#112233", "#aabbcc"), res as unknown as Response);
     expect(prisma.team.updateMany).toHaveBeenCalledWith({
-      where: { id: "team-1", ownerId: "coach-1", deletedAt: null, roster: "human", jerseyPrimary: null, jerseySecondary: null },
+      where: { id: "team-1", ownerId: "coach-1", deletedAt: null, roster: { in: ["human", "skaven", "goblin"] }, jerseyPrimary: null, jerseySecondary: null },
       data: { jerseyPrimary: "#112233", jerseySecondary: "#aabbcc" },
     });
     expect(safeRecordTeamAudit).toHaveBeenCalledWith(prisma, expect.objectContaining({

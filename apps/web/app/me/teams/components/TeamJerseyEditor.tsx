@@ -1,30 +1,30 @@
 "use client";
 
 import { useState } from "react";
-import { getTeamColors, getTeamSpriteManifest } from "@bb/game-engine";
+import { getTeamColors, getTeamSpriteManifest, getTabletopMiniatureRoles } from "@bb/game-engine";
 import { apiRequest } from "../../../lib/api-client";
 
-const roles = ["lineman", "thrower", "catcher", "blitzer", "ogre"] as const;
-const labels = ["Trois-quart", "Lanceur", "Receveur", "Blitzer", "Ogre"];
 const hex = (color: number) => "#" + color.toString(16).padStart(6, "0");
 
-interface Props { teamId: string; initialPrimary?: string | null; initialSecondary?: string | null }
+interface Props { teamId: string; rosterSlug?: string; initialPrimary?: string | null; initialSecondary?: string | null }
 type SavedPalette = { jerseyPrimary: string | null; jerseySecondary: string | null };
 
 /** Three existing atlas layers; tint only the material masks, not skin, leather or metal. */
-function MiniaturePreview({ role, primary, secondary }: { role: number; primary: string; secondary: string }) {
-  const atlas = getTeamSpriteManifest("human");
-  if (!atlas?.primaryMaskUrl || !atlas.secondaryMaskUrl) return null;
-  const position = `${role * 25}% center`;
+function MiniaturePreview({ rosterSlug, role, primary, secondary }: { rosterSlug: string; role: number; primary: string; secondary: string }) {
+  const atlas = getTeamSpriteManifest(rosterSlug);
+  const roles = getTabletopMiniatureRoles(rosterSlug);
+  if (!atlas?.primaryMaskUrl || !atlas.secondaryMaskUrl || !roles[role]) return null;
+  const position = `${roles.length > 1 ? role * 100 / (roles.length - 1) : 0}% center`;
+  const atlasSize = `${roles.length * 100}% 100%`;
   return (
-    <div role="img" aria-label={`Aperçu du maillot : ${labels[role]}`} className="relative mx-auto h-40 w-40 isolate"
-      style={{ backgroundImage: `url(${atlas.atlasUrl})`, backgroundSize: "500% 100%", backgroundPosition: position, backgroundRepeat: "no-repeat" }}>
+    <div role="img" aria-label={`Aperçu du maillot : ${roles[role].label}`} className="relative mx-auto h-40 w-40 isolate"
+      style={{ backgroundImage: `url(${atlas.atlasUrl})`, backgroundSize: atlasSize, backgroundPosition: position, backgroundRepeat: "no-repeat" }}>
       {[[atlas.primaryMaskUrl, primary], [atlas.secondaryMaskUrl, secondary]].map(([url, color]) => (
         <div key={url} className="absolute inset-0" style={{
           backgroundColor: color,
           mixBlendMode: "multiply",
           maskImage: `url(${url})`, WebkitMaskImage: `url(${url})`,
-          maskSize: "500% 100%", WebkitMaskSize: "500% 100%",
+          maskSize: atlasSize, WebkitMaskSize: atlasSize,
           maskPosition: position, WebkitMaskPosition: position,
           maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat",
         }} />
@@ -33,8 +33,9 @@ function MiniaturePreview({ role, primary, secondary }: { role: number; primary:
   );
 }
 
-export default function TeamJerseyEditor({ teamId, initialPrimary, initialSecondary }: Props) {
-  const defaults = getTeamColors("human");
+export default function TeamJerseyEditor({ teamId, rosterSlug = "human", initialPrimary, initialSecondary }: Props) {
+  const roles = getTabletopMiniatureRoles(rosterSlug);
+  const defaults = getTeamColors(rosterSlug);
   const defaultPrimary = hex(defaults.primary);
   const defaultSecondary = hex(defaults.secondary);
   const [saved, setSaved] = useState<SavedPalette>({ jerseyPrimary: initialPrimary ?? null, jerseySecondary: initialSecondary ?? null });
@@ -63,16 +64,17 @@ export default function TeamJerseyEditor({ teamId, initialPrimary, initialSecond
     } finally { setBusy(false); }
   }
 
+  if (!roles.length) return null;
   return (
     <section className="rounded-lg border bg-white p-4" data-testid="team-jersey-editor">
       <h3 className="text-lg font-semibold">Maillot de l'équipe</h3>
-      <p className="mt-1 text-sm text-gray-600">Choisissez les couleurs des figurines humaines. Elles sont conservées pour vos prochains matchs en ligne.</p>
+      <p className="mt-1 text-sm text-gray-600">Choisissez les couleurs des figurines. Elles sont conservées pour vos prochains matchs en ligne.</p>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <div className="rounded-lg bg-gradient-to-br from-stone-100 to-stone-300 p-3">
-          <MiniaturePreview role={role} primary={primary} secondary={secondary} />
+          <MiniaturePreview rosterSlug={rosterSlug} role={role} primary={primary} secondary={secondary} />
           <label className="block text-sm font-medium">Poste
             <select className="ml-2 rounded border bg-white p-1" value={role} onChange={e => setRole(Number(e.target.value))}>
-              {roles.map((name, i) => <option key={name} value={i}>{labels[i]}</option>)}
+              {roles.map((item, i) => <option key={item.frame} value={i}>{item.label}</option>)}
             </select>
           </label>
         </div>

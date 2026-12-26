@@ -2,6 +2,7 @@
 import * as React from "react";
 import { Stage, Container, Graphics, Text, Sprite } from "@pixi/react";
 import type { Graphics as PixiGraphics } from "@pixi/graphics";
+import { isTabletopMiniatureRoster, resolveTabletopMiniatureFrame } from "@bb/game-engine";
 import type { GameState, Position, Player, TackleZoneHeatmap, ReachableCell, PassRangeBand } from "@bb/game-engine";
 import {
   resolveTeamFillColor,
@@ -373,13 +374,15 @@ export default function PixiBoard({
               player.team === "A" ? teamRosters?.teamA : teamRosters?.teamB;
             const frameTextures =
               rosterSlug && manifest ? spriteTextures[rosterSlug] : undefined;
-            const isHuman = rosterSlug === "human";
-            const spriteFrame = isHuman ? getHumanMiniatureFrame(player.position ?? "") : manifest ? resolvePlayerSpriteFrame(player, manifest) : undefined;
-            const spriteTexture = spriteFrame ? frameTextures?.[spriteFrame] ?? (!isHuman ? frameTextures?.idle : undefined) : undefined;
+            const isTabletop = isTabletopMiniatureRoster(rosterSlug);
+            const spriteFrame = isTabletop
+              ? resolveTabletopMiniatureFrame(rosterSlug, player.position ?? "") ?? (rosterSlug === "human" ? getHumanMiniatureFrame(player.position ?? "") : undefined)
+              : manifest ? resolvePlayerSpriteFrame(player, manifest) : undefined;
+            const spriteTexture = spriteFrame ? frameTextures?.[spriteFrame] ?? (!isTabletop ? frameTextures?.idle : undefined) : undefined;
             const useSpritePath = !!spriteTexture;
             const layered = !!manifest?.primaryMaskUrl;
             const nameplate = getMiniatureNameplate(player.name ?? "", cs);
-            const pose = isHuman && useSpritePath ? getMiniaturePose(player) : "standing";
+            const pose = isTabletop && useSpritePath ? getMiniaturePose(player) : "standing";
             const grounded = pose !== "standing";
             const jerseyPlayer = grounded ? { ...player, stunned: false } : player;
 
@@ -395,7 +398,7 @@ export default function PixiBoard({
             );
 
             // A mirror match must remain distinguishable even without custom jerseys.
-            const mirrorAway = isHuman && player.team === "B" && teamRosters?.teamA === "human" && !effectiveColors.teamB && !jerseyPlayer.stunned;
+            const mirrorAway = isTabletop && player.team === "B" && teamRosters?.teamA === rosterSlug && !effectiveColors.teamB && !jerseyPlayer.stunned;
             const playerColor = mirrorAway ? 0x8c2639 : resolvedPlayerColor;
             const outlineColor = mirrorAway ? 0xe9ddd0 : resolvedOutlineColor;
 
