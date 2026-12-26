@@ -1,3 +1,17 @@
+## [1.270.2](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.270.1...v1.270.2) (2026-12-26)
+
+
+### 🐛 Bug Fixes
+
+* **ci:** align Playwright scenarios with current game and profile UI ([baf8b6d](https://github.com/Ryxeuf/fantasy-football-game/commit/baf8b6d8484c675f7706646887b0571c44bfbb83))
+* **ci:** pin Playwright E2E runner to Ubuntu 24.04 ([4937b8e](https://github.com/Ryxeuf/fantasy-football-game/commit/4937b8e5cea66bb683d6642d778d58e133404d18))
+* **game:** préserver les états de mi-temps et de fin de match ([d5a2c8b](https://github.com/Ryxeuf/fantasy-football-game/commit/d5a2c8b9db9b9eef6f7c2b7d68a00e3a3e94dac9))
+
+
+### 📝 Documentation
+
+* **game:** cadrer la qualification GAME-04A ([8db40e4](https://github.com/Ryxeuf/fantasy-football-game/commit/8db40e4011cf7f898a5ee8fdfb54b34dfebea183))
+
 ## [1.270.1](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.270.0...v1.270.1) (2026-12-26)
 
 
