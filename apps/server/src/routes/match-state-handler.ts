@@ -88,7 +88,7 @@ export async function handleGetMatchState(
       (t: any) =>
         t.payload?.type === 'start' || t.payload?.type === 'coin-toss',
     );
-    if (match.status === 'prematch-setup' || match.status === 'active') {
+    if (match.status === 'prematch-setup' || match.status === 'active' || match.status === 'ended') {
       // L'état canonique est TOUJOURS le dernier turn avec gameState : il
       // intègre les étapes post-setup (place-kickoff-ball, kick-deviation,
       // resolve-kickoff-event, gameplay-move). Préférer un `validate-setup`

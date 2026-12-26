@@ -36,7 +36,7 @@ export const test = base.extend<TwoPlayersFixtures>({
     await resetDb();
     const coaches = await seedTwoCoaches();
 
-    const ctx = await browser.newContext();
+    const ctx = await browser.newContext({ locale: "fr-FR" });
     const page = await ctx.newPage();
     const login = new LoginPage(page);
     await login.goto();
@@ -57,9 +57,9 @@ export const test = base.extend<TwoPlayersFixtures>({
     await ctx.close();
   },
 
-  bob: async ({ browser }, use) => {
+  bob: async ({ browser, alice: _alice }, use) => {
     // bob réutilise le seed fait par alice (même beforeEach).
-    const ctx = await browser.newContext();
+    const ctx = await browser.newContext({ locale: "fr-FR" });
     const page = await ctx.newPage();
     const login = new LoginPage(page);
     await login.goto();

@@ -179,18 +179,21 @@ export async function acceptAndMaybeStartMatch(
   // sur les joueurs des deux teams ayant le flag actif (sans
   // distinction "viennent-d'etre-blessés" : `persistPermanentInjuries`
   // re-ajoutera le flag pour les nouveaux blessés à la fin du match).
-  try {
-    await (prisma as any).teamPlayer.updateMany({
-      where: {
-        teamId: { in: [teamAId, teamBId] },
-        missNextMatch: true,
-        ...ACTIVE_PLAYER_WHERE,
-      },
-      data: { missNextMatch: false },
-    });
-  } catch {
-    // updateMany non-bloquant : si la DB ne supporte pas le flag
-    // (legacy schema), on continue. Les schemas a jour propagent.
+  // An async friendly uses a snapshot: it must not consume a suspension.
+  if (!(match.mode === "async" && !match.leagueSeasonId)) {
+    try {
+      await (prisma as any).teamPlayer.updateMany({
+        where: {
+          teamId: { in: [teamAId, teamBId] },
+          missNextMatch: true,
+          ...ACTIVE_PLAYER_WHERE,
+        },
+        data: { missNextMatch: false },
+      });
+    } catch {
+      // updateMany non-bloquant : si la DB ne supporte pas le flag
+      // (legacy schema), on continue. Les schemas a jour propagent.
+    }
   }
 
   // Ajouter des journeymen si une équipe a < 11 joueurs vivants

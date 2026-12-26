@@ -163,13 +163,14 @@ export async function createTwoCoaches(
 export async function createMatch(
   coachA: Coach,
   coachB: Coach,
+  options: { mode?: "async" | "realtime"; turnDeadlineHours?: 24 | 48 | 72 } = {},
 ): Promise<Match> {
   // S25.5f — /match/create et /match/join migres vers ApiResponse<T>
   const created = unwrap(
     await post<{
       success: true;
       data: { match: { id: string }; matchToken: string };
-    }>("/match/create", coachA.token, {}),
+    }>("/match/create", coachA.token, options),
   );
   const joined = unwrap(
     await post<{

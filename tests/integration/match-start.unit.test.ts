@@ -54,6 +54,7 @@ import { acceptAndMaybeStartMatch } from "../../apps/server/src/services/match-s
 
 function makePrismaMock(opts: {
   seed: string;
+  mode?: "async" | "realtime";
   usersAccepted?: string[];
   selections?: Array<{ userId: string; teamId: string }>;
 }) {
@@ -68,6 +69,7 @@ function makePrismaMock(opts: {
         id: "m1",
         status: "pending",
         seed: opts.seed,
+        mode: opts.mode,
       }),
       update: async (_: any) => ({}),
     },
@@ -128,6 +130,7 @@ function makePrismaMock(opts: {
     },
     teamPlayer: {
       findMany: async (_: any) => [],
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     roster: {
       findFirst: async (_: any) => ({
@@ -183,6 +186,13 @@ describe("acceptAndMaybeStartMatch (unitaire, sans DB)", () => {
     const turns = await prisma.turn.findMany({});
     const coinToss = turns.find(t => t.payload?.type === "coin-toss");
     expect(coinToss?.payload.gameState.teamColorOverrides).toEqual({ teamA: { primary: 0xaa0011, secondary: 0xffeecc } });
+  });
+
+  it("ne consomme pas la suspension d'un joueur réel dans un amical async", async () => {
+    const prisma = makePrismaMock({ seed: "friendly", mode: "async", usersAccepted: ["u1"] });
+    const result = await acceptAndMaybeStartMatch(prisma as any, { matchId: "m1", userId: "u2" });
+    expect(result.ok).toBe(true);
+    expect(prisma.teamPlayer.updateMany).not.toHaveBeenCalled();
   });
 
   it("refuse si même coach", async () => {
