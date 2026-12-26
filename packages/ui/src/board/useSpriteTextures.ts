@@ -97,37 +97,33 @@ export function useSpriteTextures(
     }
 
     let cancelled = false;
-    const loadedBaseTextures: BaseTexture[] = [];
+    const ownedFrames: Texture[] = [];
 
     async function loadAll() {
       const result: SpriteTextureMap = {};
 
       for (const { slug, manifest } of plan) {
         try {
-          const baseTexture = BaseTexture.from(manifest.atlasUrl);
-          loadedBaseTextures.push(baseTexture);
-
-          // Wait for the base texture to be ready.
-          await new Promise<void>((resolve, reject) => {
-            if (baseTexture.valid) {
-              resolve();
-              return;
-            }
-            baseTexture.once("loaded", () => resolve());
-            baseTexture.once("error", () =>
-              reject(new Error(`Failed to load atlas: ${manifest.atlasUrl}`)),
-            );
-          });
-
-          if (cancelled) return;
-
-          // Slice the atlas into individual frame textures.
           const frames: FrameTextures = {};
-          for (const [name, rect] of Object.entries(manifest.frames)) {
-            frames[name] = new Texture(
-              baseTexture,
-              new Rectangle(rect.x, rect.y, rect.w, rect.h),
-            );
+          const layers: [string, string | undefined][] = [
+            ["", manifest.atlasUrl],
+            ["primary:", manifest.primaryMaskUrl],
+            ["secondary:", manifest.secondaryMaskUrl],
+          ];
+          for (const [prefix, url] of layers) {
+            if (!url) continue;
+            const baseTexture = BaseTexture.from(url);
+            // BaseTexture.from caches by URL; do not destroy shared bases on unmount.
+            await new Promise<void>((resolve, reject) => {
+              if (baseTexture.valid) { resolve(); return; }
+              baseTexture.once("loaded", () => resolve());
+              baseTexture.once("error", () => reject(new Error(`Failed to load atlas: ${url}`)));
+            });
+            if (cancelled) return;
+            for (const [name, rect] of Object.entries(manifest.frames)) {
+              frames[prefix + name] = new Texture(baseTexture, new Rectangle(rect.x, rect.y, rect.w, rect.h));
+              ownedFrames.push(frames[prefix + name]);
+            }
           }
           result[slug] = frames;
         } catch {
@@ -141,14 +137,13 @@ export function useSpriteTextures(
       }
     }
 
+    setTextures({});
     loadAll();
 
     return () => {
       cancelled = true;
       // Destroy textures on cleanup to avoid GPU memory leaks.
-      for (const bt of loadedBaseTextures) {
-        bt.destroy();
-      }
+      for (const frame of ownedFrames) frame.destroy(false);
     };
   }, [slugKey]); // eslint-disable-line react-hooks/exhaustive-deps
 

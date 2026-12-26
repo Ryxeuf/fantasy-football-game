@@ -110,14 +110,11 @@ describe('Regle: team-sprites (H.6 sprite sheets - sub-task 4)', () => {
       }
     });
 
-    it('by default returns false for every known roster (no sprites shipped yet)', () => {
-      // This is a renderer-fallback invariant: until sub-task 5/5 actually
-      // ships the PNG atlases, every known roster MUST fall back to the
-      // circle Graphics path. Flipping this to `true` prematurely would
-      // break the board rendering.
+    it('ships layered human sprites and preserves fallback for other rosters', () => {
+      expect(getTeamSpriteManifest('human')?.primaryMaskUrl).toContain('human-primary');
+      expect(getTeamSpriteManifest('human')?.secondaryMaskUrl).toContain('human-secondary');
       for (const slug of Object.keys(ROSTER_COLORS)) {
-        if (slug.startsWith('__test_')) continue;
-        expect(hasTeamSprite(slug), `unexpected sprite for "${slug}"`).toBe(false);
+        expect(hasTeamSprite(slug)).toBe(slug === 'human');
       }
     });
   });

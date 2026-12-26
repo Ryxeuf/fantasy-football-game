@@ -6,7 +6,6 @@ import type { GameState, Position, Player, TackleZoneHeatmap, ReachableCell, Pas
 import {
   resolveTeamFillColor,
   resolveTeamOutlineColor,
-  shouldUseTeamSprite,
   type TeamRostersMap,
   type TeamColorOverridesMap,
 } from "./team-color-resolver";
@@ -19,6 +18,7 @@ import { useSpriteTextures } from "./useSpriteTextures";
 import { resolvePlayerSpriteFrame } from "./sprite-frame-resolver";
 import { resolveTeamSpriteManifest } from "./team-color-resolver";
 import { getTerrainSkin, type TerrainSkinId } from "./terrain-skins";
+import { getBoardCellSize, getHumanMiniatureFrame, getMiniatureNameplate } from "./miniature-layout";
 import { getBlockDisplayFace } from "./diceEffects";
 import { useDiceSkin } from "../dice/DiceSkinContext";
 import { Texture } from "@pixi/core";
@@ -95,7 +95,7 @@ export default function PixiBoard({
   state,
   onCellClick,
   onPlayerClick,
-  cellSize = 32,
+  cellSize = 40,
   legalMoves = [],
   blockTargets = [],
   selectedPlayerId,
@@ -126,30 +126,12 @@ export default function PixiBoard({
   const safeWidth = typeof state.width === "number" && !isNaN(state.width) ? state.width : 26;
   const safeHeight = typeof state.height === "number" && !isNaN(state.height) ? state.height : 15;
 
-  // Auto-scale to fit container. Le board est rendu en mode portrait
-  // (safeHeight cells de large × safeWidth cells de haut, ici 15×26 par
-  // défaut). On contraint cellSize à la fois par la largeur du container
-  // ET par la hauteur viewport disponible, pour éviter qu'un terrain
-  // 26×cs ne dépasse l'écran et nécessite un scroll global de la page.
+  // Width-only sizing: hiding the mobile address bar changes innerHeight
+  // but must not resize the board or invalidate pointer/drop coordinates.
   React.useEffect(() => {
     function updateSize() {
-      const el = containerRef.current;
-      if (!el) return;
-      const containerWidth = el.clientWidth;
-      if (containerWidth <= 0) return;
-      const widthCap = Math.floor(containerWidth / safeHeight);
-      // Hauteur dispo : viewport moins ~280px (header sticky + controls
-      // + log textuel sous le terrain). Si le composant parent n'utilise
-      // pas de viewport cap, ce calcul reste valide grâce au max(18, ...).
-      const viewportH =
-        typeof window !== "undefined" ? window.innerHeight : 800;
-      const heightCap = Math.floor((viewportH - 280) / safeWidth);
-      const newCellSize = Math.max(
-        1,
-        Math.min(widthCap, Math.max(18, heightCap), cellSize),
-      );
-      setResponsiveCellSize(newCellSize);
-      onCellSizeChange?.(newCellSize);
+      const containerWidth = containerRef.current?.clientWidth ?? 0;
+      if (containerWidth > 0) setResponsiveCellSize(getBoardCellSize(containerWidth, safeHeight, cellSize));
     }
     updateSize();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateSize);
@@ -159,7 +141,12 @@ export default function PixiBoard({
       observer?.disconnect();
       window.removeEventListener("resize", updateSize);
     };
-  }, [cellSize, safeHeight, safeWidth]);
+  }, [cellSize, safeHeight]);
+  const onCellSizeChangeRef = React.useRef(onCellSizeChange);
+  onCellSizeChangeRef.current = onCellSizeChange;
+  React.useEffect(() => {
+    onCellSizeChangeRef.current?.(responsiveCellSize);
+  }, [responsiveCellSize]);
 
   const cs = responsiveCellSize;
   const width = safeHeight * cs;
@@ -228,7 +215,7 @@ export default function PixiBoard({
         (containerRef as any).current = el;
         if (ref && typeof ref === "object") (ref as any).current = el;
       }}
-      className="w-full mx-auto relative [&_canvas]:mx-auto"
+      className="w-full mx-auto relative [&_canvas]:mx-auto [&_canvas]:block [&_canvas]:rounded-sm [&_canvas]:shadow-lg"
       style={maxWidth ? { maxWidth } : { maxWidth: "600px" }}
       onContextMenu={(e: React.MouseEvent) => e.preventDefault()}
     >
@@ -239,83 +226,58 @@ export default function PixiBoard({
         onPointerDown={handleStageClick}
       >
         <Container>
-          {/* Fond terrain (H.7 — skin-driven) */}
+          {/* Painted tabletop surface, stable grain and real pitch markings. */}
           <Graphics
             draw={(g: PixiGraphics) => {
               g.clear();
               g.beginFill(skin.fieldColor);
               g.drawRect(0, 0, width, height);
               g.endFill();
-            }}
-          />
-
-          {/* Zone de TOUCHDOWN en haut (equipe A) */}
-          <Graphics
-            draw={(g: PixiGraphics) => {
-              g.clear();
-              const tdHeight = cs;
-              const squareSize = cs / 2;
-              for (let x = 0; x < width; x += squareSize) {
-                for (let y = 0; y < tdHeight; y += squareSize) {
-                  const isPrimary = (x / squareSize + y / squareSize) % 2 === 0;
-                  g.beginFill(isPrimary ? skin.endzoneTeamAColor : skin.endzoneSecondaryColor);
-                  g.drawRect(x, y, squareSize, squareSize);
-                  g.endFill();
+              for (let row = 1; row < safeWidth - 1; row++) {
+                g.beginFill(row % 4 < 2 ? 0xffffff : 0x000000, 0.035);
+                g.drawRect(0, row * cs, width, cs);
+                g.endFill();
+                for (let col = 0; col < safeHeight; col++) {
+                  const seed = (row * 101 + col * 37) % 97;
+                  for (let j = 0; j < 4; j++) {
+                    const x = (col + ((seed * 7 + j * 23) % 89 + 5) / 100) * cs;
+                    const y = (row + ((seed * 3 + j * 19) % 89 + 5) / 100) * cs;
+                    g.beginFill(j % 2 ? 0xffffff : 0x000000, 0.075);
+                    g.drawEllipse(x, y, Math.max(0.5, cs * 0.04), Math.max(0.5, cs * 0.025));
+                    g.endFill();
+                  }
                 }
               }
-              g.lineStyle(2, 0x000000, 1);
-              g.drawRect(0, 0, width, tdHeight);
-            }}
-          />
-
-          {/* Zone de TOUCHDOWN en bas (equipe B) */}
-          <Graphics
-            draw={(g: PixiGraphics) => {
-              g.clear();
-              const tdHeight = cs;
-              const squareSize = cs / 2;
-              const startY = height - tdHeight;
-              for (let x = 0; x < width; x += squareSize) {
-                for (let y = 0; y < tdHeight; y += squareSize) {
-                  const isPrimary = (x / squareSize + y / squareSize) % 2 === 0;
-                  g.beginFill(isPrimary ? skin.endzoneTeamBColor : skin.endzoneSecondaryColor);
-                  g.drawRect(x, startY + y, squareSize, squareSize);
-                  g.endFill();
+              // Painted end zones, subdued rather than bright checkerboards.
+              for (const [y, color] of [[0, skin.endzoneTeamAColor], [height - cs, skin.endzoneTeamBColor]]) {
+                g.beginFill(color);
+                g.drawRect(0, y, width, cs);
+                g.endFill();
+                for (let col = 0; col < safeHeight; col++) {
+                  if (col % 2 === 0) {
+                    g.beginFill(skin.endzoneSecondaryColor, 0.10);
+                    g.drawRect(col * cs, y, cs, cs);
+                    g.endFill();
+                  }
                 }
+                g.lineStyle(Math.max(1, cs * .055), skin.lineColor, .9);
+                g.drawRect(0, y, width, cs);
+                g.lineStyle(0);
               }
-              g.lineStyle(2, 0x000000, 1);
-              g.drawRect(0, startY, width, tdHeight);
+              g.lineStyle(Math.max(1, cs * .055), skin.lineColor, .9);
+              g.drawRect(0, 0, width, height);
+              for (const x of [4 * cs, width - 4 * cs]) {
+                g.moveTo(x, 0); g.lineTo(x, height);
+              }
+              g.lineStyle(Math.max(1, cs * .075), skin.centerLineColor, .95);
+              g.moveTo(0, height / 2);
+              g.lineTo(width, height / 2);
             }}
           />
-
-          {/* Couloir lateral gauche */}
-          <Graphics
-            draw={(g: PixiGraphics) => {
-              g.clear();
-              g.lineStyle(3, skin.lineColor, 1);
-              g.drawRect(0, 0, cs * 4, height);
-            }}
-          />
-
-          {/* Couloir lateral droit */}
-          <Graphics
-            draw={(g: PixiGraphics) => {
-              g.clear();
-              g.lineStyle(3, skin.lineColor, 1);
-              g.drawRect(width - cs * 4, 0, cs * 4, height);
-            }}
-          />
-
-          {/* Ligne centrale */}
-          <Graphics
-            draw={(g: PixiGraphics) => {
-              g.clear();
-              g.lineStyle(4, skin.centerLineColor, 1);
-              const centerY = 13 * cs;
-              g.moveTo(0, centerY);
-              g.lineTo(width, centerY);
-            }}
-          />
+          {([["EN-BUT", cs / 2], ["EN-BUT", height - cs / 2]] as const).map(([label, y]) => (
+            <Text key={y} x={width / 2} y={y} text={label} anchor={{ x: 0.5, y: 0.5 }}
+              alpha={0.35} style={{ fill: skin.lineColor, fontFamily: "Arial", fontWeight: "bold", fontSize: Math.max(9, cs * .55), letterSpacing: cs * .16 } as any} />
+          ))}
 
           {/* Grille */}
           <Graphics
@@ -470,36 +432,42 @@ export default function PixiBoard({
               player.team === "A" ? teamRosters?.teamA : teamRosters?.teamB;
             const frameTextures =
               rosterSlug && manifest ? spriteTextures[rosterSlug] : undefined;
-            const useSpritePath = !!(manifest && frameTextures);
-            const spriteFrame = manifest
-              ? resolvePlayerSpriteFrame(player, manifest)
-              : "idle";
-            const spriteTexture =
-              useSpritePath ? frameTextures[spriteFrame] ?? frameTextures.idle : undefined;
+            const isHuman = rosterSlug === "human";
+            const spriteFrame = isHuman ? getHumanMiniatureFrame(player.position ?? "") : manifest ? resolvePlayerSpriteFrame(player, manifest) : undefined;
+            const spriteTexture = spriteFrame ? frameTextures?.[spriteFrame] ?? (!isHuman ? frameTextures?.idle : undefined) : undefined;
+            const useSpritePath = !!spriteTexture;
+            const layered = !!manifest?.primaryMaskUrl;
+            const nameplate = getMiniatureNameplate(player.name ?? "", cs);
 
-            const playerColor = resolveTeamFillColor(
+            const resolvedPlayerColor = resolveTeamFillColor(
               player,
               teamRosters,
               teamColorOverrides,
             );
-            const outlineColor = resolveTeamOutlineColor(
+            const resolvedOutlineColor = resolveTeamOutlineColor(
               player,
               teamRosters,
               teamColorOverrides,
             );
+
+            // A mirror match must remain distinguishable even without custom jerseys.
+            const mirrorAway = isHuman && player.team === "B" && teamRosters?.teamA === "human" && !teamColorOverrides?.teamB && !player.stunned;
+            const playerColor = mirrorAway ? 0x8c2639 : resolvedPlayerColor;
+            const outlineColor = mirrorAway ? 0xe9ddd0 : resolvedOutlineColor;
 
             return (
               <React.Fragment key={player.id}>
-                {/* H.6 sub-task 5/5: sprite body (rendered when atlas is loaded) */}
+                {/* A neutral miniature and independent fabric/armor layers. */}
                 {useSpritePath && spriteTexture && (
-                  <Sprite
-                    texture={spriteTexture}
-                    x={posY * cs + 1 + shakeX}
-                    y={posX * cs + 1 + shakeY}
-                    width={cs - 2}
-                    height={cs - 2}
-                    tint={manifest.tint ?? playerColor}
-                  />
+                  <Container x={posY * cs + shakeX} y={posX * cs + shakeY}>
+                    <Sprite texture={spriteTexture} x={0} y={-cs * .08} width={cs} height={cs} tint={layered ? 0xffffff : manifest?.tint ?? playerColor} />
+                    {spriteFrame && frameTextures?.["primary:" + spriteFrame] && (
+                      <Sprite texture={frameTextures["primary:" + spriteFrame]} x={0} y={-cs * .08} width={cs} height={cs} tint={playerColor} />
+                    )}
+                    {spriteFrame && frameTextures?.["secondary:" + spriteFrame] && (
+                      <Sprite texture={frameTextures["secondary:" + spriteFrame]} x={0} y={-cs * .08} width={cs} height={cs} tint={outlineColor} />
+                    )}
+                  </Container>
                 )}
 
                 {/* Player body (circle fallback) + selection/state overlays */}
@@ -527,14 +495,14 @@ export default function PixiBoard({
                       g.drawCircle(x, y, radius + 2);
                       g.lineStyle(2, 0xff8800, 0.4);
                       g.drawCircle(x, y, radius + 6);
-                    } else {
+                    } else if (!useSpritePath) {
                       // H.6 sub-task 3/5: outline uses the per-roster secondary
                       // color so teams are distinguished beyond the jersey fill.
                       g.lineStyle(2, outlineColor, 0.9);
                       g.drawCircle(x, y, radius);
                     }
 
-                    if (isCurrentTeam && !isSelected) {
+                    if (isCurrentTeam && !isSelected && !useSpritePath) {
                       g.lineStyle(1, 0x00ff00, 0.7);
                       g.drawCircle(x, y, radius + 3);
                     }
@@ -543,7 +511,7 @@ export default function PixiBoard({
                       g.lineStyle(3, 0xffd700, 1);
                       g.drawCircle(x, y, radius + 5);
                       g.beginFill(0xffd700, 0.8);
-                      g.drawCircle(x, y, 3);
+                      g.drawCircle(useSpritePath ? x - cs * .32 : x, useSpritePath ? y + cs * .24 : y, Math.max(2, cs * .09));
                       g.endFill();
                     }
 
@@ -558,7 +526,28 @@ export default function PixiBoard({
                   }}
                 />
 
-                {/* Initiales du joueur */}
+                {/* The plate is runtime text, never baked into the image. */}
+                {useSpritePath ? (
+                  <Container x={posY * cs + shakeX} y={posX * cs + shakeY}>
+                    <Graphics draw={(g: PixiGraphics) => {
+                      g.clear();
+                      g.beginFill(0x171b1e, 0.98);
+                      g.lineStyle(Math.max(0.6, cs * .035), player.team === "A" ? 0xf28b82 : 0x8bc4ff);
+                      g.drawRoundedRect(cs * .04, cs * .72, cs * .92, cs * .27, cs * .04);
+                      g.endFill();
+                    }} />
+                    {cs >= 44 ? <>
+                      <Text x={cs / 2} y={cs * .79} anchor={{ x: 0.5, y: 0.5 }} text={String(player.number)}
+                        style={{ fill: 0xffffff, fontFamily: "Arial", fontSize: Math.min(10, cs * .13), fontWeight: "bold" } as any} />
+                      <Text x={cs / 2} y={cs * .91} anchor={{ x: 0.5, y: 0.5 }} text={nameplate}
+                        style={{ fill: 0xf3ecd4, fontFamily: "Arial", fontSize: Math.min(9, cs * .13), fontWeight: "bold" } as any} />
+                    </> : (
+                      <Text x={cs / 2} y={cs * .855} anchor={{ x: 0.5, y: 0.5 }}
+                        text={`${player.number} ${getMiniatureNameplate(player.name ?? "", Math.max(8, cs - 13))}`}
+                        style={{ fill: 0xf3ecd4, fontFamily: "Arial", fontSize: Math.max(5, Math.min(8, cs * .19)), fontWeight: "bold" } as any} />
+                    )}
+                  </Container>
+                ) : (
                 <Text
                   x={posY * cs + cs / 2 + shakeX}
                   y={posX * cs + cs / 2 + shakeY}
@@ -577,6 +566,8 @@ export default function PixiBoard({
                     } as any
                   }
                 />
+
+                )}
 
                 {/* Badge PM (points de mouvement) */}
                 <Graphics
@@ -846,7 +837,7 @@ export default function PixiBoard({
 
       {overlay ? (
         <div
-          className="pointer-events-none absolute left-0 top-0"
+          className="pointer-events-none absolute left-1/2 top-0 -translate-x-1/2"
           style={{ width, height }}
           data-testid="pixi-board-overlay"
         >

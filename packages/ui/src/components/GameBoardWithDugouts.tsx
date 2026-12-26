@@ -75,6 +75,7 @@ export default function GameBoardWithDugouts({
   overlay,
 }: GameBoardWithDugoutsProps) {
   const [showDugoutA, setShowDugoutA] = useState(false);
+  const [zoomedBoard, setZoomedBoard] = useState(false);
   const [showDugoutB, setShowDugoutB] = useState(false);
   const [inspectedPlayer, setInspectedPlayer] = useState<Player | null>(null);
   const [showTackleZones, setShowTackleZones] = useState(false);
@@ -254,6 +255,14 @@ export default function GameBoardWithDugouts({
       </div>
 
       </details>}
+      {!boardMaxWidth && (
+        <div className="flex justify-end px-3 pt-1">
+          <button type="button" aria-pressed={zoomedBoard} onClick={() => setZoomedBoard(value => !value)}
+            className="rounded-md border border-stone-300 bg-white px-2 py-1 text-xs font-semibold text-slate-700">
+            {zoomedBoard ? "Vue complète" : "🔎 Agrandir le terrain"}
+          </button>
+        </div>
+      )}
       {/* Main layout: desktop side-by-side, mobile board-only */}
       <div className="flex flex-col lg:flex-row items-start gap-4 p-2 lg:p-4">
         {/* Dugout A - desktop only */}
@@ -262,13 +271,15 @@ export default function GameBoardWithDugouts({
         {/* Board - single instance, always rendered */}
         <div
           data-testid="game-board"
-          className="w-full min-w-0 lg:flex-1"
+          className="w-full min-w-0 lg:flex-1 overflow-x-auto"
           ref={boardContainerRef}
           onDragOver={onDragOver}
           onDrop={onDrop}
         >
+          <div style={zoomedBoard && !boardMaxWidth ? { minWidth: state.height * 60 } : undefined}>
           <PixiBoard
             state={state}
+            cellSize={zoomedBoard && !boardMaxWidth ? 60 : 40}
             onCellClick={onCellClick}
             onPlayerClick={handlePlayerClick}
             legalMoves={legalMoves}
@@ -285,9 +296,10 @@ export default function GameBoardWithDugouts({
             teamRosters={effectiveTeamRosters}
             teamColorOverrides={teamColorOverrides}
             terrainSkin={terrainSkin}
-            maxWidth={boardMaxWidth}
+            maxWidth={zoomedBoard && !boardMaxWidth ? '100%' : boardMaxWidth}
             overlay={overlay}
           />
+          </div>
         </div>
 
         {/* Dugout B - desktop only */}
