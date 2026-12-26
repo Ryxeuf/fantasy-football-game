@@ -12,19 +12,7 @@ function revisionOf(state: unknown) {
   return (state as {commandRevision?: number} | null)?.commandRevision ?? 0;
 }
 
-function normalizeState(state: any): ExtendedGameState {
-  if (!state) return state;
-  return {
-    ...state,
-    playerActions: state.playerActions ?? {},
-    teamBlitzCount: state.teamBlitzCount ?? {},
-    teamFoulCount: state.teamFoulCount ?? {},
-    matchStats: state.matchStats ?? {},
-    width: typeof state.width === "number" ? state.width : 26,
-    height: typeof state.height === "number" ? state.height : 15,
-    selectedPlayerId: state.preMatch?.phase === "setup" ? null : state.selectedPlayerId,
-  } as ExtendedGameState;
-}
+import { normalizeState } from "../utils/normalize-state";
 
 export interface GameStateInfo {
   state: ExtendedGameState | null;
@@ -322,7 +310,7 @@ export function useGameState(matchId: string): GameStateInfo {
           myTeamSide?: "A" | "B";
           isMyTurn?: boolean;
         }>(`/match/${matchId}/state`);
-        if (data?.gameState) {
+        if (!cancelled && data?.gameState) {
           setState(normalizeState(data.gameState));
           setStateSource("server");
           if (data.matchStatus) setMatchStatus(data.matchStatus);
@@ -354,36 +342,8 @@ export function useGameState(matchId: string): GameStateInfo {
     };
   }, [matchId, isMySetupTurn, wsConnected]);
 
-  // Load summary
-  useEffect(() => {
-    (async () => {
-      try {
-        const token = localStorage.getItem("auth_token");
-        if (!token) return;
-        const data = await apiRequest<{
-          half?: number;
-          turn?: number;
-          score?: { teamA?: number; teamB?: number };
-        }>(`/match/${matchId}/summary`);
-        if (!data) return;
-        setState((prev) => {
-          if (!prev) return prev;
-          const updated = {
-            ...prev,
-            half: prev.half === 0 ? 0 : typeof data.half === "number" ? data.half : prev.half,
-            turn: prev.half === 0 ? 0 : typeof data.turn === "number" ? data.turn : prev.turn,
-            score: {
-              teamA: typeof data?.score?.teamA === "number" ? data.score.teamA : prev.score.teamA,
-              teamB: typeof data?.score?.teamB === "number" ? data.score.teamB : prev.score.teamB,
-            },
-          } as any;
-          if (prev.half === 0) updated.preMatch = prev.preMatch;
-          return updated as ExtendedGameState;
-        });
-      } catch {}
-    })();
-  }, [matchId]);
-
+  // The versioned snapshot already contains score, half and turn. A late
+  // unversioned summary must never overwrite a resumed decision.
   // Load user name
   useEffect(() => {
     (async () => {
