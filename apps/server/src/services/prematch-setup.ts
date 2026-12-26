@@ -1,5 +1,6 @@
 import {
   enterSetupPhase,
+  startPreMatchSequence, calculateFanFactor, determineWeather, makeRNG,
   addJourneymen,
   type ExtendedGameState,
 } from "@bb/game-engine";
@@ -102,8 +103,7 @@ export async function ensureSetupPhasePersisted(
       // If the latest gameState is already past setup (e.g. validate-setup
       // moved us forward), prefer that. Otherwise return the setup-init.
       const currentPhase = gameState.preMatch?.phase;
-      const useLatest = currentPhase === "setup" || currentPhase === "kickoff" ||
-        currentPhase === "kickoff-sequence";
+      const useLatest = !BYPASSABLE_PRE_MATCH_PHASES.has(currentPhase ?? "");
       return {
         gameState: useLatest ? gameState : setupState,
         persisted: false,
@@ -124,7 +124,7 @@ export async function ensureSetupPhasePersisted(
     const selections = await tx.teamSelection.findMany({
       where: { matchId },
       orderBy: { createdAt: "asc" },
-      include: { teamRef: { select: { roster: true } } },
+      include: { teamRef: { select: { roster: true, dedicatedFans: true } } },
     });
     if (selections.length < 2) {
       return { gameState, persisted: false };
@@ -177,7 +177,12 @@ export async function ensureSetupPhasePersisted(
     const rosterB = (s2 as any)?.teamRef?.roster;
     // Only inject journeymen if we're starting from idle: later phases have
     // already had `addJourneymen` applied by the pre-match automation.
-    if (rosterA && rosterB && nextState.preMatch?.phase === "idle") {
+    if (nextState.preMatch?.phase === "idle" && refreshed.seed) {
+      const rng = makeRNG(`${refreshed.seed}-prematch`);
+      nextState = determineWeather(calculateFanFactor(startPreMatchSequence(nextState), rng,
+        s1.teamRef?.dedicatedFans ?? 1, s2.teamRef?.dedicatedFans ?? 1), rng);
+    }
+    if (rosterA && rosterB && (nextState.preMatch?.phase === "idle" || nextState.preMatch?.phase === "journeymen")) {
       const [linemanStatsA, linemanStatsB] = await Promise.all([
         getLinemanStats(tx as any, rosterA),
         getLinemanStats(tx as any, rosterB),

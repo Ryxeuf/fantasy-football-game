@@ -1,3 +1,5 @@
+import { makeRNG } from "@bb/game-engine";
+
 type Face = { value: number; sides: number };
 type Step = {
   id: string;
@@ -9,6 +11,8 @@ type Step = {
   playerId?: string;
   team?: string;
   block?: boolean;
+  playerIds?: string[];
+  selectedPlayers?: { id: string; number: number; name: string }[];
 };
 
 const labels: Record<string, string> = {
@@ -30,6 +34,7 @@ const labels: Record<string, string> = {
 // Only project public outcomes. Never send the seed, origin or unplayed choices.
 export function rollSequence(
   turns: readonly { id: string; payload: unknown }[],
+  seed?: string,
 ) {
   const steps: Step[] = [];
   const seen = new Set<string>();
@@ -58,6 +63,7 @@ export function rollSequence(
       actorId?: string,
       side?: string,
       block = false,
+      playerIds?: string[],
     ) {
       if (seen.has(id)) return;
       seen.add(id);
@@ -77,6 +83,10 @@ export function rollSequence(
         team,
         skin: skins[team] ?? "nuffle",
         block,
+        ...(playerIds ? { playerIds, selectedPlayers: playerIds.flatMap(id => {
+          const selected = state.players?.find((p: { id: string }) => p.id === id);
+          return selected ? [{ id, number: selected.number, name: selected.name }] : [];
+        }) } : {}),
       });
     }
     const die = (value: number, sides = 6) => ({ value, sides });
@@ -101,13 +111,28 @@ export function rollSequence(
           side,
         );
     }
-    if (pre?.weather)
+    if (pre?.weather) {
+      // A late snapshot may be the first to contain the actual faces.
+      let faces = pre.weather.faces;
+      // The legacy automated path used exactly two fan D3s then two weather
+      // D6s. Recover only from the known persisted origin and matching trace.
+      if (!faces?.length && seed && data.type === "pre-match-sequence") {
+        const rng = makeRNG(seed + "-prematch");
+        const a = 1 + Math.floor(rng() * 3);
+        const b = 1 + Math.floor(rng() * 3);
+        const recovered = [1 + Math.floor(rng() * 6), 1 + Math.floor(rng() * 6)];
+        if (a === pre.fanFactor?.teamA?.d3 && b === pre.fanFactor?.teamB?.d3 &&
+            recovered[0] + recovered[1] === pre.weather.total) faces = recovered;
+      }
+      const previous = steps.find(s => s.id === "weather");
+      if (previous && !previous.dice.length && faces?.length === 2) previous.dice = faces.map((v: number) => die(v));
       add(
         "weather",
         "Météo",
         "2D6 = " + pre.weather.total + " · " + pre.weather.condition,
-        (pre.weather.faces ?? []).map((v: number) => die(v)),
+        (faces ?? []).map((v: number) => die(v)),
       );
+    }
     pre?.prayers?.rolls?.forEach((r: any, i: number) =>
       add(
         "prayer-" + i,
@@ -123,8 +148,8 @@ export function rollSequence(
       add(
         turn.id + "-deviation",
         "Déviation",
-        dev.direction,
-        [die(dev.d8, 8), die(dev.d6)],
+        dev.direction + " · " + dev.d6 + " case(s)" + (dev.rawD6 !== undefined && dev.rawD6 !== dev.d6 ? " (compétence Kick)" : ""),
+        [die(dev.d8, 8), ...(dev.rawD6 !== undefined || dev.d6 >= 1 ? [die(dev.rawD6 ?? dev.d6)] : [])],
         undefined,
         pre?.kickingTeam,
       );
@@ -135,6 +160,9 @@ export function rollSequence(
         "2D6 = " + data.kickoffEvent.dice + " · " + data.kickoffEvent.event,
         (data.kickoffFaces ?? []).map((v: number) => die(v)),
       );
+    for (const [index, roll] of (data.kickoffRolls ?? []).entries()) {
+      add(turn.id + "-kickoff-detail-" + index, roll.title, roll.result, roll.dice, roll.playerId, roll.team, false, roll.playerIds);
+    }
     for (const [index, roll] of (data.recordedDice ?? []).entries()) {
       add(
         turn.id + "-roll-" + index,

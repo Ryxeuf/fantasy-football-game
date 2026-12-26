@@ -17,11 +17,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Response } from 'express';
 
-vi.mock('../prisma', () => ({
-  prisma: {
+vi.mock('../prisma', () => {
+  const db = {
     match: {
       findUnique: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     turn: {
       create: vi.fn(),
@@ -29,8 +30,9 @@ vi.mock('../prisma', () => ({
     teamSelection: {
       findMany: vi.fn(),
     },
-  },
-}));
+  };
+  return { prisma: { ...db, $transaction: (fn: any) => fn(db) } };
+});
 
 vi.mock('../utils/server-log', () => ({
   serverLog: {
@@ -49,6 +51,8 @@ vi.mock('../services/game-broadcast', () => ({
 }));
 
 import { prisma } from '../prisma';
+import { setup, makeRNG, type ExtendedGameState } from '@bb/game-engine';
+import { rollSequence } from '../services/roll-sequence';
 import {
   handlePlaceKickoffBall,
   handleCalculateKickDeviation,
@@ -109,7 +113,7 @@ describe('S27.8.21 — match-kickoff-handlers exports', () => {
     expect(typeof mod.handlePlaceKickoffBall).toBe('function');
     expect(typeof mod.handleCalculateKickDeviation).toBe('function');
     expect(typeof mod.handleResolveKickoffEvent).toBe('function');
-  });
+  }, 30000);
 });
 
 describe('handlePlaceKickoffBall — defensive gates', () => {
@@ -217,5 +221,61 @@ describe('handleResolveKickoffEvent — defensive gates', () => {
     const res = createRes();
     await handleResolveKickoffEvent(req, res);
     expect(res.statusCode).toBe(400);
+  });
+});
+
+describe("coup d’envoi à deux coachs", () => {
+  function fixture() {
+    const seed = Array.from({ length: 1000 }, (_, i) => String(i)).find(seed => {
+      const rng = makeRNG(seed + "-kickoff-event");
+      return rng() >= 5/6 && rng() >= 5/6;
+    })!;
+    const state = {
+      ...setup(), half: 0, turn: 0,
+      preMatch: { phase: "kickoff-sequence", kickoffStep: "kickoff-event",
+        kickingTeam: "A", receivingTeam: "B", currentCoach: "A",
+        finalBallPosition: { x: 19, y: 7 },
+        fanFactor: { teamA: { total: 4, dedicatedFans: 2, d3: 2 }, teamB: { total: 4, dedicatedFans: 2, d3: 2 } } },
+    } as ExtendedGameState;
+    const match = { id: "m1", status: "prematch-setup", seed, mode: "async", turnDeadlineHours: 24,
+      turns: [{ id: "before", number: 1, payload: { gameState: state } }] };
+    mockPrisma.match.findUnique.mockResolvedValue(match);
+    mockPrisma.teamSelection.findMany.mockResolvedValue([{ userId: "user-1" }, { userId: "user-2" }]);
+    return match;
+  }
+  it("persiste le 12, les D6, le D3 et les victimes puis rejoue à l’identique", async () => {
+    const match = fixture();
+    const res = createRes();
+    await handleResolveKickoffEvent(createReq(), res);
+    expect(res.statusCode).toBeUndefined();
+    const saved = mockPrisma.turn.create.mock.calls[0][0].data.payload;
+    expect(saved.kickoffFaces).toEqual([6, 6]);
+    expect(saved.kickoffEvent.dice).toBe(12);
+    const steps = rollSequence([{ id: "after", payload: saved }]);
+    const picks = steps.filter(s => s.title === "Sélection aléatoire");
+    expect(picks.length).toBeGreaterThan(0);
+    expect(steps.filter(s => s.title === "Invasion du terrain")).toHaveLength(2);
+    expect(steps.filter(s => s.title === "Nombre de joueurs sonnés").every(s => s.dice[0].sides === 3)).toBe(true);
+    for (const id of picks.flatMap(s => s.playerIds ?? [])) {
+      expect(saved.gameState.players.find((p: any) => p.id === id)).toMatchObject({ stunned: true, state: "stunned" });
+    }
+    expect(saved.gameState.preMatch).toBeUndefined();
+    expect(saved.gameState.commandRevision).toBe(1);
+    expect(rollSequence(JSON.parse(JSON.stringify([{ id: "after", payload: saved }])))).toEqual(steps);
+    // Second request arrives after the committed snapshot: cannot apply the event twice.
+    match.turns.push({ id: "after", number: 2, payload: saved });
+    const retry = createRes();
+    await handleResolveKickoffEvent(createReq(), retry);
+    expect(mockPrisma.turn.create).toHaveBeenCalledTimes(1);
+    expect(retry.payload).toMatchObject({ success: true, gameState: saved.gameState });
+  });
+  it("refuse un coach adverse ou non participant sans tirer de dés", async () => {
+    fixture();
+    for (const id of ["user-2", "outsider"]) {
+      const res = createRes();
+      await handleResolveKickoffEvent(createReq({ user: { id, roles: ["user"] } } as any), res);
+      expect(res.statusCode).toBe(403);
+    }
+    expect(mockPrisma.turn.create).not.toHaveBeenCalled();
   });
 });

@@ -59,7 +59,8 @@ async function postKickoffAction(
     });
 
     if (!response.ok) {
-      throw new Error(errorLabel);
+      const data = await response.json().catch(() => null);
+      throw new Error(data?.error ?? errorLabel);
     }
 
     const responseData = await response.json();
@@ -69,6 +70,7 @@ async function postKickoffAction(
     webLog.debug(`${errorLabel}:`, responseData.message);
   } catch (error) {
     console.error(`${errorLabel}:`, error);
+    throw error;
   }
 }
 

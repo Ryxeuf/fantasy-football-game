@@ -109,7 +109,13 @@ export function SkinnedNumberFace({ value, sides, label, className, style, skin 
   const fontSize = text.length >= 3 ? 13 : text.length === 2 ? 17 : 21;
   return (
     <svg viewBox="0 0 40 40" className={className} style={style} role="img" aria-label={label} data-dice-theme={s.id}>
-      <Token skin={s} />
+      {sides === 8 ? (
+        <g data-polyhedral="d8">
+          <path d="M20 1 39 15 33 32 20 39 7 32 1 15Z" fill={s.palette.background} stroke={s.palette.accent} strokeWidth="1.2" />
+          <path d="M20 1 1 15 33 32 20 1 39 15 7 32 20 1M7 32 33 32 20 39" fill="none" stroke={s.palette.accent} strokeOpacity=".45" />
+          <path d="M20 1 7 32 33 32Z" fill={s.palette.accent} fillOpacity=".15" />
+        </g>
+      ) : <Token skin={s} />}
       <text
         x="20"
         y={sides ? 19 : 20.5}

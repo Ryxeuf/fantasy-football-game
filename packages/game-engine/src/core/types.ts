@@ -458,7 +458,7 @@ export interface PreMatchState {
   };
   kickoffStep?: 'place-ball' | 'kick-deviation' | 'kickoff-event';
   ballPosition?: Position | null;
-  kickDeviation?: { d8: number; d6: number; direction: string } | null;
+  kickDeviation?: { d8: number; d6: number; rawD6?: number; direction: string } | null;
   kickoffEvent?: { dice: number; event: string; description: string } | null;
   finalBallPosition?: Position;
 }

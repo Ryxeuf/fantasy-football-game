@@ -50,5 +50,6 @@ describe("faces de dés skinnées", () => {
     const svg = screen.getByRole("img", { name: "D8 : 7" });
     expect(svg.textContent).toContain("7");
     expect(svg.textContent).toContain("D8");
+    expect(svg.querySelector("[data-polyhedral=d8]")).not.toBeNull();
   });
 });

@@ -1717,11 +1717,11 @@ export function startMatchFromKickoff(state: ExtendedGameState, rng?: RNG): Game
   // Météo : au démarrage initial, on prend celle du pré-match ; en reprise
   // (mi-temps), on conserve la météo active (elle peut avoir changé via un
   // Changing Weather kickoff event de la 1ère mi-temps).
-  const weatherCondition = isInitialStart
+  const weatherCondition = state.weatherCondition ?? (isInitialStart
     ? (preMatch.weather
         ? { condition: preMatch.weather.condition, description: preMatch.weather.description }
         : undefined)
-    : state.weatherCondition;
+    : undefined);
 
   const nextHalf = isInitialStart ? 1 : state.half;
   // Sur reprise de mi-temps, `advanceHalfIfNeeded` a déjà forcé turn=1 avant
@@ -1856,9 +1856,9 @@ export function placeKickoffBall(state: ExtendedGameState, position: Position): 
 
   // Vérifier que la position est dans la moitié de l'équipe receveuse
   const receivingTeam = state.preMatch.receivingTeam;
-  const isValidPosition = receivingTeam === 'A' ? 
-    position.x >= 1 && position.x <= 12 : // Équipe A (haut)
-    position.x >= 13 && position.x <= 24; // Équipe B (bas)
+  const isValidPosition = Number.isInteger(position.x) && Number.isInteger(position.y) &&
+    position.y >= 0 && position.y < state.height &&
+    (receivingTeam === 'A' ? position.x >= 1 && position.x <= 12 : position.x >= 13 && position.x <= state.width - 2);
 
   if (!isValidPosition) {
     return state; // Position invalide
@@ -1946,7 +1946,7 @@ export function calculateKickDeviation(state: ExtendedGameState, rng: () => numb
     preMatch: {
       ...state.preMatch,
       kickoffStep: 'kickoff-event',
-      kickDeviation: { d8, d6, direction },
+      kickDeviation: { d8, d6, rawD6, direction },
       finalBallPosition: finalPosition,
     },
     gameLog: [...state.gameLog, logEntry],
@@ -1981,14 +1981,21 @@ export function resolveKickoffEvent(state: ExtendedGameState, rng: () => number)
   // Charge) posent un `pendingKickoffEvent` qu'aucune UI ne sait encore
   // resoudre : les appliquer bloquerait le match. On les logge sans les
   // appliquer, comme le fait le driver headless du sim-engine.
+  const fanFactor = state.preMatch.fanFactor;
+  const eventState = {
+    ...state,
+    ball: state.preMatch.finalBallPosition ?? state.ball,
+    fanFactors: state.fanFactors ?? (fanFactor ? { teamA: fanFactor.teamA.total, teamB: fanFactor.teamB.total } : undefined),
+  };
   const applied = INTERACTIVE_KICKOFF_EVENT_IDS.has(event.id)
-    ? state
-    : (applyKickoffEvent(state, event, rng, kickingTeam) as ExtendedGameState);
+    ? eventState
+    : (applyKickoffEvent(eventState, event, rng, kickingTeam) as ExtendedGameState);
 
   return {
     ...applied,
     preMatch: {
       ...state.preMatch,
+      finalBallPosition: applied.ball ?? state.preMatch.finalBallPosition,
       kickoffEvent: { dice: total, event: event.nameFr, description: event.description },
     },
     gameLog: [...applied.gameLog, logEntry],
