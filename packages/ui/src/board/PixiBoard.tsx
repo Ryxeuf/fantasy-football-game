@@ -453,8 +453,9 @@ export default function PixiBoard({
                     if (isCurrentTeam && !isSelected && !isSelectedForRepositioning) {
                       g.lineStyle(Math.max(.8, cs * .035), 0xa2eaa5, .85);
                       if (useSpritePath) {
-                        g.moveTo(x - cs * .37, y + cs * .47);
-                        g.lineTo(x + cs * .37, y + cs * .47);
+                        // Side rail stays visible above the cartouche even at fit-to-screen size.
+                        g.moveTo(x - cs * .44, y - cs * .20);
+                        g.lineTo(x - cs * .44, y + cs * .18);
                       } else g.drawCircle(x, y, radius + 1);
                     }
 
