@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import type { ExtendedGameState, Move } from "@bb/game-engine";
 import { API_BASE } from "../../../auth-client";
 import { apiRequest, ApiClientError } from "../../../lib/api-client";
+import { submitMoveHttp } from "./submitMoveHttp";
 import { useGameSocket } from "./useGameSocket";
 import { deriveIsMyTurn } from "./deriveSetupTurn";
 import { computePollDelay } from "./pollDelay";
@@ -363,15 +364,24 @@ export function useGameState(matchId: string): GameStateInfo {
   const revision = revisionOf(state);
   const wsSubmitMove = useCallback(async (move: Move) => {
     try {
-      return await sendMove(move, { requestId: crypto.randomUUID(), expectedRevision: revision });
+      const command = {requestId: crypto.randomUUID(), expectedRevision: revision};
+      // A returning async coach can act before the socket has rejoined.
+      if (matchMode === "async") return await submitMoveHttp(API_BASE,matchId,move,command);
+      return await sendMove(move, command);
     } catch {
       // Both transports failed. Never retry as an unversioned legacy move.
       return { success: false, error: "Envoi incertain. Actualisez le plateau." };
     }
-  }, [sendMove, revision]);
+  }, [sendMove, revision, matchMode, matchId]);
+
+  // A stale summary or socket update must not give control to the wrong side.
+  const decisionCoach = (state as (ExtendedGameState & {asyncDecision?:{coach:string}}) | null)?.asyncDecision?.coach;
+  const snapshotTurn = state && matchMode === "async" && myTeamSide
+    ? state.gamePhase !== "ended" && (decisionCoach ? decisionCoach === myTeamSide : deriveIsMyTurn(state,myTeamSide))
+    : isMyTurn;
 
   return {
-    state, stateSource, matchStatus, matchMode, aiTeamSide, myTeamSide, isMyTurn,
+    state, stateSource, matchStatus, matchMode, aiTeamSide, myTeamSide, isMyTurn: snapshotTurn,
     teamNameA, teamNameB, userName,
     opponentDisconnected, opponentDisconnectedAt,
     turnTimerDeadline, turnTimerSeconds,

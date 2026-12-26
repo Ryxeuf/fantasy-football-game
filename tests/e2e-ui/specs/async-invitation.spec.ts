@@ -130,16 +130,36 @@ test("Versus asynchrone : match complet et reprise sur deux navigateurs sans prÃ
       );
     } else {
       halves.add((await current.root.getAttribute("data-half"))!);
-      if (!moved) {
+      const submit = async (control: import("@playwright/test").Locator) => {
+        const [response] = await Promise.all([
+          page.waitForResponse(
+            (r) =>
+              r.request().method() === "POST" &&
+              new URL(r.url()).pathname.endsWith("/match/" + id + "/move"),
+            { timeout: 15000 },
+          ),
+          control.click({ timeout: 15000 }),
+        ]);
+        if (!response.ok()) throw new Error((await response.text()).slice(0, 300));
+      };
+      const mobilePlayers = page.locator(
+        '[data-testid="coach-player"][data-can-move="true"]',
+      );
+      await expect(
+        page.getByTestId("coach-end").or(mobilePlayers).first(),
+      ).toBeVisible({ timeout: 15000 });
+      if (!moved && (await mobilePlayers.count())) {
         await page
           .locator('[data-testid="coach-player"][data-can-move="true"]')
           .last()
           .click({ timeout: 15000 });
         await page.getByTestId("action-MOVE").first().click({ timeout: 10000 });
-        await click("Confirmer");
+        await submit(
+          page.getByRole("button", { name: "Confirmer", exact: true }),
+        );
         moved = true;
       } else {
-        await page.getByTestId("coach-end").click({ timeout: 15000 });
+        await submit(page.getByTestId("coach-end"));
       }
     }
     await expect(current.root).not.toHaveAttribute("data-revision", rev!, {
