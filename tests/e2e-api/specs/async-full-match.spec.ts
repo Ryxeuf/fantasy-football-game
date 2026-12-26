@@ -93,6 +93,11 @@ describe("E2E API — match amical asynchrone complet", () => {
       const result = unwrap(await post<{ data: { gameState: State; moveCount: number } }>(`${path}/move`, actor, body));
       const retry = unwrap(await post<{ data: typeof result }>(`${path}/move`, actor, body));
       expect(retry).toEqual(result);
+      if (moves === 0) {
+        const stale = await rawPost(`${path}/move`, actor, { ...body, requestId: "alpha-stale-revision" });
+        expect(stale.status).toBe(409);
+        expect((await view(actor)).gameState).toEqual(result.gameState);
+      }
       expect(result.gameState.commandRevision).toBe(lastRevision + 1);
       expect(result.moveCount).toBe(++moves);
     }
