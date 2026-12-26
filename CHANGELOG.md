@@ -1,3 +1,10 @@
+## [1.270.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.269.0...v1.270.0) (2026-12-26)
+
+
+### ✨ Features
+
+* **play:** human tabletop miniatures and stable mobile pitch ([#1114](https://github.com/Ryxeuf/fantasy-football-game/issues/1114)) ([d3c9294](https://github.com/Ryxeuf/fantasy-football-game/commit/d3c9294bdaa4ad9105ac1b0c34a5141362187075))
+
 ## [1.269.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.268.1...v1.269.0) (2026-12-24)
 
 
