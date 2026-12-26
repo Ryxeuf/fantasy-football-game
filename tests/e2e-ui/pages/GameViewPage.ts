@@ -61,6 +61,26 @@ export class GameViewPage {
       .not.toBe("pending");
   }
 
+  /** Acquitte les jets pré-match via les boutons réels, sans contourner le dialogue modal. */
+  async acknowledgeRollSequence(): Promise<void> {
+    const dialog = this.page.locator("dialog[open]");
+    await expect(dialog).toBeVisible({ timeout: 15_000 });
+    const advance = dialog.getByRole("button", { name: /Étape suivante|Retour au terrain/ });
+    // Le dernier bouton clôt le replay ; les étapes précédentes réutilisent
+    // le même libellé et restent désactivées tant que le dé est animé.
+    for (let i = 0; i < 30; i++) {
+      await expect(advance).toBeEnabled();
+      const last = (await advance.textContent())?.includes("Retour au terrain");
+      await advance.click();
+      if (last) {
+        await expect(this.page.getByRole("button", { name: /Revoir les jets/ })).toBeVisible();
+        await expect(dialog).toHaveCount(0);
+        return;
+      }
+    }
+    throw new Error("La séquence de jets pré-match ne se termine pas");
+  }
+
   async openChat(): Promise<void> {
     if (await this.chatToggle.isVisible().catch(() => false)) {
       await this.chatToggle.click();

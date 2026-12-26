@@ -25,7 +25,7 @@ export class ProfilePage {
     this.heading = page.getByRole("heading", { name: /Mon Profil/i });
     this.editButton = page.getByRole("button", { name: /Modifier/i });
     this.cancelButton = page.getByRole("button", { name: /Annuler/i });
-    this.saveButton = page.getByRole("button", { name: /Enregistrer/i });
+    this.saveButton = page.getByTestId("profile-save");
     this.coachNameInput = page.locator('input[required][type="text"]').first();
     this.emailInput = page.locator('input[required][type="email"]');
     this.statsSection = page.getByRole("heading", { name: /Statistiques/i });

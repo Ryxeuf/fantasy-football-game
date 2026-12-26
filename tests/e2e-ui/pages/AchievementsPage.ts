@@ -30,6 +30,8 @@ export class AchievementsPage {
 
   async waitUntilLoaded(): Promise<void> {
     await this.heading.waitFor({ state: "visible", timeout: 15_000 });
+    // Le titre est aussi rendu pendant le chargement : attendre le catalogue.
+    await this.cards.first().waitFor({ state: "visible", timeout: 15_000 });
   }
 
   async unlockedCount(): Promise<number> {

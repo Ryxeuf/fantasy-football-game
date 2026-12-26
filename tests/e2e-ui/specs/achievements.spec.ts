@@ -65,8 +65,7 @@ test.describe("E2E UI — achievements", () => {
     await achievements.unlockedFilter.click();
 
     // Avec le filtre "Debloques" actif, aucune carte ne doit etre rendue.
-    const visible = await achievements.cards.count();
-    expect(visible).toBe(0);
+    await expect(achievements.cards).toHaveCount(0);
   });
 
   test("le filtre Verrouilles affiche bien les cartes verrouillees", async ({
