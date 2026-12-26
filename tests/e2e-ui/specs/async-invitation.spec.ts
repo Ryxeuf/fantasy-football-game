@@ -119,7 +119,10 @@ test("Versus asynchrone : match complet et reprise sur deux navigateurs sans pr√
     } else {
       halves.add((await current.root.getAttribute("data-half"))!);
       if (!moved) {
-        await page.getByTestId("coach-player").last().click({ timeout: 15000 });
+        await page
+          .locator('[data-testid="coach-player"][data-can-move="true"]')
+          .last()
+          .click({ timeout: 15000 });
         await page.getByTestId("action-MOVE").first().click({ timeout: 10000 });
         await click("Confirmer");
         moved = true;

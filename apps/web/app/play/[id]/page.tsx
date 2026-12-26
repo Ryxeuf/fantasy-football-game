@@ -487,7 +487,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
         wsReconnectAttempt={wsReconnectAttempt}
         turnTimerDeadline={turnTimerDeadline ?? undefined}
         turnTimerSeconds={turnTimerSeconds}
-        {...(state?.half > 0 && (!isActiveMatch || isMyTurn) ? { onEndTurn: handleEndTurn } : {})}
+        {...(matchMode !== "async" && state?.half > 0 && (!isActiveMatch || isMyTurn) ? { onEndTurn: handleEndTurn } : {})}
       />
       </div>
       <header className="lg:hidden bg-slate-950 text-white rounded-b-xl px-3 py-2">
@@ -498,7 +498,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
         </div>
         <div className="flex items-center justify-between gap-2 text-xs">
           <span>{state.half ? `Mi-temps ${state.half} · Tour ${state.turn}` : "Avant-match"} · {wsConnected ? "Connecté" : "Reconnexion…"}</span>
-          {state.half > 0 && isMyTurn && !state.preMatch && <button className="rounded bg-amber-400 px-3 py-2 font-bold text-slate-950" disabled={moveSubmitting} onClick={handleEndTurn}>Fin du tour</button>}
+          {matchMode !== "async" && state.half > 0 && isMyTurn && !state.preMatch && <button className="rounded bg-amber-400 px-3 py-2 font-bold text-slate-950" disabled={moveSubmitting} onClick={handleEndTurn}>Fin du tour</button>}
         </div>
       </header>
       <RollTheatre matchId={matchId} side={myTeamSide} state={state as ExtendedGameState} />

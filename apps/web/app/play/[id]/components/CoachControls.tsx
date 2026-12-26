@@ -1,5 +1,6 @@
 import {
   placePlayerInSetup,
+  countTackleZonesAt,
   type ExtendedGameState,
   type Move,
 } from "@bb/game-engine";
@@ -65,7 +66,10 @@ export function CoachControls({
   );
   const player = players.find((p) => p.id === state.selectedPlayerId);
   const available = moves.filter(
-    (m) => "playerId" in m && m.playerId === player?.id && m.type in labels,
+    (m) =>
+      "playerId" in m &&
+      m.playerId === player?.id &&
+      Object.prototype.hasOwnProperty.call(labels, m.type),
   );
   const describe = (m: Move) => {
     const target =
@@ -84,18 +88,12 @@ export function CoachControls({
     chosen?.type === "MOVE" &&
     state.ball?.x === chosen.to.x &&
     state.ball?.y === chosen.to.y;
-  const marked =
-    player &&
-    state.players.some(
-      (p) =>
-        p.team !== player.team &&
-        p.pos.x >= 0 &&
-        !p.stunned &&
-        Math.max(
-          Math.abs(p.pos.x - player.pos.x),
-          Math.abs(p.pos.y - player.pos.y),
-        ) === 1,
-    );
+  const opponent = state.currentPlayer === "A" ? "B" : "A";
+  const marked = player && countTackleZonesAt(state, player.pos, opponent) > 0;
+  const zones =
+    chosen && "to" in chosen
+      ? countTackleZonesAt(state, chosen.to, opponent)
+      : 0;
   return (
     <section
       aria-label="Commandes du coach"
@@ -130,6 +128,9 @@ export function CoachControls({
             key={p.id}
             disabled={busy}
             data-testid="coach-player"
+            data-can-move={moves.some(
+              (m) => m.type === "MOVE" && m.playerId === p.id,
+            )}
             aria-pressed={p.id === player?.id}
             title={p.name}
             className={
@@ -164,6 +165,7 @@ export function CoachControls({
           <span>
             {describe(chosen)}
             {pickup && " · Ramassage"}
+            {zones > 0 && " · Zones de tacle adverses : " + zones}
             {chosen.type === "MOVE" && marked && " · Esquive possible"}
             {chosen.type === "MOVE" && player && player.pm <= 0 && " · Sprint"}
             {chosen.type === "PASS" && " · Passe et réception"}

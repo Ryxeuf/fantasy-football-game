@@ -1,0 +1,138 @@
+import { describe, it, expect, vi } from "vitest";
+import { render, fireEvent, within } from "@testing-library/react";
+import {
+  computeLegalSetupPositions,
+  setup,
+  applyMove,
+  getLegalMoves,
+  makeRNG,
+  type Move,
+  type ExtendedGameState,
+} from "@bb/game-engine";
+import { formation, CoachControls } from "./CoachControls";
+
+function fixture(side: "A" | "B", count: number) {
+  return {
+    height: 15,
+    width: 26,
+    currentPlayer: side,
+    preMatch: {
+      phase: "setup",
+      currentCoach: side,
+      placedPlayers: [],
+      legalSetupPositions: computeLegalSetupPositions(side, 15),
+    },
+    players: Array.from({ length: count }, (_, i) => ({
+      id: String(i),
+      team: side,
+      number: i + 1,
+      name: "Coach " + i,
+      pos: { x: -1, y: -1 },
+      state: "active",
+      pm: 6,
+    })),
+  } as unknown as ExtendedGameState;
+}
+describe("Commandes du coach", () => {
+  for (const side of ["A", "B"] as const)
+    for (const count of [2, 8, 11, 13]) {
+      it("place " + side + " avec " + count + " joueurs disponibles", () => {
+        const state = fixture(side, count);
+        expect(formation(state, side === "A" ? "B" : "A", false)).toBeNull();
+        for (const deep of [false, true]) {
+          const draft = formation(state, side, deep)!;
+          const field = draft.players.filter((p) => p.pos.x >= 0);
+          expect(field).toHaveLength(Math.min(11, count));
+          expect(
+            field.filter((p) => p.pos.x === (side === "A" ? 12 : 13)),
+          ).toHaveLength(Math.min(3, count));
+          expect(new Set(field.map((p) => JSON.stringify(p.pos))).size).toBe(
+            field.length,
+          );
+          expect(state.players.every((p) => p.pos.x === -1)).toBe(true);
+        }
+      });
+    }
+  it("annule une passe puis confirme exactement le coup sélectionné", () => {
+    const state = formation(fixture("A", 11), "A", false)!;
+    state.selectedPlayerId = "0";
+    const play = vi.fn();
+    const pass = { type: "PASS" as const, playerId: "0", targetId: "1" };
+    const screen = render(
+      <CoachControls
+        state={state}
+        moves={[pass]}
+        play={play}
+        select={vi.fn()}
+        busy={false}
+      />,
+    );
+    fireEvent.click(screen.getByTestId("action-PASS"));
+    fireEvent.click(screen.getByText("Annuler"));
+    expect(play).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("action-PASS"));
+    fireEvent.click(screen.getByText("Confirmer"));
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(play).toHaveBeenCalledWith(pass);
+  });
+});
+
+it("confirme le dernier pas du porteur et marque un touchdown dans le moteur", () => {
+  const state = setup() as ExtendedGameState;
+  const carrier = state.players[0];
+  carrier.pos = { x: 24, y: 7 };
+  carrier.hasBall = true;
+  state.ball = undefined;
+  state.selectedPlayerId = carrier.id;
+  const play = vi.fn(async (move: Move) => {
+    const next = applyMove(state, move, makeRNG("04b-touchdown"));
+    expect(next.score.teamA).toBe(1);
+  });
+  const view = render(
+    <CoachControls
+      state={state}
+      moves={getLegalMoves(state)}
+      play={play}
+      select={vi.fn()}
+      busy={false}
+    />,
+  );
+  fireEvent.click(view.getByText("Déplacement · 26, 8"));
+  fireEvent.click(view.getByText("Confirmer"));
+  expect(play).toHaveBeenCalledTimes(1);
+  return play.mock.results[0].value;
+});
+
+it.each(["BLOCK", "BLITZ", "PASS", "HANDOFF", "MOVE"] as const)(
+  "propose et transmet %s depuis la liste du moteur",
+  async (type) => {
+    const state = setup() as ExtendedGameState;
+    const player = state.players[0];
+    state.selectedPlayerId = player.id;
+    state.players[2].pos = { x: type === "BLITZ" ? 13 : 12, y: 7 };
+    player.hasBall = type === "PASS" || type === "HANDOFF";
+    state.ball = player.hasBall ? undefined : { x: 11, y: 8 };
+    const moves = getLegalMoves(state);
+    const play = vi.fn(async (move: Move) => {
+      applyMove(state, move, makeRNG("04b-" + type));
+    });
+    const { container } = render(
+      <CoachControls
+        state={state}
+        moves={moves}
+        play={play}
+        select={vi.fn()}
+        busy={false}
+      />,
+    );
+    const view = within(container);
+    if (type === "MOVE") {
+      fireEvent.click(view.getByText("Déplacement · 12, 9"));
+      expect(view.getByText(/Ramassage.*Esquive/)).toBeTruthy();
+    } else fireEvent.click(view.getAllByTestId("action-" + type)[0]);
+    fireEvent.click(view.getByText("Confirmer"));
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(moves).toContain(play.mock.calls[0][0]);
+    await play.mock.results[0].value;
+  },
+);
