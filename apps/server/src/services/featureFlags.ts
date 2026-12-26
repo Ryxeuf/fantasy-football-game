@@ -18,7 +18,7 @@ const PLAY_OPT_IN = new Set<string>([PLAY_MATCHMAKING_FLAG, PLAY_ADVANCED_FLAG])
  */
 
 /**
- * Clé du flag qui gate toute la partie "Jouer en ligne" du site.
+ * Clé du flag qui gate toute la partie "Jouer en ligne" du site, y compris les maillots.
  * Centralisée ici pour éviter les typos et permettre un usage typé.
  */
 export const ONLINE_PLAY_FLAG = "online_play" as const;
@@ -190,7 +190,7 @@ export interface KnownFlagSpec {
 export const KNOWN_FLAGS: ReadonlyArray<KnownFlagSpec> = [
   {
     key: ONLINE_PLAY_FLAG,
-    description: "Jouer en ligne — matchmaking, leaderboard.",
+    description: "Jouer en ligne — matchmaking, leaderboard, personnalisation des maillots.",
   },
   {
     key: PLAY_MATCHMAKING_FLAG,
