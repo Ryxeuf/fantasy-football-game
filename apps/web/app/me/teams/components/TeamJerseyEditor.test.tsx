@@ -1,15 +1,38 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { FeatureFlagProvider } from "../../../contexts/FeatureFlagContext";
+import { fetchMyFlags } from "../../../lib/featureFlags";
 import { apiRequest } from "../../../lib/api-client";
 import TeamJerseyEditor from "./TeamJerseyEditor";
 
 vi.mock("../../../lib/api-client", () => ({ apiRequest: vi.fn() }));
+vi.mock("../../../lib/featureFlags", () => ({ fetchMyFlags: vi.fn() }));
+
+async function renderWithFlags(element: ReactElement, flags = ["online_play"]) {
+  vi.mocked(fetchMyFlags).mockResolvedValue(flags);
+  await act(async () => { render(<FeatureFlagProvider>{element}</FeatureFlagProvider>); });
+}
 
 describe("TeamJerseyEditor", () => {
   beforeEach(() => vi.resetAllMocks());
+  it.each(["human", "skaven", "goblin"])("hides %s jersey customization without online_play", async (rosterSlug) => {
+    await renderWithFlags(<TeamJerseyEditor teamId="team-1" rosterSlug={rosterSlug} initialPrimary="#112233" initialSecondary="#445566" />, ["dice_themes"]);
+    expect(screen.queryByTestId("team-jersey-editor")).toBeNull();
+    expect(apiRequest).not.toHaveBeenCalled();
+  });
+  it("stays hidden while permissions are loading or when the provider is absent", () => {
+    vi.mocked(fetchMyFlags).mockReturnValue(new Promise<string[]>(() => {}));
+    const view = render(<FeatureFlagProvider><TeamJerseyEditor teamId="team-1" /></FeatureFlagProvider>);
+    expect(screen.queryByTestId("team-jersey-editor")).toBeNull();
+    view.unmount();
+    render(<TeamJerseyEditor teamId="team-1" />);
+    expect(screen.queryByTestId("team-jersey-editor")).toBeNull();
+    expect(apiRequest).not.toHaveBeenCalled();
+  });
   it("previews a role and saves both chosen colors", async () => {
     vi.mocked(apiRequest).mockResolvedValue({ team: { jerseyPrimary: "#ff0000", jerseySecondary: "#123456" } });
-    render(<TeamJerseyEditor teamId="team-1" initialPrimary="#112233" initialSecondary="#123456" />);
+    await renderWithFlags(<TeamJerseyEditor teamId="team-1" initialPrimary="#112233" initialSecondary="#123456" />);
     const save = screen.getByRole("button", { name: "Enregistrer le maillot" });
     expect((save as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "4" } });
@@ -20,8 +43,8 @@ describe("TeamJerseyEditor", () => {
     expect((await screen.findByRole("status")).textContent).toContain("Maillot enregistré");
   });
   it.each([["skaven", "4", "Rat Ogre", 5], ["goblin", "7", "Troll entraîné", 8]] as const)(
-    "previews all %s roles from its own atlas", (rosterSlug, role, label, count) => {
-      render(<TeamJerseyEditor teamId="team-1" rosterSlug={rosterSlug} />);
+    "previews all %s roles from its own atlas", async (rosterSlug, role, label, count) => {
+      await renderWithFlags(<TeamJerseyEditor teamId="team-1" rosterSlug={rosterSlug} />);
       expect(screen.getAllByRole("option")).toHaveLength(count);
       fireEvent.change(screen.getByRole("combobox"), { target: { value: role } });
       const preview = screen.getByRole("img", { name: `Aperçu du maillot : ${label}` });
@@ -29,13 +52,13 @@ describe("TeamJerseyEditor", () => {
       expect(preview.style.backgroundSize).toBe(`${count * 100}% 100%`);
     },
   );
-  it("does not offer an editor for a roster with no miniature pack", () => {
-    render(<TeamJerseyEditor teamId="team-1" rosterSlug="dwarf" />);
+  it("does not offer an editor for a roster with no miniature pack", async () => {
+    await renderWithFlags(<TeamJerseyEditor teamId="team-1" rosterSlug="dwarf" />);
     expect(screen.queryByTestId("team-jersey-editor")).toBeNull();
   });
   it("resets persisted colors", async () => {
     vi.mocked(apiRequest).mockResolvedValue({ team: { jerseyPrimary: null, jerseySecondary: null } });
-    render(<TeamJerseyEditor teamId="team-1" initialPrimary="#112233" initialSecondary="#445566" />);
+    await renderWithFlags(<TeamJerseyEditor teamId="team-1" initialPrimary="#112233" initialSecondary="#445566" />);
     fireEvent.click(screen.getByRole("button", { name: "Rétablir les couleurs par défaut" }));
     await waitFor(() => expect(apiRequest).toHaveBeenCalledWith("/team/team-1/jersey", expect.objectContaining({ body: JSON.stringify({ primary: null, secondary: null }) })));
     expect((await screen.findByRole("status")).textContent).toContain("Maillot enregistré");

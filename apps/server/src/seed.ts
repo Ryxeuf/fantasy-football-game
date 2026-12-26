@@ -1092,12 +1092,12 @@ async function main() {
     where: { key: ONLINE_PLAY_FLAG },
     update: {
       description:
-        "Active la partie 'Jouer en ligne' du site (matchmaking, match en ligne, lobby, spectate).",
+        "Active la partie 'Jouer en ligne' du site (matchmaking, match en ligne, lobby, spectate, personnalisation des maillots).",
     },
     create: {
       key: ONLINE_PLAY_FLAG,
       description:
-        "Active la partie 'Jouer en ligne' du site (matchmaking, match en ligne, lobby, spectate).",
+        "Active la partie 'Jouer en ligne' du site (matchmaking, match en ligne, lobby, spectate, personnalisation des maillots).",
       enabled: false,
     },
   });

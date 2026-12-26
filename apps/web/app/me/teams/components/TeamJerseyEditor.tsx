@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { getTeamColors, getTeamSpriteManifest, getTabletopMiniatureRoles } from "@bb/game-engine";
 import { apiRequest } from "../../../lib/api-client";
+import { useFeatureFlagOrOff } from "../../../hooks/useFeatureFlag";
+import { ONLINE_PLAY_FLAG } from "../../../lib/featureFlagKeys";
 
 const hex = (color: number) => "#" + color.toString(16).padStart(6, "0");
 
@@ -33,7 +35,13 @@ function MiniaturePreview({ rosterSlug, role, primary, secondary }: { rosterSlug
   );
 }
 
-export default function TeamJerseyEditor({ teamId, rosterSlug = "human", initialPrimary, initialSecondary }: Props) {
+export default function TeamJerseyEditor(props: Props) {
+  // The jersey palette is exclusively an online-play customization.
+  const enabled = useFeatureFlagOrOff(ONLINE_PLAY_FLAG);
+  return enabled ? <TeamJerseyForm {...props} /> : null;
+}
+
+function TeamJerseyForm({ teamId, rosterSlug = "human", initialPrimary, initialSecondary }: Props) {
   const roles = getTabletopMiniatureRoles(rosterSlug);
   const defaults = getTeamColors(rosterSlug);
   const defaultPrimary = hex(defaults.primary);

@@ -1,5 +1,7 @@
 import { Router } from "express";
 import { authUser } from "../middleware/authUser";
+import { requireFeatureFlag } from "../middleware/requireFeatureFlag";
+import { ONLINE_PLAY_FLAG } from "../services/featureFlags";
 import { rejectDeletedTeamWrite } from "../middleware/rejectDeletedTeamWrite";
 import { validate, validateQuery } from "../middleware/validate";
 import {
@@ -194,7 +196,13 @@ import {
   handleDeleteTeamLogo as handleDeleteTeamLogoImpl,
 } from './team-logo-handlers';
 
-router.patch("/:id/jersey", authUser, validate(updateTeamJerseySchema), handleUpdateTeamJersey);
+router.patch(
+  "/:id/jersey",
+  authUser,
+  requireFeatureFlag(ONLINE_PLAY_FLAG),
+  validate(updateTeamJerseySchema),
+  handleUpdateTeamJersey,
+);
 router.post("/:id/logo", authUser, parseRawLogo, handleUploadTeamLogoImpl);
 router.delete("/:id/logo", authUser, handleDeleteTeamLogoImpl);
 
