@@ -19,6 +19,7 @@ import {
   getDisplayName,
   getRerollCost,
   SURCHARGE_PER_ADVANCEMENT,
+  isTabletopMiniatureRoster,
 } from "@bb/game-engine";
 import { buildTeamPlayerCardData, encodeCardPayload } from "../../../lib/player-card/card-model";
 import { resolvePlayerCareer } from "../../../lib/player-career";
@@ -622,8 +623,8 @@ export default function TeamDetailPage() {
           onChange={refetchTeam}
         />
       ) : null}
-      {id && team?.roster === "human" && !isDeleted ? (
-        <TeamJerseyEditor key={id} teamId={id} initialPrimary={team.jerseyPrimary} initialSecondary={team.jerseySecondary} />
+      {id && team && isTabletopMiniatureRoster(team.roster) && !isDeleted ? (
+        <TeamJerseyEditor key={id} teamId={id} rosterSlug={team.roster} initialPrimary={team.jerseyPrimary} initialSecondary={team.jerseySecondary} />
       ) : null}
       {id && team && !isDeleted ? (
         <TeamShareToggle

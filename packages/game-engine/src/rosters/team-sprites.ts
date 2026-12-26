@@ -1,24 +1,7 @@
 /**
- * Team sprite manifest registry — H.6 sprite sheets sub-task 4/5.
- *
- * Goal of this sub-task:
- *   Provide the *architecture* for per-roster sprite sheets without yet
- *   shipping any PNG assets. The renderer can then query this registry to
- *   decide whether to draw a tinted Pixi.Sprite (sub-task 5/5, once atlases
- *   are shipped) or fall back to the current circle Graphics path (today).
- *
- * Design choices:
- *   - pure, side-effect free so it is trivially unit-testable and usable from
- *     both the server (asset preflight) and the browser (renderer).
- *   - unregistered rosters keep the circle fallback. The human pilot ships real layered assets.
- *   - structural `isTeamSpriteManifest` type guard so callers can safely
- *     validate manifests loaded from JSON / Prisma / user overrides.
- *
- * Follow-up (sub-task 5/5):
- *   - ship PNG atlases under `apps/web/public/images/team-sprites/<slug>.png`
- *   - populate `TEAM_SPRITE_MANIFESTS` with the matching frame rectangles
- *   - teach `PixiBoard` to load atlases via `@pixi/assets` and draw
- *     `Pixi.Sprite` instances tinted via `getTeamColors(slug).primary`
+ * Original NuffleArena tabletop miniature atlas registry.
+ * Layered packs contain a neutral base and two independent tint masks.
+ * Unregistered rosters and unknown positions keep the existing token fallback.
  */
 
 /**
@@ -56,22 +39,79 @@ export interface TeamSpriteManifest {
 }
 
 /**
- * Roster slug → sprite manifest. Only the human pilot ships an atlas initially.
+ * Roster slug → sprite manifest. Human, Skaven and Goblin packs ship layered atlases.
  *
  * Exported as a mutable record to allow the renderer (or tests) to register
  * manifests dynamically, e.g. for storybook fixtures or A/B experiments.
  */
-const humanFrames = Object.fromEntries(
-  ["lineman", "thrower", "catcher", "blitzer", "ogre"].map((role, i) => [role, { x: i * 160, y: 0, w: 160, h: 160 }]),
-);
-export const TEAM_SPRITE_MANIFESTS: Record<string, TeamSpriteManifest> = {
-  human: {
-    atlasUrl: "/images/team-sprites/human-base.webp",
-    primaryMaskUrl: "/images/team-sprites/human-primary.webp",
-    secondaryMaskUrl: "/images/team-sprites/human-secondary.webp",
-    frames: { ...humanFrames, idle: humanFrames.lineman },
-  },
+export interface TabletopMiniatureRole {
+  readonly frame: string;
+  readonly label: string;
+  readonly aliases: readonly string[];
+}
+export const TABLETOP_MINIATURE_ROSTERS = ["human", "skaven", "goblin"] as const;
+type TabletopRoster = typeof TABLETOP_MINIATURE_ROSTERS[number];
+
+/** Ordered to match the horizontal 160px sprite atlas for each roster. */
+const TABLETOP_ROLES: Record<TabletopRoster, readonly TabletopMiniatureRole[]> = {
+  human: [
+    { frame: "lineman", label: "Trois-quart", aliases: ["human_human_lineman", "human_trois_quart", "human_lineman", "Human Linemen", "Human Lineman", "Trois-quart", "Lineman", "Line man"] },
+    { frame: "thrower", label: "Lanceur", aliases: ["human_thrower", "human_lanceur", "Thrower", "Lanceur"] },
+    { frame: "catcher", label: "Receveur", aliases: ["human_catcher", "human_receveur", "Catcher", "Receveur"] },
+    { frame: "blitzer", label: "Blitzer", aliases: ["human_blitzer", "Blitzer"] },
+    { frame: "ogre", label: "Ogre", aliases: ["human_ogre", "Ogre"] },
+  ],
+  skaven: [
+    { frame: "lineman", label: "Rat des clans", aliases: ["skaven_lineman", "skaven_rat_des_clans_skaven", "Lineman", "Rat des clans Skaven", "Rat des clans", "Skaven Clanrat", "Clanrat"] },
+    { frame: "thrower", label: "Lanceur", aliases: ["skaven_thrower", "skaven_lanceur_skaven", "Thrower", "Skaven Thrower", "Lanceur Skaven", "Lanceur"] },
+    { frame: "blitzer", label: "Blitzer", aliases: ["skaven_blitzer", "skaven_blitzer_skaven", "Blitzer", "Skaven Blitzer", "Blitzer Skaven"] },
+    { frame: "gutter_runner", label: "Coureur d'égouts", aliases: ["skaven_gutter_runner", "skaven_coureur_d_egouts", "Gutter Runner", "Gutter", "Coureur d'Égouts"] },
+    { frame: "rat_ogre", label: "Rat Ogre", aliases: ["skaven_rat_ogre", "Rat Ogre", "Ratogre"] },
+  ],
+  goblin: [
+    { frame: "lineman", label: "Trois-quart Gobelin", aliases: ["goblin_lineman", "goblin_gobelin", "Goblin Linemen", "Goblin Lineman", "Goblin", "Gobelin", "Trois-quart Gobelin", "Lineman"] },
+    { frame: "bomma", label: "Bomba", aliases: ["goblin_bomma", "goblin_bomba", "Bomma", "Bomba", "Bombardier"] },
+    { frame: "looney", label: "Cinglé", aliases: ["goblin_looney", "goblin_cingle", "Looney", "Cinglé"] },
+    { frame: "fanatic", label: "Fanatique", aliases: ["goblin_fanatic", "goblin_fanatique", "Fanatic", "Fanatique"] },
+    { frame: "pogoer", label: "Échassier à ressort", aliases: ["goblin_pogoer", "goblin_echassier_a_ressort", "Pogoer", "Échassier à ressort"] },
+    { frame: "ooligan", label: "Ouligan", aliases: ["goblin_ooligan", "goblin_ouligan", "Ooligan", "'Ooligan", "Ouligan'"] },
+    { frame: "doom_diver", label: "Plongeur de la Mort", aliases: ["goblin_doom_diver", "goblin_plongeur_de_la_mort", "Doom Diver", "Plongeur de la Mort"] },
+    { frame: "trained_troll", label: "Troll entraîné", aliases: ["goblin_trained_troll", "goblin_troll_entraine", "Trained Troll", "Troll entrainé", "Troll"] },
+  ],
 };
+
+export function isTabletopMiniatureRoster(rosterSlug: string | null | undefined): rosterSlug is TabletopRoster {
+  return TABLETOP_MINIATURE_ROSTERS.some(slug => slug === rosterSlug);
+}
+
+export function getTabletopMiniatureRoles(rosterSlug: string | null | undefined): readonly TabletopMiniatureRole[] {
+  return isTabletopMiniatureRoster(rosterSlug) ? TABLETOP_ROLES[rosterSlug] : [];
+}
+
+function normalizePosition(value: string): string {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+/** Match a known roster position only; star players and unknown positions retain the token fallback. */
+export function resolveTabletopMiniatureFrame(rosterSlug: string | undefined, position: string): string | undefined {
+  const name = normalizePosition(position);
+  return getTabletopMiniatureRoles(rosterSlug).find(role =>
+    role.aliases.some(alias => normalizePosition(alias) === name),
+  )?.frame;
+}
+
+export const TEAM_SPRITE_MANIFESTS: Record<string, TeamSpriteManifest> = Object.fromEntries(
+  TABLETOP_MINIATURE_ROSTERS.map(slug => {
+    const roles = TABLETOP_ROLES[slug];
+    const frames = Object.fromEntries(roles.map((role, i) => [role.frame, { x: i * 160, y: 0, w: 160, h: 160 }]));
+    return [slug, {
+      atlasUrl: `/images/team-sprites/${slug}-base.webp`,
+      primaryMaskUrl: `/images/team-sprites/${slug}-primary.webp`,
+      secondaryMaskUrl: `/images/team-sprites/${slug}-secondary.webp`,
+      frames: { ...frames, idle: frames[roles[0].frame] },
+    }];
+  }),
+);
 
 /**
  * Structural type guard for {@link TeamSpriteManifest}. Accepts any value

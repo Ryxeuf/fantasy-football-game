@@ -1,0 +1,18 @@
+# Figurines personnalisables du plateau
+
+Les packs humains, skavens et gobelins utilisent une planche neutre et deux masques WebP indépendants (maillot et détails d'armure). Les illustrations sont des créations originales du projet. Les accessoires, peaux, fourrures et socles ne sont pas teintés.
+
+## Format et extension
+
+- Un atlas horizontal par couche, une cellule de 160 × 160 pixels par poste, même ordre dans les trois couches.
+- Les rôles, libellés, alias de postes et rectangles sont définis dans `packages/game-engine/src/rosters/team-sprites.ts`. Les alias couvrent les slugs et noms portés par les deux référentiels de positions. Ce registre est uniquement visuel et ne modifie pas les règles ni les rosters en base.
+- Les noms et numéros sont rendus dynamiquement sur le plateau ; ils ne sont pas incorporés aux fichiers d'illustration.
+- Les figurines à terre ou sonnées réutilisent la pose existante par rotation. Un poste non représenté ou un chargement d'atlas échoué conserve les pions de secours.
+- La palette est enregistrée sur l'équipe et figée dans le snapshot d'un nouveau match. Aucune opération d'achat ni règle de jeu ne change.
+
+## Packs
+
+- Skavens : rat des clans, lanceur, blitzer, coureur d'égouts, rat ogre.
+- Gobelins : trois-quart, bomba, cinglé, fanatique, échassier à ressort, ouligan, plongeur de la mort, troll entraîné.
+
+Pour un nouveau pack, ajouter les trois fichiers, les alias du référentiel et l'entrée du registre, puis tester le chargement, l'éditeur de maillot, la position inconnue et les états couchés. Tester les palettes opposées et les matchs miroir sur téléphone et desktop.

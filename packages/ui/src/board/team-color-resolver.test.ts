@@ -372,7 +372,7 @@ describe("Regle: resolveTeamSpriteManifest (H.6 sprite sheets - sub-task 4)", ()
 
     it("returns null when the roster slug has no registered sprite", () => {
       expect(
-        resolveTeamSpriteManifest(makePlayer("A"), { teamA: "skaven" }),
+        resolveTeamSpriteManifest(makePlayer("A"), { teamA: "dwarf" }),
       ).toBeNull();
     });
 
@@ -450,7 +450,7 @@ describe("Regle: shouldUseTeamSprite (H.6 sprite sheets - sub-task 4)", () => {
   });
 
   it("returns false when the roster slug has no registered sprite", () => {
-    expect(shouldUseTeamSprite(makePlayer("A"), { teamA: "skaven" })).toBe(
+    expect(shouldUseTeamSprite(makePlayer("A"), { teamA: "dwarf" })).toBe(
       false,
     );
   });
@@ -489,17 +489,17 @@ describe("Regle: shouldUseTeamSprite (H.6 sprite sheets - sub-task 4)", () => {
     }
   });
 
-  it("keeps the human miniature for prone or stunned players", () => {
-    expect(shouldUseTeamSprite(makePlayer("A", true), { teamA: "human" })).toBe(true);
-    expect(resolveTeamSpriteManifest(makePlayer("A", true), { teamA: "human" })?.atlasUrl).toContain("human-base");
+  it.each(["human", "skaven", "goblin"])("keeps the %s miniature for prone or stunned players", roster => {
+    expect(shouldUseTeamSprite(makePlayer("A", true), { teamA: roster })).toBe(true);
+    expect(resolveTeamSpriteManifest(makePlayer("A", true), { teamA: roster })?.atlasUrl).toContain(roster + "-base");
   });
 
-  it("uses the registered human atlas and preserves all other roster fallbacks", () => {
+  it("uses all three registered atlases and preserves other roster fallbacks", () => {
     for (const slug of Object.keys(ROSTER_COLORS)) {
       expect(
         shouldUseTeamSprite(makePlayer("A"), { teamA: slug }),
         `unexpected sprite path for "${slug}"`,
-      ).toBe(slug === "human");
+      ).toBe(["human", "skaven", "goblin"].includes(slug));
     }
   });
 });

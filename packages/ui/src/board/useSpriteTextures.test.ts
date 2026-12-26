@@ -38,8 +38,13 @@ describe("Regle: buildSpriteLoadPlan (H.6 sprite sheets - sub-task 5)", () => {
 
   it("returns empty plan when rosters have no registered sprites", () => {
     expect(
-      buildSpriteLoadPlan({ teamA: "skaven", teamB: "dwarf" }),
+      buildSpriteLoadPlan({ teamA: "orc", teamB: "dwarf" }),
     ).toEqual([]);
+  });
+
+  it("loads both new packs and deduplicates a mirror match", () => {
+    expect(buildSpriteLoadPlan({ teamA: "skaven", teamB: "goblin" }).map(entry => entry.slug)).toEqual(["skaven", "goblin"]);
+    expect(buildSpriteLoadPlan({ teamA: "goblin", teamB: "goblin" })).toHaveLength(1);
   });
 
   it("includes only rosters that have registered sprite manifests", () => {

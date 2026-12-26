@@ -87,6 +87,11 @@ export {
 // Export du registry de sprite manifests (H.6 — sub-task 4/5)
 export {
   TEAM_SPRITE_MANIFESTS,
+  TABLETOP_MINIATURE_ROSTERS,
+  getTabletopMiniatureRoles,
+  isTabletopMiniatureRoster,
+  resolveTabletopMiniatureFrame,
+  type TabletopMiniatureRole,
   getTeamSpriteManifest,
   hasTeamSprite,
   isTeamSpriteManifest,

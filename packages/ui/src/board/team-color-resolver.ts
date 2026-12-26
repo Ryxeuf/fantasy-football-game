@@ -9,6 +9,7 @@
 import {
   getTeamColors,
   getTeamSpriteManifest,
+  isTabletopMiniatureRoster,
   type TeamColors,
   type TeamSpriteManifest,
 } from "@bb/game-engine";
@@ -129,7 +130,7 @@ export function resolveTeamOutlineColor(
  * and the future Pixi.Sprite + tint path.
  *
  * Resolution order:
- *   1. grounded humans reuse their layered miniature; other grounded rosters keep the fallback
+ *   1. grounded tabletop teams reuse their layered miniature; other grounded rosters keep the fallback
  *   2. `teamRosters[team]` → `getTeamSpriteManifest(slug)`
  *   3. `null` when no roster slug is available (legacy red/blue fallback)
  */
@@ -138,7 +139,7 @@ export function resolveTeamSpriteManifest(
   teamRosters?: TeamRostersMap,
 ): TeamSpriteManifest | null {
   const rosterSlug = player.team === "A" ? teamRosters?.teamA : teamRosters?.teamB;
-  if (player.stunned && rosterSlug !== "human") return null;
+  if (player.stunned && !isTabletopMiniatureRoster(rosterSlug)) return null;
   return getTeamSpriteManifest(rosterSlug);
 }
 

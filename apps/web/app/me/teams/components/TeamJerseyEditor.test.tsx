@@ -19,6 +19,20 @@ describe("TeamJerseyEditor", () => {
     await waitFor(() => expect(apiRequest).toHaveBeenCalledWith("/team/team-1/jersey", expect.objectContaining({ method: "PATCH", body: JSON.stringify({ primary: "#ff0000", secondary: "#123456" }) })));
     expect((await screen.findByRole("status")).textContent).toContain("Maillot enregistré");
   });
+  it.each([["skaven", "4", "Rat Ogre", 5], ["goblin", "7", "Troll entraîné", 8]] as const)(
+    "previews all %s roles from its own atlas", (rosterSlug, role, label, count) => {
+      render(<TeamJerseyEditor teamId="team-1" rosterSlug={rosterSlug} />);
+      expect(screen.getAllByRole("option")).toHaveLength(count);
+      fireEvent.change(screen.getByRole("combobox"), { target: { value: role } });
+      const preview = screen.getByRole("img", { name: `Aperçu du maillot : ${label}` });
+      expect(preview.style.backgroundImage).toContain(rosterSlug + "-base.webp");
+      expect(preview.style.backgroundSize).toBe(`${count * 100}% 100%`);
+    },
+  );
+  it("does not offer an editor for a roster with no miniature pack", () => {
+    render(<TeamJerseyEditor teamId="team-1" rosterSlug="dwarf" />);
+    expect(screen.queryByTestId("team-jersey-editor")).toBeNull();
+  });
   it("resets persisted colors", async () => {
     vi.mocked(apiRequest).mockResolvedValue({ team: { jerseyPrimary: null, jerseySecondary: null } });
     render(<TeamJerseyEditor teamId="team-1" initialPrimary="#112233" initialSecondary="#445566" />);
