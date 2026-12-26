@@ -20,7 +20,8 @@ export function deriveIsMyTurn(
   const phase = state.preMatch?.phase;
 
   // Setup and kickoff phases: currentCoach is the acting player
-  if (phase === "setup" || phase === "kickoff-sequence") {
+  if (phase === "kickoff-sequence") return (state.preMatch.kickingTeam ?? state.preMatch.currentCoach) === myTeamSide;
+  if (phase === "setup") {
     return state.preMatch.currentCoach === myTeamSide;
   }
 

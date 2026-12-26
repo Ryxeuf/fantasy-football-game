@@ -21,6 +21,9 @@ import { type ExtendedGameState } from "@bb/game-engine";
 interface KickoffSequencePanelProps {
   state: ExtendedGameState;
   myTeamSide: "A" | "B" | null;
+  busy?: boolean;
+  error?: string | null;
+  allowOtherCoach?: boolean;
   onCalculateDeviation: () => void | Promise<void>;
   onResolveKickoffEvent: () => void | Promise<void>;
 }
@@ -28,82 +31,30 @@ interface KickoffSequencePanelProps {
 export function KickoffSequencePanel({
   state,
   myTeamSide,
+  busy = false, error, allowOtherCoach = false,
   onCalculateDeviation,
   onResolveKickoffEvent,
 }: KickoffSequencePanelProps) {
+  const pre = state.preMatch;
+  const kicking = pre?.kickingTeam;
+  const mine = myTeamSide === kicking && !!myTeamSide;
+  const step = pre?.kickoffStep;
+  const kicker = kicking === "A" ? state.teamNames.teamA : state.teamNames.teamB;
+  const canRoll = mine || (allowOtherCoach && !!myTeamSide);
   return (
-    <div className="space-y-3">
-      <div className="text-lg font-bold text-green-600 mb-1">Sequence de Kickoff</div>
-
-      {state.preMatch?.kickoffStep === "place-ball" && (
-        <div>
-          <p className="text-sm text-gray-600 mb-2">
-            L&apos;equipe qui frappe doit placer le ballon dans la moitie adverse
-            {state.preMatch?.receivingTeam && (
-              <>
-                {" "}(zone de{" "}
-                <span className="font-semibold text-green-700">
-                  {state.preMatch.receivingTeam === "A"
-                    ? state.teamNames.teamA
-                    : state.teamNames.teamB}
-                </span>
-                )
-              </>
-            )}
-            .
-          </p>
-          {myTeamSide === state.preMatch?.kickingTeam ? (
-            <p className="text-sm font-semibold text-blue-600">
-              Cliquez sur une case de la moitie adverse pour placer le ballon.
-            </p>
-          ) : (
-            <div className="space-y-2">
-              <div className="flex items-center justify-center gap-2 text-sm text-gray-500">
-                <span className="inline-block w-4 h-4 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" />
-                En attente du placement du ballon par l&apos;adversaire...
-              </div>
-              <button
-                type="button"
-                onClick={() => window.location.reload()}
-                className="text-xs text-gray-500 underline hover:text-gray-700"
-              >
-                Rien ne se passe ? Rafraichir la page
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-
-      {state.preMatch?.kickoffStep === "kick-deviation" && (
-        <div>
-          <p className="text-sm text-gray-600 mb-2">Calcul de la deviation du ballon...</p>
-          <button
-            onClick={onCalculateDeviation}
-            className="px-4 py-2 bg-nuffle-gold hover:bg-nuffle-gold/90 text-nuffle-anthracite font-semibold rounded-lg shadow transition-all"
-          >
-            Calculer la deviation
-          </button>
-        </div>
-      )}
-
-      {state.preMatch?.kickoffStep === "kickoff-event" && (
-        <div>
-          <p className="text-sm text-gray-600 mb-2">Resolution de l&apos;evenement de kickoff...</p>
-          <button
-            onClick={onResolveKickoffEvent}
-            className="px-4 py-2 bg-nuffle-gold hover:bg-nuffle-gold/90 text-nuffle-anthracite font-semibold rounded-lg shadow transition-all"
-          >
-            Resoudre l&apos;evenement
-          </button>
-        </div>
-      )}
-
-      {!state.preMatch?.kickoffStep && (
-        <div className="flex items-center justify-center gap-2 text-sm text-gray-500">
-          <span className="inline-block w-4 h-4 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" />
-          Preparation du kickoff...
-        </div>
-      )}
-    </div>
+    <section aria-label="Coup d’envoi" className="space-y-3 rounded-xl bg-slate-950 p-4 text-white">
+      <h2 className="font-heading text-lg font-bold text-amber-300">Coup d’envoi · {step === "place-ball" ? "1" : step === "kick-deviation" ? "2" : "3"}/3</h2>
+      {step === "place-ball" ? (
+        <p>{mine ? "Touchez une case éclairée dans la moitié adverse, même occupée, pour placer le ballon." : `${kicker} doit placer le ballon. Vous n’avez rien à faire pour le moment.`}</p>
+      ) : step === "kick-deviation" ? (
+        <><p>Ballon placé. Lancez le D8 de direction et le D6 de distance.</p>
+        {canRoll ? <button type="button" disabled={busy} onClick={onCalculateDeviation} className="w-full rounded-lg bg-amber-400 p-3 font-bold text-slate-950 disabled:opacity-50">Lancer la déviation</button> : <p>En attente de {kicker}…</p>}</>
+      ) : step === "kickoff-event" ? (
+        <><p>Déviation terminée. Lancez les 2D6 de l’événement.</p>
+        {canRoll ? <button type="button" disabled={busy} onClick={onResolveKickoffEvent} className="w-full rounded-lg bg-amber-400 p-3 font-bold text-slate-950 disabled:opacity-50">Lancer l’événement</button> : <p>En attente de {kicker}…</p>}</>
+      ) : <p>Préparation du coup d’envoi…</p>}
+      {busy && <p aria-live="polite">Enregistrement…</p>}
+      {error && <p role="alert" className="text-red-300">{error}</p>}
+    </section>
   );
 }

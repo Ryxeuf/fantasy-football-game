@@ -1,7 +1,6 @@
 "use client";
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { ExtendedGameState, Move } from "@bb/game-engine";
-import { setupPreMatchWithTeams } from "@bb/game-engine";
 import { API_BASE } from "../../../auth-client";
 import { apiRequest, ApiClientError } from "../../../lib/api-client";
 import { useGameSocket } from "./useGameSocket";
@@ -31,6 +30,8 @@ export interface GameStateInfo {
   state: ExtendedGameState | null;
   stateSource: "server" | "fallback" | null;
   matchStatus: string | null;
+  matchMode: string | null;
+  aiTeamSide: "A" | "B" | null;
   myTeamSide: "A" | "B" | null;
   isMyTurn: boolean;
   teamNameA: string | undefined;
@@ -71,6 +72,8 @@ export function useGameState(matchId: string): GameStateInfo {
   }, []);
   const [stateSource, setStateSource] = useState<"server" | "fallback" | null>(null);
   const [matchStatus, setMatchStatus] = useState<string | null>(null);
+  const [matchMode, setMatchMode] = useState<string | null>(null);
+  const [aiTeamSide, setAiTeamSide] = useState<"A" | "B" | null>(null);
   const [myTeamSide, setMyTeamSide] = useState<"A" | "B" | null>(null);
   const [isMyTurn, setIsMyTurn] = useState(false);
   const [teamNameA, setTeamNameA] = useState<string | undefined>(undefined);
@@ -214,6 +217,8 @@ export function useGameState(matchId: string): GameStateInfo {
         const data = await apiRequest<{
           gameState?: unknown;
           matchStatus?: string;
+          matchMode?: string;
+          aiTeamSide?: "A" | "B" | null;
           myTeamSide?: "A" | "B";
           isMyTurn?: boolean;
         }>(`/match/${matchId}/state`);
@@ -221,6 +226,8 @@ export function useGameState(matchId: string): GameStateInfo {
           setState(normalizeState(data.gameState));
           setStateSource("server");
           if (data.matchStatus) setMatchStatus(data.matchStatus);
+          if (data.matchMode) setMatchMode(data.matchMode);
+          if (data.aiTeamSide !== undefined) setAiTeamSide(data.aiTeamSide);
           if (data.myTeamSide) setMyTeamSide(data.myTeamSide);
           if (typeof data.isMyTurn === "boolean") setIsMyTurn(data.isMyTurn);
           initialLoadDone.current = true;
@@ -228,36 +235,8 @@ export function useGameState(matchId: string): GameStateInfo {
         }
       } catch {}
 
-      // Fallback
-      try {
-        const token = localStorage.getItem("auth_token");
-        if (!token) {
-          setState(setupPreMatchWithTeams([], [], "Équipe Locale", "Équipe Visiteuse"));
-          setStateSource("fallback");
-          initialLoadDone.current = true;
-          return;
-        }
-        const teamsData = await apiRequest<{
-          teamA?: { teamName?: string; players?: unknown[] };
-          teamB?: { teamName?: string; players?: unknown[] };
-          local?: { teamName?: string; players?: unknown[] };
-          visitor?: { teamName?: string; players?: unknown[] };
-        }>(`/match/${matchId}/teams`);
-        if (teamsData.teamA || (teamsData.local && teamsData.visitor)) {
-          const a = teamsData.teamA || teamsData.local;
-          const b = teamsData.teamB || teamsData.visitor;
-          setState(normalizeState(
-            setupPreMatchWithTeams((a as any)?.players || [], (b as any)?.players || [], teamNameA || (a as any)?.teamName || "Équipe Locale", teamNameB || (b as any)?.teamName || "Équipe Visiteuse")
-          ));
-          setStateSource("fallback");
-          initialLoadDone.current = true;
-          return;
-        }
-      } catch {}
-
-      setState(setupPreMatchWithTeams([], [], teamNameA || "Équipe Locale", teamNameB || "Équipe Visiteuse"));
-      setStateSource("fallback");
-      initialLoadDone.current = true;
+      // This is an online match. A failed state request must not create
+      // a playable synthetic match; polling reconnects to the saved state.
     })();
   }, [matchId, teamNameA, teamNameB]);
 
@@ -338,6 +317,8 @@ export function useGameState(matchId: string): GameStateInfo {
         const data = await apiRequest<{
           gameState?: unknown;
           matchStatus?: string;
+          matchMode?: string;
+          aiTeamSide?: "A" | "B" | null;
           myTeamSide?: "A" | "B";
           isMyTurn?: boolean;
         }>(`/match/${matchId}/state`);
@@ -345,6 +326,8 @@ export function useGameState(matchId: string): GameStateInfo {
           setState(normalizeState(data.gameState));
           setStateSource("server");
           if (data.matchStatus) setMatchStatus(data.matchStatus);
+          if (data.matchMode) setMatchMode(data.matchMode);
+          if (data.aiTeamSide !== undefined) setAiTeamSide(data.aiTeamSide);
           if (data.myTeamSide) setMyTeamSide(data.myTeamSide);
           if (typeof data.isMyTurn === "boolean") setIsMyTurn(data.isMyTurn);
         }
@@ -428,7 +411,7 @@ export function useGameState(matchId: string): GameStateInfo {
   }, [sendMove, revision]);
 
   return {
-    state, stateSource, matchStatus, myTeamSide, isMyTurn,
+    state, stateSource, matchStatus, matchMode, aiTeamSide, myTeamSide, isMyTurn,
     teamNameA, teamNameB, userName,
     opponentDisconnected, opponentDisconnectedAt,
     turnTimerDeadline, turnTimerSeconds,

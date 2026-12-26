@@ -28,6 +28,7 @@ import { RollTheatre } from "./components/RollTheatre";
 import PreMatchSummary from "../../components/PreMatchSummary";
 import { BlockingOverlays } from "./components/BlockingOverlays";
 import { InducementsPhaseUI } from "./components/InducementsPhaseUI";
+import { KickoffSequencePanel } from "./components/KickoffSequencePanel";
 import { PreMatchPanel } from "./components/PreMatchPanel";
 import { BoardSection } from "./components/BoardSection";
 import { MatchLogAndSpp } from "./components/MatchLogAndSpp";
@@ -66,7 +67,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
 
   // État du jeu centralisé via hook
   const {
-    state, stateSource, matchStatus, myTeamSide, isMyTurn,
+    state, stateSource, matchStatus, matchMode, aiTeamSide, myTeamSide, isMyTurn,
     teamNameA, teamNameB, userName,
     opponentDisconnected, opponentDisconnectedAt,
     turnTimerDeadline, turnTimerSeconds,
@@ -113,7 +114,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
   }, []);
 
   // Helper : est-ce que le match est en phase active (coups envoyés au serveur) ?
-  const isActiveMatch = matchStatus === "active";
+  const isActiveMatch = matchStatus === "active" || (stateSource === "server" && state?.gamePhase === "playing" && state.half > 0 && !state.preMatch);
 
   // B1.7 — suivi local de l'acknowledgement de la mi-temps. Le composant
   // HalftimeTransition s'affiche tant que gamePhase === 'halftime' et que le
@@ -131,6 +132,18 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
   const [currentCellSize, setCurrentCellSize] = useState(28);
   const [setupError, setSetupError] = useState<string | null>(null);
   const [setupSubmitting, setSetupSubmitting] = useState(false);
+  const [kickoffError, setKickoffError] = useState<string | null>(null);
+  const [kickoffBusy, setKickoffBusy] = useState(false);
+  const kickoffLock = useRef(false);
+  const runKickoff = async (action: () => Promise<void>) => {
+    if (kickoffLock.current) return;
+    kickoffLock.current = true;
+    setKickoffBusy(true);
+    setKickoffError(null);
+    try { await action(); } catch (error) {
+      setKickoffError(error instanceof Error ? error.message : "Le coup d’envoi a échoué. Réessayez.");
+    } finally { kickoffLock.current = false; setKickoffBusy(false); }
+  };
 
   // `getMySide` and `validatePlacement` extracted to ./utils/setup-validation.ts (S26.0c).
   function showSetupError(msg: string) {
@@ -206,11 +219,11 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
 
   // Kickoff handlers extracted to ./utils/kickoff-actions.ts (S26.0d).
   const handlePlaceKickoffBall = (position: Position) =>
-    kickoffActions.handlePlaceKickoffBall(matchId, setState, position);
+    runKickoff(() => kickoffActions.handlePlaceKickoffBall(matchId, setState, position));
   const handleCalculateDeviation = () =>
-    kickoffActions.handleCalculateDeviation(matchId, setState);
+    runKickoff(() => kickoffActions.handleCalculateDeviation(matchId, setState));
   const handleResolveKickoffEvent = () =>
-    kickoffActions.handleResolveKickoffEvent(matchId, setState);
+    runKickoff(() => kickoffActions.handleResolveKickoffEvent(matchId, setState));
 
   // Fonction pour valider le placement et sauvegarder en base (S26.0e — extracted)
   const handleValidatePlacement = async () => {
@@ -247,6 +260,8 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
       }
       return;
     }
+
+    if (extState.preMatch?.phase === "kickoff-sequence") return;
 
     // Bloquer si match actif et pas mon tour (ou soumission en cours)
     if (isActiveMatch && (!isMyTurn || moveSubmitting)) return;
@@ -391,11 +406,12 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
   if (!state) {
     return (
       <div className="flex items-center justify-center min-h-screen">
-        Chargement de la partie...
+        <div className="text-center space-y-3"><p>Chargement de la partie…</p><button className="rounded border px-3 py-2" onClick={() => window.location.reload()}>Réessayer la connexion</button></div>
       </div>
     );
   }
 
+  const kickoff = state.preMatch?.phase === "kickoff-sequence";
   const decision = (state as ExtendedGameState & {asyncDecision?: {
     id:string; rule:string; coach:string;
     options:{id:string; kind:string; position?:{x:number;y:number}; playerId?:string}[];
@@ -450,7 +466,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
       data-match-status={matchStatus}
       data-game-phase={state?.gamePhase}
       data-prematch-phase={state?.preMatch?.phase}
-      data-my-team-side={localSide}
+      data-my-team-side={myTeamSide}
       data-is-my-turn={isMyTurn ? "true" : "false"}
     >
       <div className="hidden lg:block [&>div]:!relative">
@@ -458,7 +474,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
         state={state}
         leftTeamName={state.teamNames?.teamA}
         rightTeamName={state.teamNames?.teamB}
-        localSide={localSide}
+        localSide={myTeamSide ?? localSide}
         userName={userName}
         wsConnected={wsConnected}
         wsReconnecting={wsReconnecting}
@@ -480,14 +496,14 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
         </div>
       </header>
       <RollTheatre matchId={matchId} side={myTeamSide} state={state as ExtendedGameState} />
-      {isActiveMatch && (
+      {isActiveMatch && matchMode !== "async" && matchMode !== null && (
         <ForfeitWarning
           opponentDisconnected={opponentDisconnected}
           disconnectedAt={opponentDisconnectedAt}
         />
       )}
       {/* Bandeau de statut de tour (match actif) */}
-      {isActiveMatch && (
+      {isActiveMatch && !kickoff && (
         <TurnStatusBanner
           state={state as ExtendedGameState | null}
           isMyTurn={isMyTurn}
@@ -534,7 +550,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
               />
             )}
             {/* Statut pré-match (si half=0) */}
-            {state && (state.half === 0 || state.preMatch?.phase === "setup" || state.preMatch?.phase === "kickoff-sequence") && stateSource === "server" && state.preMatch?.phase !== "inducements" && (
+            {state && (state.half === 0 || state.preMatch?.phase === "setup" || state.preMatch?.phase === "kickoff-sequence") && stateSource === "server" && state.preMatch?.phase !== "inducements" && !kickoff && (
               <PreMatchPanel
                 state={state as ExtendedGameState}
                 myTeamSide={myTeamSide}
@@ -549,6 +565,11 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
             )}
             {/* Phase idle: le serveur gère la transition vers setup automatiquement */}
           </div>
+          {kickoff && <div className="sticky top-0 z-30 mx-auto max-w-md"><KickoffSequencePanel
+            state={state} myTeamSide={myTeamSide} busy={kickoffBusy} error={kickoffError}
+            allowOtherCoach={aiTeamSide !== null && aiTeamSide === state.preMatch.kickingTeam}
+            onCalculateDeviation={handleCalculateDeviation} onResolveKickoffEvent={handleResolveKickoffEvent} />
+          </div>}
           <ReserveStrip state={state as ExtendedGameState} myTeamSide={myTeamSide}
             selectedFromReserve={selectedFromReserve} setSelectedFromReserve={setSelectedFromReserve}
             setupSubmitting={setupSubmitting} />
@@ -563,12 +584,20 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
           <BoardSection
             state={state as ExtendedGameState}
             onCellClick={onCellClick}
-            movesForSelected={movesForSelected}
+            movesForSelected={kickoff && state.preMatch.kickoffStep === "place-ball" && myTeamSide === state.preMatch.kickingTeam
+              ? Array.from({ length: state.width * state.height }, (_, n) => ({ x: Math.floor(n / state.height), y: n % state.height }))
+                .filter(p => state.preMatch.receivingTeam === "A" ? p.x >= 1 && p.x <= 12 : p.x >= 13 && p.x <= state.width - 2)
+              : movesForSelected}
             blockTargets={blockTargets}
             draggedPlayerId={draggedPlayerId}
             selectedFromReserve={selectedFromReserve}
             onPlayerClick={(playerId) => {
               if (!state) return;
+              if (kickoff) {
+                const player = state.players.find(p => p.id === playerId);
+                if (player && state.preMatch.kickoffStep === "place-ball") onCellClick(player.pos);
+                return;
+              }
               handlePlayerClick({
                 state: state as ExtendedGameState,
                 playerId,

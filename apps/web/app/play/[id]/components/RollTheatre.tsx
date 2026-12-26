@@ -22,6 +22,8 @@ interface Step {
   result: string;
   block?: boolean;
   dice: { value: number; sides: number }[];
+  playerIds?: string[];
+  selectedPlayers?: { id: string; number: number; name: string }[];
 }
 
 function Scene({
@@ -36,17 +38,25 @@ function Scene({
   next: () => void;
 }) {
   const [settled, setSettled] = useState(false);
+  const [frame, setFrame] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const node = dialog.current;
-    node?.showModal();
+    if (node && !node.open) {
+      try { node.showModal(); } catch { node.setAttribute("open", ""); }
+    }
+    const animation = setInterval(() => setFrame(f => f + 1), 90);
     const timer = setTimeout(
-      () => setSettled(true),
+      () => { setSettled(true); clearInterval(animation); },
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 0 : 850,
     );
     return () => {
       clearTimeout(timer);
-      node?.close();
+      clearInterval(animation);
+      if (node?.open) {
+        if (typeof node.close === "function") node.close();
+        else node.removeAttribute("open");
+      }
     };
   }, []);
   const skin = getDiceSkin(step.skin);
@@ -68,31 +78,51 @@ function Scene({
         <h2 className="mt-4 font-heading text-2xl font-bold">{step.title}</h2>
         <p className="break-words text-sm text-emerald-100">{step.actor}</p>
         <div className="flex flex-wrap justify-center gap-5 py-7">
+          {!step.dice.length && !step.playerIds?.length && (step.title === "Météo" || step.title === "Coup d’envoi") && (
+            <p className="text-sm text-slate-300">Seul le total a été conservé dans cette partie.</p>
+          )}
+          {step.playerIds?.length ? (
+            <div className="w-full space-y-2" aria-live="polite">
+              {settled ? step.selectedPlayers?.map(player => (
+                <div key={player.id} className="flex items-center gap-3 rounded-xl bg-slate-950/60 p-2 text-left">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border-2 border-amber-400 font-bold text-amber-300">{player.number}</span>
+                  <span className="break-words font-bold">{player.name}</span>
+                </div>
+              )) : <span className="arena-die rounded-full border border-amber-400 px-5 py-3 text-amber-300">Sélection des joueurs…</span>}
+            </div>
+          ) : null}
           {step.dice.map(({ value, sides }, i) => {
+            const displayValue = settled ? value : ((frame + i * 2) % Math.max(1, sides)) + 1;
+            const displayFace = face ? BLOCK_DIE_FACES[displayValue - 1] : undefined;
             const props = {
               skin,
-              label: `D${sides} · ${value}`,
+              label: settled ? `D${sides} · ${value}` : `D${sides} en mouvement`,
               style: { width: 74, height: 74 },
             };
             return (
               <div key={i} className="arena-die">
-                {face ? (
+                {displayFace ? (
                   <SkinnedBlockFace
                     {...props}
-                    outcome={OUTCOME_BY_BLOCK_RESULT[face]}
+                    outcome={OUTCOME_BY_BLOCK_RESULT[displayFace]}
                   />
                 ) : sides === 6 ? (
-                  <SkinnedPipFace {...props} value={value} />
+                  <SkinnedPipFace {...props} value={displayValue} />
                 ) : (
-                  <SkinnedNumberFace {...props} value={value} sides={sides} />
+                  <SkinnedNumberFace {...props} value={displayValue} sides={sides} />
                 )}
                 <div className="mt-2 text-xs text-slate-300">
-                  {face ? "Blocage" : "D" + sides}
+                  {face ? "Blocage" : sides === 8 && step.title === "Déviation" ? "D8 · direction" : "D" + sides}
                 </div>
               </div>
             );
           })}
         </div>
+        {settled && step.title === "Déviation" && step.dice[0]?.sides === 8 && (
+          <div className="mx-auto mb-4 grid w-28 grid-cols-3 gap-1 text-slate-300" aria-label="Direction sur le terrain">
+            {[8,7,6,1,0,5,2,3,4].map((n, i) => <span key={i} className={n === step.dice[0].value ? "rounded bg-amber-400 text-slate-950 font-bold" : ""}>{["↖","↑","↗","←","•","→","↙","↓","↘"][i]}</span>)}
+          </div>
+        )}
         <p aria-live="polite" className="min-h-12 break-words font-bold">
           {settled
             ? face
@@ -173,7 +203,7 @@ export function RollTheatre({
     return steps.length ? (
       <button
         className="block mx-auto py-2 text-sm font-bold text-slate-700"
-        onClick={() => setCursor(null)}
+        onClick={() => { setCursor(null); try { localStorage.removeItem(key); } catch {} }}
       >
         Revoir les jets ({steps.length})
       </button>
