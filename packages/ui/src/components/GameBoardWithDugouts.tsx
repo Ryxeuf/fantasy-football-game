@@ -9,9 +9,11 @@ import PixiBoard from "../board/PixiBoard";
 import { resolveTeamRostersFromState } from "../board/team-color-resolver";
 import { TERRAIN_SKINS, type TerrainSkinId } from "../board/terrain-skins";
 import TeamDugoutComponent from "./TeamDugout";
-import PlayerDetails from "./PlayerDetails";
+import PlayerDetails, { type PlayerDetailsProps } from "./PlayerDetails";
 
 interface GameBoardWithDugoutsProps {
+  portraits?: Record<string, string>;
+  resolveSkill?: PlayerDetailsProps["resolveSkill"];
   state: GameState | null | undefined;
   onCellClick?: (pos: { x: number; y: number }) => void;
   onPlayerClick?: (playerId: string) => void;
@@ -55,6 +57,8 @@ interface GameBoardWithDugoutsProps {
 
 export default function GameBoardWithDugouts({
   state,
+  portraits,
+  resolveSkill,
   onCellClick,
   onPlayerClick,
   legalMoves = [],
@@ -77,8 +81,12 @@ export default function GameBoardWithDugouts({
   const [showDugoutA, setShowDugoutA] = useState(false);
   const [zoomedBoard, setZoomedBoard] = useState(false);
   const [showDugoutB, setShowDugoutB] = useState(false);
-  const [inspectedPlayerId, setInspectedPlayerId] = useState<string | null>(null);
+  const [inspectedPlayerId, setInspectedPlayerId] = useState<string | null>(selectedPlayerId ?? null);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  useEffect(() => {
+    setInspectedPlayerId(selectedPlayerId ?? null);
+    setDetailsOpen(false);
+  }, [selectedPlayerId, state?.currentPlayer]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const viewportRef = boardContainerRef ?? scrollRef;
   const inspectedPlayer: Player | null = state?.players?.find(p => p.id === inspectedPlayerId) ?? null;
@@ -146,6 +154,11 @@ export default function GameBoardWithDugouts({
     );
   }
 
+  const card = inspectedPlayer && {
+    player: inspectedPlayer, resolveSkill, ruleset: state.ruleset,
+    roster: inspectedPlayer.team === "A" ? effectiveTeamRosters?.teamA : effectiveTeamRosters?.teamB,
+    portrait: portraits?.[inspectedPlayer.id + ":" + inspectedPlayer.position],
+  };
   const activation = inspectedPlayer && !isSetupPhase && state.gamePhase !== "ended" &&
     inspectedPlayer.pos.x >= 0 && inspectedPlayer.state !== "stunned"
     ? inspectedPlayer.team !== state.currentPlayer ? "En attente du tour de son équipe"
@@ -307,11 +320,18 @@ export default function GameBoardWithDugouts({
           <PixiBoard
             state={state}
             cellSize={zoomedBoard && !boardMaxWidth ? 60 : 40}
-            onCellClick={onCellClick}
+            onCellClick={pos => {
+              if (!isSetupPhase) {
+                setInspectedPlayerId(null);
+                setDetailsOpen(false);
+              }
+              onCellClick?.(pos);
+            }}
             onPlayerClick={handlePlayerClick}
             legalMoves={legalMoves}
             blockTargets={blockTargets}
-            selectedPlayerId={selectedPlayerId}
+            selectedPlayerId={isSetupPhase ? selectedPlayerId : inspectedPlayer?.id}
+            onInspect={!isSetupPhase && inspectedPlayer ? () => setDetailsOpen(true) : undefined}
             selectedForRepositioning={selectedForRepositioning}
             onCellSizeChange={onCellSizeChange}
             tackleZoneHeatmap={tackleZoneHeatmap}
@@ -334,10 +354,10 @@ export default function GameBoardWithDugouts({
       </div>
 
       {/* Player info bottom sheet (mobile) / floating panel (desktop) */}
-      {inspectedPlayer && detailsOpen && !isSetupPhase && (
+      {card && detailsOpen && !isSetupPhase && (
         <>
           {/* Mobile: bottom sheet overlay */}
-          <div className="lg:hidden fixed inset-0 z-40" onClick={() => setDetailsOpen(false)}>
+          <div className="lg:hidden fixed inset-0 z-[200]" onClick={() => setDetailsOpen(false)}>
             <div className="absolute inset-0 bg-black/30" />
             <div
               className="absolute bottom-0 left-0 right-0 max-h-[70vh] overflow-y-auto rounded-t-2xl bg-white shadow-2xl animate-in slide-in-from-bottom"
@@ -348,7 +368,7 @@ export default function GameBoardWithDugouts({
                 <div className="w-10 h-1 rounded-full bg-gray-300" />
               </div>
               <PlayerDetails
-                player={inspectedPlayer} activation={activation}
+                {...card} activation={activation}
                 onClose={() => setDetailsOpen(false)}
                 variant="sidebar"
                 usedStarPlayerRules={state.usedStarPlayerRules}
@@ -358,7 +378,7 @@ export default function GameBoardWithDugouts({
           {/* Desktop: floating panel */}
           <div className="hidden lg:block">
             <PlayerDetails
-              player={inspectedPlayer} activation={activation}
+              {...card} activation={activation}
               onClose={() => setDetailsOpen(false)}
               variant="floating"
               usedStarPlayerRules={state.usedStarPlayerRules}

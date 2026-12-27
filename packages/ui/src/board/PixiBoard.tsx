@@ -53,6 +53,7 @@ type Props = {
   legalMoves?: Position[];
   blockTargets?: Position[];
   selectedPlayerId?: string | null;
+  onInspect?: () => void;
   selectedForRepositioning?: string | null;
   ref?: React.RefObject<HTMLDivElement>;
   /** Called when the responsive cell size changes (for drop coordinate math) */
@@ -102,6 +103,7 @@ export default function PixiBoard({
   legalMoves = [],
   blockTargets = [],
   selectedPlayerId,
+  onInspect,
   selectedForRepositioning,
   ref,
   onCellSizeChange,
@@ -153,6 +155,7 @@ export default function PixiBoard({
   }, [responsiveCellSize]);
 
   const cs = responsiveCellSize;
+  const focus = onInspect && state.players?.find(p => p.id === selectedPlayerId && p.pos.x >= 0);
   const width = safeHeight * cs;
   const height = safeWidth * cs;
 
@@ -441,7 +444,9 @@ export default function PixiBoard({
                     }
 
                     if (isSelected) {
-                      g.lineStyle(Math.max(1.5, cs * .07), 0xffd76b, 1);
+                      g.lineStyle(Math.max(3, cs * .14), 0x412800, 1);
+                      g.drawRoundedRect(x - cs * .49, y - cs * .49, cs * .98, cs * .98, cs * .13);
+                      g.lineStyle(Math.max(2, cs * .09), 0xffda28, 1);
                       g.drawRoundedRect(x - cs * .47, y - cs * .47, cs * .94, cs * .94, cs * .13);
                     } else if (isSelectedForRepositioning) {
                       g.lineStyle(Math.max(1.5, cs * .07), 0xff9f43, 1);
@@ -768,6 +773,18 @@ export default function PixiBoard({
           })}
         </Container>
       </Stage>
+
+      {focus && (
+        <button type="button" onClick={onInspect}
+          aria-label={"Ouvrir la fiche de " + focus.name}
+          className="absolute z-10 rounded-full border-2 border-amber-200 bg-slate-950 px-3 py-2 text-xs font-bold text-amber-200 shadow-lg"
+          style={{
+            left: "calc(50% + " + ((focus.pos.y + .5) * cs - width / 2) + "px)",
+            top: (focus.pos.x < 5 ? focus.pos.x + 2 : focus.pos.x - 1) * cs,
+            transform: "translate(" + (focus.pos.y < 3 ? "-10%" : focus.pos.y >= safeHeight - 3 ? "-90%" : "-50%") +
+              ", " + (focus.pos.x < 5 ? "0" : "-100%") + ")",
+          }}>#{focus.number} · Fiche</button>
+      )}
 
       {overlay ? (
         <div

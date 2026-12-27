@@ -50,7 +50,7 @@ export function SoundToggleButton() {
   return (
     <button
       onClick={handleToggle}
-      className="fixed bottom-4 right-4 z-50 bg-gray-800 hover:bg-gray-700 text-white rounded-full w-10 h-10 flex items-center justify-center shadow-lg transition-colors"
+      className="shrink-0 bg-gray-800 hover:bg-gray-700 text-white rounded-full w-10 h-10 flex items-center justify-center shadow-lg transition-colors"
       title={muted ? "Activer le son" : "Couper le son"}
       aria-label={muted ? "Activer le son" : "Couper le son"}
     >

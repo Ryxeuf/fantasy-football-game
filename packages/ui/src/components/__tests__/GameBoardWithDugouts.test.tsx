@@ -5,7 +5,14 @@ import type { GameState, Player } from '@bb/game-engine';
 
 // Mock PixiBoard to avoid WebGL renderer issues in jsdom
 vi.mock('../../board/PixiBoard', () => ({
-  default: ({ onPlayerClick }: { onPlayerClick?: (id: string) => void }) => <button type="button" data-testid="pixi-board" onClick={() => onPlayerClick?.("A1")}>MockPixiBoard</button>,
+  default: ({ onPlayerClick, selectedPlayerId, onCellClick, onInspect }: {
+    onPlayerClick?: (id: string) => void; selectedPlayerId?: string;
+    onCellClick?: (pos: {x:number;y:number}) => void; onInspect?: () => void;
+  }) => <>
+    <button type="button" data-testid="pixi-board" data-focus={selectedPlayerId} onClick={() => onPlayerClick?.("A1")}>MockPixiBoard</button>
+    <button onClick={() => onCellClick?.({ x: 4, y: 1 })}>Case vide</button>
+    {onInspect && <button onClick={onInspect}>Bulle</button>}
+  </>,
 }));
 
 vi.mock("../PlayerDetails", () => ({ default: ({ player }: { player: Player }) => <div data-testid="player-details">{player.name}</div> }));
@@ -90,6 +97,14 @@ describe('GameBoardWithDugouts', () => {
     expect(onPlayerClick).toHaveBeenCalledWith('A1');
     expect(screen.queryByTestId('player-details')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Fiche de Ragnar (#12)' }));
+    expect(screen.getAllByTestId('player-details').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('pixi-board')).toHaveAttribute('data-focus', 'A1');
+    fireEvent.click(screen.getByText('Case vide'));
+    expect(screen.queryByText('Bulle')).toBeNull();
+    expect(screen.queryByTestId('player-details')).toBeNull();
+    expect(screen.getByTestId('pixi-board')).not.toHaveAttribute('data-focus');
+    fireEvent.click(screen.getByTestId('pixi-board'));
+    fireEvent.click(screen.getByText('Bulle'));
     expect(screen.getAllByTestId('player-details').length).toBeGreaterThan(0);
   });
 

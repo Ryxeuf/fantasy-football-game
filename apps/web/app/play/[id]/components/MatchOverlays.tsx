@@ -3,7 +3,7 @@
 /**
  * Tous les overlays "actifs pendant le match" affiches au-dessus du
  * board : DiceResultPopup, ActionPickerPopup, ThrowTeamMateIndicator,
- * PlayerActivationBar, ChoicePopups (5 popups), GameChat.
+ * PlayerActivationBar, ChoicePopups (5 popups).
  *
  * Centralise la condition "match en cours" (state.gamePhase / preMatch
  * phase) et les guards pour reduire la duplication dans page.tsx.
@@ -19,8 +19,6 @@ import {
   hasPlayerActed,
 } from "@bb/game-engine";
 import { DiceResultPopup, ActionPickerPopup } from "@bb/ui";
-import GameChat from "../../../components/GameChat";
-import type { ChatMessage, ChatAck } from "../hooks/useGameChat";
 import { ThrowTeamMateIndicator } from "./ThrowTeamMateIndicator";
 import { PlayerActivationBar } from "./PlayerActivationBar";
 import { ChoicePopups } from "./ChoicePopups";
@@ -36,9 +34,6 @@ interface MatchOverlaysProps {
   showDicePopup: boolean;
   currentAction: ActivationAction | null;
   throwTeamMateThrownId: string | null;
-  chatMessages: ChatMessage[];
-  sendChatMessage: (text: string) => Promise<ChatAck>;
-  currentUserId: string | undefined;
   submitMove: (move: Move) => Promise<
     | { success?: boolean; gameState?: ExtendedGameState; isMyTurn?: boolean }
     | null
@@ -65,9 +60,6 @@ export function MatchOverlays({
   showDicePopup,
   currentAction,
   throwTeamMateThrownId,
-  chatMessages,
-  sendChatMessage,
-  currentUserId,
   submitMove,
   setState,
   setIsMyTurn,
@@ -145,15 +137,6 @@ export function MatchOverlays({
         setIsMyTurn={setIsMyTurn}
         setShowDicePopup={setShowDicePopup}
         createRNG={createRNG}
-      />
-      {/* Le chat est dispo des qu'on est sur la page /play, y compris
-          en pre-match (coordination coin toss / inducements). Gater
-          sur isActiveMatch empechait les coachs de communiquer pendant
-          la phase setup et cassait `chat.spec.ts` (E2E). */}
-      <GameChat
-        messages={chatMessages}
-        sendMessage={sendChatMessage}
-        currentUserId={currentUserId}
       />
     </>
   );
