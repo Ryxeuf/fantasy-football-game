@@ -23,7 +23,7 @@
 import { GameState, Player, RNG, DiceResult } from '../core/types';
 import { cloneGameState } from '../core/clone-state';
 import { hasSkill } from '../skills/skill-effects';
-import { rollD6, calculateArmorTarget } from '../utils/dice';
+import { rollDie, calculateArmorTarget } from '../utils/dice';
 import { performInjuryRoll } from './injury';
 import { createLogEntry } from '../utils/logging';
 import { isAdjacent } from './movement';
@@ -94,8 +94,8 @@ export function executeChainsaw(
   newState.gameLog = [...newState.gameLog, actionLog];
 
   // Jet 2D6 explicite pour détecter le double 1 naturel.
-  const die1 = rollD6(rng);
-  const die2 = rollD6(rng);
+  const die1 = rollDie(rng, 6, 'armour', target.id);
+  const die2 = rollDie(rng, 6, 'armour', target.id);
   const naturalDoubleOne = die1 === 1 && die2 === 1;
 
   if (naturalDoubleOne) {
@@ -109,8 +109,8 @@ export function executeChainsaw(
     newState.gameLog = [...newState.gameLog, selfHitLog];
 
     // Jet d'armure sur l'attaquant avec +3.
-    const selfDie1 = rollD6(rng);
-    const selfDie2 = rollD6(rng);
+    const selfDie1 = rollDie(rng, 6, 'armour', attacker.id);
+    const selfDie2 = rollDie(rng, 6, 'armour', attacker.id);
     const selfArmor = buildArmorResult(attacker, selfDie1, selfDie2, CHAINSAW_ARMOR_BONUS);
     newState.lastDiceResult = selfArmor;
 

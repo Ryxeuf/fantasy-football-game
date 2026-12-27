@@ -6,7 +6,7 @@
 
 import { GameState, TeamId, Player, RNG } from '../core/types';
 import { createLogEntry } from '../utils/logging';
-import { rollD6, roll2D6 } from '../utils/dice';
+import { rollDie } from '../utils/dice';
 import { hasSkill } from '../skills/skill-effects';
 import { isApothecaryAvailable as isApothecaryAvailableFn } from './apothecary';
 import { hasRegeneration as hasRegenerationFn, tryRegeneration as tryRegenerationFn } from './regeneration';
@@ -226,7 +226,7 @@ function performPrayerInjuryRoll(
   // de skill defensifs), ce qui surevaluait les KOs / casualties sur
   // les cibles armored.
   const armoredSkullMod = target && hasSkill(target, 'armored-skull') ? -1 : 0;
-  const injuryRoll = roll2D6(rng) + armoredSkullMod;
+  const injuryRoll = rollDie(rng, 6, 'injury', target?.id) + rollDie(rng, 6, 'injury', target?.id) + armoredSkullMod;
   if (injuryRoll <= 7) return 'stunned';
   if (injuryRoll <= 9) return 'knocked_out';
   return 'casualty';
@@ -547,6 +547,7 @@ export function applyPrayerEffect(
         case 'stunned':
           newState = updatePlayer(state, target.id, (p) => ({
             ...p,
+            state: 'stunned',
             stunned: true,
           }));
           break;

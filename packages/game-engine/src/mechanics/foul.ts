@@ -5,7 +5,7 @@
 
 import { GameState, Player, RNG } from '../core/types';
 import { cloneGameState } from '../core/clone-state';
-import { rollD6, calculateArmorTarget } from '../utils/dice';
+import { rollDie, rollD6, calculateArmorTarget } from '../utils/dice';
 import { isAdjacent, getAdjacentOpponents } from './movement';
 import { createLogEntry } from '../utils/logging';
 import { performInjuryRoll, handleSentOff } from './injury';
@@ -96,8 +96,8 @@ export function executeFoul(
   // Iron Hard Skin annule les modificateurs positifs de l'attaquant
   // (ex. Dirty Player). Les assists de foul ne sont PAS un modificateur
   // de skill de l'attaquant et restent appliqués.
-  const die1 = rollD6(rng);
-  const die2 = rollD6(rng);
+  const die1 = rollDie(rng, 6, 'armour', target.id);
+  const die2 = rollDie(rng, 6, 'armour', target.id);
   const dirtyPlayerBonusRaw = getFoulArmorSkillModifiers(newState, attacker);
   const { ironHardSkinActive } = getArmorSkillContext(newState, attacker, target);
   const dirtyPlayerBonus = ironHardSkinActive ? 0 : dirtyPlayerBonusRaw;
@@ -132,8 +132,8 @@ export function executeFoul(
   // doublets injury (3-3, 4-4 etc.) étaient ignorés.
   let injuryDoubles = false;
   if (armorBroken) {
-    const injuryDie1 = rollD6(rng);
-    const injuryDie2 = rollD6(rng);
+    const injuryDie1 = rollDie(rng, 6, 'injury', target.id);
+    const injuryDie2 = rollDie(rng, 6, 'injury', target.id);
     injuryDoubles = injuryDie1 === injuryDie2;
     const targetPlayer = newState.players.find(p => p.id === target.id)!;
     newState = performInjuryRoll(

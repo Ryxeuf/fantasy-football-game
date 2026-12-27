@@ -32,7 +32,7 @@ export function rollD6(rng: RNG): number {
  * @returns Un nombre entre 2 et 12
  */
 export function roll2D6(rng: RNG): number {
-  return rollD6(rng) + rollD6(rng);
+  return rollDie(rng, 6, '2D6') + rollDie(rng, 6, '2D6');
 }
 
 /**

@@ -129,3 +129,14 @@ describe('PlayerDetails', () => {
     expect(container.firstChild).toBeNull();
   });
 });
+
+it.each([
+  ['active', [], 'À terre', /3 PM/],
+  ['active', ['jump-up'], 'À terre', /Rétablissement/],
+  ['stunned', [], 'Sonné', /ne peut pas agir/],
+] as const)('explique %s et le coût de relevage', (state, skills, label, help) => {
+  const player = makePlayer({ state, stunned: true, skills: [...skills] });
+  const view = render(<PlayerDetails player={player} onClose={vi.fn()} />);
+  expect(view.container.textContent).toContain(label);
+  expect(view.container.textContent).toMatch(help);
+});

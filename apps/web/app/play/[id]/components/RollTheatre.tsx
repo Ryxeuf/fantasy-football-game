@@ -15,6 +15,8 @@ import {
 import { apiRequest } from "../../../lib/api-client";
 
 export interface Step {
+  playerId?: string;
+  rollIds?: string[];
   timestamp?: number;
   id: string;
   title: string;
@@ -27,17 +29,25 @@ export interface Step {
   selectedPlayers?: { id: string; number: number; name: string }[];
 }
 
-function Scene({
+type ChooseDie = (step: Step, index: number) => (() => void) | undefined;
+
+export function Scene({
+  chooseDie,
+  busy,
   step,
   index,
   total,
   next,
 }: {
+  chooseDie?: ChooseDie;
+  busy?: boolean;
   step: Step;
   index: number;
   total: number;
   next: () => void;
 }) {
+  const choices = step.dice.map((_, i) => step.block ? chooseDie?.(step, i) : undefined);
+  const choosing = choices.some(Boolean);
   const [settled, setSettled] = useState(false);
   const [frame, setFrame] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -100,8 +110,8 @@ function Scene({
               label: settled ? `D${sides} · ${value}` : `D${sides} en mouvement`,
               style: { width: 74, height: 74 },
             };
-            return (
-              <div key={i} className="arena-die">
+            const content = (
+              <span className="arena-die block">
                 {displayFace ? (
                   <SkinnedBlockFace
                     {...props}
@@ -112,11 +122,19 @@ function Scene({
                 ) : (
                   <SkinnedNumberFace {...props} value={displayValue} sides={sides} />
                 )}
-                <div className="mt-2 text-xs text-slate-300">
+                <span className="mt-2 block text-xs text-slate-300">
                   {face ? "Blocage" : sides === 8 && step.title === "Déviation" ? "D8 · direction" : "D" + sides}
-                </div>
-              </div>
+                </span>
+              </span>
             );
+            return choices[i] ? (
+              <button key={i} type="button" disabled={!settled || busy}
+                aria-label={settled ? "Choisir le dé " + (i + 1) + " · " + blockResultNameFr(BLOCK_DIE_FACES[value - 1]) : "Dé en mouvement"}
+                className="rounded-xl p-1 enabled:ring-2 enabled:ring-amber-400 enabled:hover:bg-amber-800"
+                onClick={() => { choices[i]?.(); next(); }}>
+                {content}
+              </button>
+            ) : <div key={i}>{content}</div>;
           })}
         </div>
         {settled && step.title === "Déviation" && step.dice[0]?.sides === 8 && (
@@ -131,6 +149,7 @@ function Scene({
               : step.result
             : "Résolution…"}
         </p>
+        {choosing ? <p className="font-bold text-amber-300">Touchez le dé à conserver.</p> :
         <button
           type="button"
           disabled={!settled}
@@ -138,7 +157,7 @@ function Scene({
           className="mt-4 w-full rounded-xl bg-amber-400 py-3 font-bold text-slate-950 disabled:opacity-40"
         >
           {index + 1 === total ? "Retour au terrain" : "Étape suivante →"}
-        </button>
+        </button>}
       </div>
     </dialog>
   );
@@ -146,12 +165,16 @@ function Scene({
 
 export function RollTheatre({
   matchId,
+  chooseDie,
+  busy,
   side,
   onLogTimes,
   onSteps,
   state,
 }: {
   matchId: string;
+  chooseDie?: ChooseDie;
+  busy?: boolean;
   side: string | null;
   onSteps?: (steps: Step[]) => void;
   onLogTimes?: (times: { id: string; timestamp: number }[]) => void;
@@ -204,7 +227,7 @@ export function RollTheatre({
     onSteps,
     retry,
   ]);
-  const index = steps.findIndex((s) => s.id === cursor) + 1;
+  const index = steps.findIndex((s) => s.id === cursor || (cursor && s.rollIds?.includes(cursor))) + 1;
   const step = steps[index];
   if (!side) return null;
   if (failed)
@@ -224,6 +247,8 @@ export function RollTheatre({
   return (
     <Scene
       key={step.id}
+      busy={busy}
+      chooseDie={loadedRevision === (revision ?? 0) && index === steps.length - 1 ? chooseDie : undefined}
       step={step}
       index={index}
       total={steps.length}

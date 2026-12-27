@@ -245,6 +245,9 @@ function applyMoveInner(state: GameState, move: Move, rng: RNG, blockPushChoices
   // ─── Negative trait activation checks (Bone Head, etc.) ───────────────
   // These run once at the start of a player's activation (first action only).
   // If the check fails, the player's activation ends without executing the action.
+  if (move.type === 'STAND_UP' && !getLegalMoves(state).some(
+    m => m.type === 'STAND_UP' && m.playerId === move.playerId
+  )) return state;
   if (move.type === 'DECLARE_MOVE') {
     const player = state.players.find(p => p.id === move.playerId);
     if (!player || !hasSkill(player, 'bone-head') || hasPlayerActed(state, player.id) ||
@@ -252,7 +255,7 @@ function applyMoveInner(state: GameState, move: Move, rng: RNG, blockPushChoices
   }
   let activeState = state;
   const ACTIVATION_MOVE_TYPES: string[] = [
-    'DECLARE_MOVE', 'MOVE', 'LEAP', 'DODGE', 'BLOCK', 'MULTI_BLOCK', 'BLITZ', 'PASS', 'HANDOFF',
+    'STAND_UP', 'DECLARE_MOVE', 'MOVE', 'LEAP', 'DODGE', 'BLOCK', 'MULTI_BLOCK', 'BLITZ', 'PASS', 'HANDOFF',
     'THROW_TEAM_MATE', 'FOUL', 'HYPNOTIC_GAZE', 'PROJECTILE_VOMIT', 'STAB', 'CHOMP',
     'CHAINSAW', 'BALL_AND_CHAIN', 'BOMB_THROW',
   ];

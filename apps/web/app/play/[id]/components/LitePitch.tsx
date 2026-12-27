@@ -65,6 +65,7 @@ export function LitePitch({
                 aria-label={[
                   "Case " + (x + 1) + ", " + (y + 1),
                   p && p.team + " #" + p.number + " " + p.name,
+                  p?.stunned && (p.state === "stunned" ? "Sonné" : "À terre"),
                   ball && "Ballon",
                 ]
                   .filter(Boolean)
@@ -95,7 +96,7 @@ export function LitePitch({
                       (p.stunned ? " opacity-60" : "")
                     }
                   >
-                    {p.number}
+                    {p.stunned ? (p.state === "stunned" ? "Zz" : "↓") : p.number}
                   </span>
                 )}
                 {ball && (
@@ -106,6 +107,7 @@ export function LitePitch({
           })}
         </div>
       </div>
+      <p className="p-2 text-xs text-white">↓ À terre · Mouvement pour se relever (3 PM, gratuit avec Rétablissement). Zz Sonné · activation impossible.</p>
     </section>
   );
 }

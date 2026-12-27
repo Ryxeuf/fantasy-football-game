@@ -224,3 +224,15 @@ describe('touchdown par poussée (lot 2)', () => {
     expect(getLegalMoves(next).some((m) => m.type === 'FOLLOW_UP_CHOOSE')).toBe(false);
   });
 });
+
+it('un joueur sonné pendant sa propre activation manque bien son prochain tour', () => {
+  const state = twoTeamsState();
+  Object.assign(state.players[0], { stunned: true, state: 'stunned', stunnedThisTurn: true });
+  const end = (s: typeof state) => applyMove(s, { type: 'END_TURN' }, rng);
+  const next = end(end(state));
+  expect(next.players[0].state).toBe('stunned');
+  expect(canPlayerStandUp(next, 'A1')).toBe(false);
+  const recovered = end(end(next));
+  expect(isProne(recovered.players[0])).toBe(true);
+  expect(canPlayerStandUp(recovered, 'A1')).toBe(true);
+});

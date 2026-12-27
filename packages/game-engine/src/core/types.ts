@@ -54,6 +54,8 @@ export interface Player {
   team: TeamId;
   pos: Position;
   stunned?: boolean;
+  /** A stun suffered during the team's own turn survives that turn's end. */
+  stunnedThisTurn?: boolean;
   name: string;
   number: number;
   position: string;
