@@ -82,6 +82,7 @@ export function BoardSection({
       {/* Board et sidebar */}
       <div className="w-full min-w-0 flex-1 flex justify-center">
         <GameBoardWithDugouts
+          showDiceOverlay={false}
           state={state}
           portraits={portraits}
           resolveSkill={slug => getSkillDescription(slug, "fr", state.ruleset)}

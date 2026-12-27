@@ -67,3 +67,14 @@ describe("Placement tactile", () => {
     expect(view.getAllByLabelText(/^Déplacer /)).toHaveLength(11);
   });
 });
+
+it("affiche les noms de poste français sur le banc", () => {
+  const state = {
+    preMatch: { phase: "setup", currentCoach: "A" },
+    players: [{ id: "A1", name: "Rik", number: 1, position: "skaven_blitzer_skaven", team: "A", pos: { x: -1, y: -1 } }],
+  } as unknown as ExtendedGameState;
+  const {container} = render(<ReserveStrip state={state} myTeamSide="A" selectedFromReserve={null}
+    setSelectedFromReserve={() => {}} setupSubmitting={false} />);
+  expect(container.textContent).toContain("Blitzer Skaven");
+  expect(container.textContent).not.toContain("skaven_blitzer_skaven");
+});

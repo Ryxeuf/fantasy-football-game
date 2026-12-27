@@ -9,7 +9,7 @@ import {
   type Move,
   type ExtendedGameState,
 } from "@bb/game-engine";
-import { PushChoicePopup } from "@bb/ui";
+import { ActionPickerPopup, PushChoicePopup } from "@bb/ui";
 import { PlayerActivationBar } from "./PlayerActivationBar";
 import { formation, CoachControls } from "./CoachControls";
 
@@ -194,4 +194,20 @@ it.each([false, true])("Mouvement relève le joueur et facture le bon coût (Ré
   const next = applyMove(state, play.mock.calls[0][0], makeRNG("up"));
   expect(next.players[0]).toMatchObject({stunned: false, pm: free ? 6 : 3});
   expect(getLegalMoves(next).some(m => m.type === "MOVE" && m.playerId === player.id)).toBe(true);
+});
+
+it("choisit puis change d’action avant le premier jet de Cerveau lent", () => {
+  const onPick = vi.fn(), onChange = vi.fn(), onStart = vi.fn();
+  const props = { playerName: "Ogre", onPick, onChange, onStart, onClose: vi.fn(), startLabel: "Lancer Cerveau lent" };
+  const menu = <ActionPickerPopup {...props} available={["MOVE", "BLOCK"]} />;
+  const view = render(menu);
+  const panel = within(view.container);
+  fireEvent.click(panel.getByTestId("pick-MOVE"));
+  view.rerender(<ActionPickerPopup {...props} current="MOVE" available={["MOVE", "BLOCK"]} />);
+  fireEvent.click(panel.getByTestId("change-action"));
+  expect(onChange).toHaveBeenCalledOnce();
+  view.rerender(menu);
+  fireEvent.click(panel.getByTestId("pick-BLOCK"));
+  expect(onPick.mock.calls).toEqual([["MOVE"], ["BLOCK"]]);
+  expect(onStart).not.toHaveBeenCalled();
 });

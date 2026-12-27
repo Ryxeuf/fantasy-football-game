@@ -42,6 +42,7 @@ const labels = {
   BLOCK: "Blocage",
   BLITZ: "Blitz",
   PASS: "Passe",
+  FOUL: "Faute",
   HANDOFF: "Transmission",
   STAND_UP: "Se relever",
   END_PLAYER_TURN: "Fin d’activation",

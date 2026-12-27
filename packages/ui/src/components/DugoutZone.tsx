@@ -3,7 +3,7 @@
  */
 
 import React from "react";
-import { Player } from "@bb/game-engine";
+import { getDisplayName, type Player } from "@bb/game-engine";
 
 interface ZoneDescriptor {
   type: string;
@@ -63,8 +63,8 @@ export default function DugoutZoneComponent({
               zoneType === "reserve" && isSetupPhase
             }
             onDragStart={(e) => onDragStart?.(e, player.id)}
-            title={`${player.name} (#${player.number}) - ${player.position}`}
-            aria-label={`${player.name} (#${player.number}) - ${player.position}`}
+            title={`${player.name} (#${player.number}) - ${getDisplayName(player.position)}`}
+            aria-label={`${player.name} (#${player.number}) - ${getDisplayName(player.position)}`}
           >
             <span className="text-xs">{getInitials(player)}</span>
             <span className="mt-1 text-[9px]">#{player.number}</span>
