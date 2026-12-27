@@ -12,6 +12,13 @@ import { getSoundManager, type SoundEffect } from "./sound-manager";
 export function mapLogEntryToSound(entry: GameLogEntry): SoundEffect | null {
   const msg = entry.message.toLowerCase();
 
+  if (entry.type === "turnover") return "turnover";
+  if (entry.type === "action") {
+    if (/mouvement vers|déplacement vers|se relève/.test(msg)) return "step";
+    if (/ballon ramassé|sécurisation réussie/.test(msg)) return "pickup";
+    if (/mis au sol|plaqué/.test(msg)) return "block-pow";
+  }
+  if (/fin du tour|début du tour/.test(msg)) return "whistle";
   // Score events
   if (entry.type === "score") {
     return "touchdown";
@@ -66,7 +73,7 @@ interface UseSoundEffectsOptions {
  * Only plays sounds for NEW log entries added since the last render.
  */
 export function useSoundEffects({ state, enabled = true }: UseSoundEffectsOptions): void {
-  const prevLogLength = useRef<number>(0);
+  const lastLog = useRef<GameLogEntry[]>([]);
   const prevIsTurnover = useRef<boolean>(false);
   const initialized = useRef(false);
 
@@ -77,7 +84,7 @@ export function useSoundEffects({ state, enabled = true }: UseSoundEffectsOption
 
     // On first mount, just record current length without playing sounds
     if (!initialized.current) {
-      prevLogLength.current = currentLog.length;
+      lastLog.current = currentLog;
       prevIsTurnover.current = !!state.isTurnover;
       initialized.current = true;
       return;
@@ -86,11 +93,23 @@ export function useSoundEffects({ state, enabled = true }: UseSoundEffectsOption
     const sm = getSoundManager();
 
     // Process only new log entries
-    const newEntries = currentLog.slice(prevLogLength.current);
+    const previous = lastLog.current;
+    let overlap = Math.min(previous.length, currentLog.length);
+    while (overlap && !previous.slice(-overlap).every((entry,i) =>
+      entry.id === currentLog[i]?.id && entry.message === currentLog[i]?.message)) overlap--;
+    const last = previous[previous.length-1];
+    const cursor = !overlap && last ? currentLog.map(e=>e.id).lastIndexOf(last.id)+1 : overlap;
+    const newEntries = currentLog.slice(cursor);
+    const play = (sound: SoundEffect) => {
+      if (state.soundPack === "off") return;
+      if (state.soundPack === "stadium") sm.play(sound, "stadium");
+      else sm.play(sound);
+    };
     if (newEntries.length > 0) {
       // Play only the most impactful sound from the batch to avoid cacophony
       let bestSound: SoundEffect | null = null;
       const priority: Record<string, number> = {
+        step: 1, pickup: 5, whistle: 2,
         touchdown: 10,
         "injury-casualty": 9,
         "injury-ko": 8,
@@ -118,16 +137,16 @@ export function useSoundEffects({ state, enabled = true }: UseSoundEffectsOption
       }
 
       if (bestSound) {
-        sm.play(bestSound);
+        play(bestSound);
       }
     }
 
     // Detect turnover transition
-    if (state.isTurnover && !prevIsTurnover.current) {
-      sm.play("turnover");
+    if (state.isTurnover && !prevIsTurnover.current && !newEntries.some(e=>e.type === "turnover")) {
+      play("turnover");
     }
 
-    prevLogLength.current = currentLog.length;
+    lastLog.current = currentLog;
     prevIsTurnover.current = !!state.isTurnover;
   }, [state, enabled]);
 }

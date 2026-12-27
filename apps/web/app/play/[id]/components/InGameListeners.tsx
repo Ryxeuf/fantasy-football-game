@@ -13,7 +13,7 @@
  * Extraits de `play/[id]/page.tsx` dans le cadre du refactor S26.0b.
  */
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { type ExtendedGameState } from "@bb/game-engine";
 import { useTurnNotification } from "../hooks/useTurnNotification";
 import { useSoundEffects } from "../hooks/useSoundEffects";
@@ -41,13 +41,42 @@ export function SoundEffectsListener({ state }: SoundEffectsListenerProps) {
   return null;
 }
 
-export function SoundToggleButton() {
+export function SoundToggleButton({ musicEnabled = true }: { musicEnabled?: boolean }) {
+  const track = useRef<HTMLAudioElement>(null);
+  const [playing,setPlaying] = useState(false);
+  const [error,setError] = useState(false);
+  useEffect(() => {
+    const unlock = () => { if (!getSoundManager().isMuted()) getSoundManager().unlock(); };
+    window.addEventListener("pointerdown",unlock);
+    return () => window.removeEventListener("pointerdown",unlock);
+  }, []);
+  useEffect(() => {
+    if (!musicEnabled) track.current?.pause();
+  },[musicEnabled]);
   const [muted, setMuted] = useState(() => getSoundManager().isMuted());
   const handleToggle = useCallback(() => {
     const newMuted = getSoundManager().toggleMuted();
+    if (newMuted) track.current?.pause();
+    else getSoundManager().unlock();
     setMuted(newMuted);
   }, []);
   return (
+    <div className="flex shrink-0 items-center gap-1">
+    <audio ref={track} src="/audio/arena.mp3" preload="none" loop
+      onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)} />
+    {musicEnabled && <button type="button" aria-pressed={playing}
+      aria-label={playing ? "Arrêter la musique" : "Jouer la musique"}
+      className="h-9 w-9 rounded-full bg-slate-800 text-lg text-white aria-pressed:bg-emerald-700"
+      onClick={()=>{
+        const el = track.current;
+        if (!el) return;
+        if (!el.paused) { el.pause(); return; }
+        if (muted) handleToggle();
+        el.volume = .35;
+        setError(false);
+        void el.play().catch(()=>setError(true));
+      }}>♫</button>}
+    {error && <span role="alert" className="text-xs">Audio indisponible</span>}
     <button
       onClick={handleToggle}
       className="shrink-0 bg-gray-800 hover:bg-gray-700 text-white rounded-full w-10 h-10 flex items-center justify-center shadow-lg transition-colors"
@@ -68,5 +97,6 @@ export function SoundToggleButton() {
         </svg>
       )}
     </button>
+    </div>
   );
 }

@@ -9,7 +9,7 @@
  */
 
 /** Available terrain skin identifiers. */
-export type TerrainSkinId = "grass" | "ruins" | "snow";
+export type TerrainSkinId = "grass" | "ruins" | "snow" | "goat";
 
 /** Full visual palette for a terrain variant. */
 export interface TerrainSkin {
@@ -58,6 +58,18 @@ export const TERRAIN_SKINS: Record<TerrainSkinId, TerrainSkin> = {
     centerLineColor: 0xd4a053,
     gridColor: 0x8a7a6a,
     gridAlpha: 0.35,
+  },
+  goat: {
+    id: "goat",
+    name: "Nouvel An chinois · Chèvre de feu",
+    fieldColor: 0x17493f,
+    endzoneTeamAColor: 0x9d1c26,
+    endzoneTeamBColor: 0x702236,
+    endzoneSecondaryColor: 0xffc252,
+    lineColor: 0xf6d88c,
+    centerLineColor: 0xffbd54,
+    gridColor: 0xe9d7a9,
+    gridAlpha: .24,
   },
   snow: {
     id: "snow",

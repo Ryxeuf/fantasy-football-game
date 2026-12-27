@@ -71,12 +71,12 @@ export function handleBlock(
   // et blitz un adversaire adjacent
   const playerAction = state.playerActions?.[move.playerId];
   const isBlitzDuringMove =
-    playerAction === 'MOVE' && canTeamBlitz(state, attacker.team);
+    playerAction === 'MOVE' && (state.declaredBlitzId === attacker.id || canTeamBlitz(state, attacker.team));
 
   if (isBlitzDuringMove) {
     // Verifier manuellement les conditions du blitz-block (sans
     // canBlock qui exige pm > 0)
-    if (attacker.stunned || target.stunned || attacker.team === target.team)
+    if (attacker.pm < 1 || attacker.stunned || target.stunned || attacker.team === target.team)
       return state;
     if (!isAdjacent(attacker.pos, target.pos)) return state;
   } else {
@@ -211,7 +211,10 @@ export function handleBlock(
   let newState: GameState;
   if (isBlitzDuringMove) {
     newState = setPlayerAction(stateAfterDauntless, attacker.id, 'BLITZ');
-    newState.teamBlitzCount = {
+    if (state.declaredBlitzId === attacker.id) {
+      newState = { ...newState, declaredBlitzId: undefined,
+        players: newState.players.map(p => p.id === attacker.id ? { ...p, pm: p.pm - 1 } : p) };
+    } else newState.teamBlitzCount = {
       ...newState.teamBlitzCount,
       [attacker.team]: (newState.teamBlitzCount[attacker.team] || 0) + 1,
     };

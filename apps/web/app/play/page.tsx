@@ -306,7 +306,7 @@ export default function PlayPage() {
         {
           method: "POST",
           body: JSON.stringify({
-            terrainSkin: advanced ? selectedTerrain : "grass",
+            terrainSkin: selectedTerrain,
             ...(asyncMode ? { mode: "async", turnDeadlineHours: deadlineHours } : {}),
             turnTimerEnabled: !asyncMode && turnTimerEnabled,
             rulesMode: advanced && simplifiedMode ? "simplified" : "full",
@@ -372,6 +372,7 @@ export default function PlayPage() {
       }>("/match/practice", {
         method: "POST",
         body: JSON.stringify({
+          terrainSkin: selectedTerrain,
           userTeamId: practiceTeamId,
           difficulty: practiceDifficulty,
         }),
@@ -641,6 +642,7 @@ export default function PlayPage() {
               </div>
             ) : (
               <div className="space-y-3">
+                <TerrainChoice value={selectedTerrain} change={setSelectedTerrain} />
                 <div>
                   <label className="text-xs font-subtitle font-semibold text-nuffle-anthracite/60 block mb-1">
                     {lang === "en" ? "Your team" : "Votre equipe"}
@@ -749,18 +751,7 @@ export default function PlayPage() {
             <a className="block text-sm font-semibold underline" href="/me/matches/async">{lang === "en" ? "My async matches" : "Mes parties asynchrones"}</a>
             {/* Options de match */}
             <div className="space-y-3 pt-2 border-t border-nuffle-bronze/20">
-              {advanced && <div>
-                <label className="text-xs font-subtitle font-semibold text-nuffle-anthracite/60 block mb-1">Terrain</label>
-                <select
-                  value={selectedTerrain}
-                  onChange={(e) => setSelectedTerrain(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-nuffle-bronze/30 focus:border-nuffle-gold focus:outline-none font-body text-sm bg-white"
-                >
-                  <option value="grass">Herbe classique</option>
-                  <option value="ruins">Ruines antiques</option>
-                  <option value="snow">Toundra enneigee</option>
-                </select>
-              </div>}
+              <TerrainChoice value={selectedTerrain} change={setSelectedTerrain} />
               {!asyncMode && <div className="flex items-center gap-2">
                 <input
                   type="checkbox"
@@ -949,4 +940,16 @@ export default function PlayPage() {
       )}
     </div>
   );
+}
+
+function TerrainChoice({value, change}: {value:string; change:(v:string)=>void}) {
+  return <label className="block text-sm font-semibold">Terrain du match
+    <select value={value} onChange={e=>change(e.target.value)} className="mt-1 w-full rounded-lg border bg-white p-3">
+      <option value="grass">Herbe classique</option>
+      <option value="ruins">Ruines antiques</option>
+      <option value="snow">Toundra enneigée</option>
+      <option value="goat">Nouvel An chinois · Chèvre de feu</option>
+    </select>
+    <small className="font-normal">Ce terrain sera commun aux deux coachs pour toute la partie.</small>
+  </label>;
 }

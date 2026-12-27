@@ -17,14 +17,13 @@ interface ActionPickerPopupProps {
   onStart?: () => void;
   startLabel?: string;
   busy?: boolean;
-  blitzReady?: boolean;
   available: Array<Action>;
   onPick: (action: Action) => void;
   onClose: () => void;
 }
 
 export default function ActionPickerPopup({
-  playerName, current, onChange, onStart, startLabel, busy, blitzReady,
+  playerName, current, onChange, onStart, startLabel, busy,
   available,
   onPick,
   onClose,
@@ -35,8 +34,7 @@ export default function ActionPickerPopup({
       <strong className="text-sm">{label(current)}</strong>
       <button type="button" disabled={busy} data-testid="change-action" onClick={onChange}
         className="rounded-lg border border-slate-400 px-3 py-2 text-sm">Changer d’action</button>
-      {current === "BLITZ" && <span className="w-full text-sm">{blitzReady
-        ? "Choisissez l’adversaire à bloquer." : "Choisissez la case d’approche."}</span>}
+      {current === "BLITZ" && <span className="w-full text-sm">Avancez case par case puis touchez un adversaire adjacent. Gardez 1 PM pour bloquer.</span>}
       {onStart && <button type="button" disabled={busy} onClick={onStart}
         className="w-full rounded-lg bg-amber-400 p-2 font-semibold text-slate-950">{startLabel}</button>}
     </div>

@@ -50,6 +50,41 @@ export function drawTabletopPitch(g: Graphics, rows: number, columns: number, cs
     g.endFill();
   }
 
+  if (skin.id === "goat") {
+    const gold = skin.centerLineColor;
+    // A mirrored paper-cut goat, swept horns and tasselled lanterns.
+    const cx = width / 2, cy = height / 2;
+    g.lineStyle(cs * .05, gold, .54);
+    g.beginFill(0x951d25, .48);
+    g.drawCircle(cx, cy, cs * 2.45);
+    g.endFill();
+    g.drawCircle(cx, cy, cs * 2.29);
+    for (const sign of [-1, 1]) {
+      const x = (n: number) => cx + sign * n * cs;
+      const y = (n: number) => cy + n * cs;
+      g.lineStyle(0);
+      g.beginFill(0xffda87, .65);
+      for (const path of [
+        [[0,-.8],[.44,-.7],[.78,-.34],[.39,.7],[.18,1],[0,1.67]],
+        [[.13,-.77],[.55,-1.4],[1.33,-1.68],[1.99,-.92],[1.32,-1.28],[.92,-1.12],[.57,-.54]],
+        [[.67,-.39],[1.63,-.54],[1.18,-.04],[.7,.04]],
+        [[.2,.96],[.42,.84],[.28,1.47],[0,1.95]],
+      ]) g.drawPolygon(path.flatMap(([dx,dy]) => [x(dx), y(dy)]));
+      g.endFill();
+      g.beginFill(0x571221,.95);
+      g.drawPolygon([x(.16),y(.15),x(.56),y(.06),x(.37),y(.24)]);
+      g.drawPolygon([cx,y(.75),x(.19),y(.69),cx,y(.91)]);
+      g.endFill();
+      for (const top of [true,false]) {
+        const lx = x(columns/2 - 1.5), ly = top ? cs*1.7 : height-cs*1.7;
+        g.lineStyle(cs*.035,gold,.85);
+        g.moveTo(lx,ly-cs*.84); g.lineTo(lx,ly+cs*.84);
+        g.beginFill(0xc32928,.86); g.drawEllipse(lx,ly,cs*.46,cs*.55); g.endFill();
+        g.drawEllipse(lx,ly,cs*.22,cs*.55);
+      }
+    }
+  }
+
   // Grid remains visible in every cell, including both end zones.
   g.lineStyle(Math.max(.5, cs * .022), skin.gridColor, skin.gridAlpha);
   for (let col = 1; col < columns; col++) {

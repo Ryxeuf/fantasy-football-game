@@ -40,6 +40,7 @@ import { sendError, sendSuccess } from '../utils/api-response';
  * puis selectionne le `gameState` canonique et enrichit la reponse
  * avec des metadonnees specifiques au statut du match.
  */
+import { matchAmbiance } from "../services/match-ambiance";
 export async function handleGetMatchState(
   req: AuthenticatedRequest,
   res: Response,
@@ -217,6 +218,7 @@ export async function handleGetMatchState(
     }
 
     // Pour les matchs actifs, enrichir la réponse avec des métadonnées
+    if (gameState) gameState = { ...gameState, ...matchAmbiance(match.turns) };
     if (match.status === 'active' && gameState) {
       const userTeamSide = await getUserTeamSide(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any

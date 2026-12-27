@@ -23,6 +23,7 @@ import { ensureAISystemUser, spawnAITeam } from "./ai-practice";
 export type AITeamSide = "A" | "B";
 
 export interface CreateOnlinePracticeMatchParams {
+  readonly terrainSkin?: string;
   readonly creatorId: string;
   readonly userTeamId: string;
   readonly difficulty: AIDifficulty;
@@ -130,6 +131,11 @@ export async function createOnlinePracticeMatch(
       },
     },
   });
+
+  if (params.terrainSkin) {
+    await prisma.turn.create({ data: { matchId: match.id, number: 0,
+      payload: { type: "match-options", terrainSkin: params.terrainSkin } } });
+  }
 
   // Deterministic order: user first (createdAt via createMany is not guaranteed,
   // so we create them in two calls to enforce ordering when the resolver reads

@@ -287,6 +287,8 @@ export async function acceptAndMaybeStartMatch(
     gameState = {
       ...gameState,
       terrainSkin: opts.terrainSkin || 'grass',
+      soundPack: opts.soundPack ?? 'classic',
+      musicEnabled: opts.musicEnabled ?? true,
       turnTimerEnabled: opts.turnTimerEnabled !== false,
     };
   }

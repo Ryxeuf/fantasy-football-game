@@ -1,3 +1,4 @@
+import { matchAmbiance } from "./match-ambiance";
 import { recordDice } from "./roll-sequence";
 import { actingCoach, finishTurnover, resolveAsync } from "./async-resolution";
 import { prisma } from "../prisma";
@@ -198,6 +199,7 @@ export async function processMove(
 
       newState = {
         ...newState,
+        ...matchAmbiance(match.turns),
         commandRevision: revision + 1,
       } as ExtendedGameState;
       // Persist the new state as a Turn

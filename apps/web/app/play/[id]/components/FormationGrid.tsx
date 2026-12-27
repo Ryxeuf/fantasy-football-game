@@ -1,4 +1,5 @@
 "use client";
+import { pitchPaint } from "./pitchPalette";
 import {
   placePlayerInSetup,
   type ExtendedGameState,
@@ -45,9 +46,7 @@ export function FormationGrid({ state, selected, pick, place }: Props) {
               placePlayerInSetup(state, selected, { x, y }).success;
             const turf = available
               ? "bg-emerald-500"
-              : row % 2
-                ? "bg-emerald-900"
-                : "bg-emerald-800";
+              : pitchPaint(state.terrainSkin, row, x === 0 || x === state.width - 1);
             return (
               <button
                 type="button"

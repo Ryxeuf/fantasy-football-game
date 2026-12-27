@@ -237,3 +237,17 @@ describe("useSoundEffects", () => {
     expect(mockPlay).not.toHaveBeenCalled();
   });
 });
+
+it("joue les pas et le ramassage, sans rejouer les anciennes actions après synchronisation",()=>{
+  mockPlay.mockClear();
+  const step = makeLogEntry({type:"action",message:"Mouvement vers (4, 3)"});
+  const pickup = makeLogEntry({type:"action",message:"Ballon ramassé avec succès"});
+  const {rerender} = renderHook(({state})=>useSoundEffects({state}),{initialProps:{state:makeMinimalState()}});
+  rerender({state:makeMinimalState({gameLog:[step]})});
+  expect(mockPlay).toHaveBeenCalledWith("step");
+  rerender({state:makeMinimalState({gameLog:[step,pickup],soundPack:"stadium"})});
+  expect(mockPlay).toHaveBeenCalledWith("pickup","stadium");
+  rerender({state:makeMinimalState({gameLog:[step,pickup]})});
+  rerender({state:makeMinimalState({gameLog:[step,pickup,step],soundPack:"off"})});
+  expect(mockPlay).toHaveBeenCalledTimes(2);
+});

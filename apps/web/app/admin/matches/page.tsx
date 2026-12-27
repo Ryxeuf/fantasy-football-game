@@ -124,6 +124,7 @@ export default function AdminMatchesPage() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [consoleId,setConsoleId] = useState<string|null>(null);
   const [expandedMatch, setExpandedMatch] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [moderationMatch, setModerationMatch] = useState<Match | null>(null);
@@ -626,6 +627,7 @@ export default function AdminMatchesPage() {
                                 </option>
                               ))}
                           </select>
+                          <button className="text-left text-xs font-bold text-blue-800" onClick={()=>setConsoleId(match.id)}>Ambiance et journal</button>
                           {/* Lot P.B.4 — moderation. Indispo si le match est deja
                               forfeite ou annule (idempotence). */}
                           {!match.forfeitedAt && !match.cancelledAt && (
@@ -667,6 +669,7 @@ export default function AdminMatchesPage() {
       </div>
 
       {/* Lot P.B.4 — modal de moderation (forfait ou annulation) */}
+      {consoleId && <MatchConsole id={consoleId} close={()=>setConsoleId(null)} />}
       <ModerationModal
         open={moderationMatch !== null}
         mode={moderationMode}
@@ -687,4 +690,66 @@ export default function AdminMatchesPage() {
       />
     </div>
   );
+}
+
+type Ambiance = {terrainSkin:string; soundPack:string; musicEnabled:boolean};
+type HistoryRow = {number:number;createdAt:string;type?:string;move?:{type:string};dice?:unknown[];journal?:unknown;entries:{message:string;details?:unknown}[]};
+
+function MatchConsole({id,close}:{id:string;close:()=>void}) {
+  const [settings,setSettings] = useState<Ambiance>();
+  const [rows,setRows] = useState<HistoryRow[]>([]);
+  const [next,setNext] = useState<number|null>(null);
+  const [busy,setBusy] = useState(false);
+  const [notice,setNotice] = useState("");
+  const [search,setSearch] = useState("");
+  async function load(offset:number) {
+    setBusy(true);
+    try {
+      const result = await fetchJSON("/admin/matches/"+id+"/history?offset="+offset);
+      if (!offset) setSettings(result.settings);
+      setRows(old => offset ? [...old,...result.history] : result.history);
+      setNext(result.next);
+    } catch (e) {setNotice(String(e));} finally {setBusy(false);}
+  }
+  useEffect(()=>{void load(0);},[id]);
+  async function save(){
+    if(!settings)return;
+    setBusy(true);
+    try {
+      const {terrainSkin,soundPack,musicEnabled}=settings;
+      await patchJSON("/admin/matches/"+id+"/ambiance",{terrainSkin,soundPack,musicEnabled});
+      setNotice("Réglages enregistrés pour les deux coachs.");
+    } catch(e){setNotice(String(e));} finally {setBusy(false);}
+  }
+  return <div className="fixed inset-0 z-[100] bg-black/60 p-2 sm:p-8">
+    <section role="dialog" aria-modal="true" aria-label="Administration de la partie"
+      className="mx-auto max-h-full max-w-3xl overflow-auto rounded-xl bg-white px-4 pb-5 text-left text-sm text-slate-900">
+      <header className="sticky top-0 flex items-center justify-between bg-white py-4">
+        <h2 className="font-bold">Partie {id}</h2><button onClick={close} className="rounded border p-2">Fermer</button>
+      </header>
+      {settings && <div className="grid gap-3 rounded-lg bg-slate-100 p-4 sm:grid-cols-2">
+        <label>Terrain<select className="block w-full rounded border p-2" value={settings.terrainSkin} onChange={e=>setSettings({...settings,terrainSkin:e.target.value})}>
+          <option value="grass">Herbe classique</option><option value="snow">Toundra enneigée</option>
+          <option value="ruins">Ruines antiques</option><option value="goat">Chèvre de feu · 2027</option>
+        </select></label>
+        <label>Bruitage<select className="block w-full rounded border p-2" value={settings.soundPack} onChange={e=>setSettings({...settings,soundPack:e.target.value})}>
+          <option value="classic">Classique</option><option value="stadium">Tribunes</option><option value="off">Désactivé</option>
+        </select></label>
+        <label><input type="checkbox" checked={settings.musicEnabled} onChange={e=>setSettings({...settings,musicEnabled:e.target.checked})}/> Autoriser la musique</label>
+        <button disabled={busy} onClick={save} className="rounded bg-amber-400 p-2 font-semibold">Enregistrer</button>
+      </div>}
+      <p role="status">{notice}</p>
+      <h3 className="my-3 font-bold">Journal du match · {rows.length} sauvegardes chargées</h3>
+      <input type="search" className="mb-2 w-full rounded border p-2" placeholder="Filtrer les événements chargés" value={search} onChange={e=>setSearch(e.target.value)}/>
+      {rows.filter(row=>!search || JSON.stringify(row).toLowerCase().includes(search.toLowerCase())).map((row,i)=>
+        <article className="border-b py-3" key={row.number+"-"+i}>
+          <strong>#{row.number} · {row.move?.type ?? row.type ?? "État"}</strong> · {new Date(row.createdAt).toLocaleString("fr-FR")}
+          <ul>{row.entries.map((entry,j)=><li className="my-1" key={j}>{entry.message}</li>)}</ul>
+          <details><summary className="cursor-pointer">Détails et dés</summary>
+            <pre className="whitespace-pre-wrap break-all text-xs">{JSON.stringify(row,null,2)}</pre></details>
+        </article>)}
+      {next !== null && <button className="mt-4 rounded border p-3" disabled={busy} onClick={()=>load(next)}>Charger la suite</button>}
+      {busy && <p>Chargement…</p>}
+    </section>
+  </div>;
 }

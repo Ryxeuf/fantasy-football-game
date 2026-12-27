@@ -10,9 +10,10 @@ import {
 
 describe("Regle: terrain-skins (H.7 variantes de terrain)", () => {
   describe("TERRAIN_SKINS registry", () => {
-    it("contains exactly 3 skins: grass, ruins, snow", () => {
+    it("contains exactly 4 skins including the lunar goat", () => {
       const ids = Object.keys(TERRAIN_SKINS);
-      expect(ids).toHaveLength(3);
+      expect(ids).toHaveLength(4);
+      expect(ids).toContain("goat");
       expect(ids).toContain("grass");
       expect(ids).toContain("ruins");
       expect(ids).toContain("snow");

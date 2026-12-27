@@ -6,6 +6,9 @@
  */
 
 export type SoundEffect =
+  | "step"
+  | "pickup"
+  | "whistle"
   | "dice-roll"
   | "block-pow"
   | "block-push"
@@ -41,7 +44,8 @@ function setStoredMuted(muted: boolean): void {
 }
 
 export interface SoundManagerInstance {
-  play(effect: SoundEffect): void;
+  play(effect: SoundEffect, pack?: "classic" | "stadium" | "off"): void;
+  unlock(): void;
   isMuted(): boolean;
   setMuted(muted: boolean): void;
   toggleMuted(): boolean;
@@ -133,6 +137,15 @@ export function createSoundManager(): SoundManagerInstance {
   }
 
   const effects: Record<SoundEffect, () => void> = {
+    step: () => {
+      playRamp(125, 53, .09, "sine", .2);
+      playNoise(.08, .18);
+    },
+    pickup: () => {
+      playTone(440, .08, "triangle", .12);
+      playTone(660, .14, "triangle", .10, .08);
+    },
+    whistle: () => playRamp(1390, 1700, .15, "sine", .08),
     "dice-roll": () => {
       // Rapid clicking tones to simulate dice
       for (let i = 0; i < 4; i++) {
@@ -207,11 +220,23 @@ export function createSoundManager(): SoundManagerInstance {
   };
 
   return {
-    play(effect: SoundEffect): void {
-      if (muted) return;
+    unlock() { getContext(); },
+    play(effect: SoundEffect, pack = "classic"): void {
+      if (muted || pack === "off") return;
       const fn = effects[effect];
       if (fn) {
         try {
+          if (pack === "stadium") {
+            if (effect === "step") {
+              playNoise(.13, .32);
+              playRamp(90, 38, .14, "triangle", .3);
+              return;
+            }
+            if (effect.startsWith("block") || effect === "touchdown" || effect === "kickoff") {
+              playNoise(.95, .4, .08);
+              playRamp(110, 50, .33, "sawtooth", .13);
+            } else playNoise(.2, .14);
+          }
           fn();
         } catch {
           // Gracefully ignore audio errors

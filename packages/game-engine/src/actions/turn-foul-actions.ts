@@ -50,6 +50,7 @@ export function handleEndPlayerTurn(
         ? { ...p, pm: 0, gfiUsed: Math.max(2, getGfiCap(state, p)) }
         : p,
     ),
+    declaredBlitzId: state.declaredBlitzId === player.id ? undefined : state.declaredBlitzId,
     selectedPlayerId: null,
   };
 
@@ -93,7 +94,7 @@ export function handleEndTurn(state: GameState, rng: RNG): GameState {
         breakTackleUsed: false,
       })),
       isTurnover: false,
-      secureBallUsed: undefined, secureBallPlayerId: undefined,
+      declaredBlitzId: undefined, secureBallUsed: undefined, secureBallPlayerId: undefined,
       playerActions: {},
       teamBlitzCount: {},
       teamFoulCount: {},
@@ -153,7 +154,7 @@ export function handleEndTurn(state: GameState, rng: RNG): GameState {
     ),
     isTurnover: false,
     lastDiceResult: undefined,
-    secureBallUsed: undefined, secureBallPlayerId: undefined,
+    declaredBlitzId: undefined, secureBallUsed: undefined, secureBallPlayerId: undefined,
     playerActions: {} as Record<string, ActionType>,
     teamBlitzCount: {} as Record<string, number>,
     teamFoulCount: {} as Record<string, number>,

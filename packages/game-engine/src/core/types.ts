@@ -246,6 +246,7 @@ export interface GameState {
     targetOldPosition: Position;
   };
   // Suivi des actions par joueur par tour
+  declaredBlitzId?: string;
   secureBallUsed?: boolean;
   secureBallPlayerId?: string;
   playerActions: Record<string, ActionType>; // playerId -> action effectuée ce tour
@@ -254,7 +255,11 @@ export interface GameState {
   // Compteur de foul par équipe par tour
   teamFoulCount: Record<string, number>;
   // Options de match
-  terrainSkin?: string; // 'grass' | 'ruins' | 'snow'
+  terrainSkin?: string;
+  soundPack?: "classic" | "stadium" | "off";
+  musicEnabled?: boolean;
+  ambianceVersion?: string;
+  commandRevision?: number;
   turnTimerEnabled?: boolean;
   // Informations de match
   gamePhase: 'playing' | 'post-td' | 'halftime' | 'ended';
@@ -500,7 +505,7 @@ export type ActionType =
   | 'BOMB_THROW';
 
 export type Move =
-  | { type: 'DECLARE_MOVE'; playerId: string }
+  | { type: 'DECLARE_MOVE'; playerId: string; blitz?: boolean }
   | { type: 'MOVE'; playerId: string; to: Position; secureBall?: boolean }
   | { type: 'LEAP'; playerId: string; to: Position }
   | { type: 'END_TURN' }
@@ -509,7 +514,7 @@ export type Move =
    * Lot 1 « match complet » — un joueur À TERRE (Prone) se relève au début
    * de son activation pour 3 PM (gratuit avec Jump Up).
    */
-  | { type: 'STAND_UP'; playerId: string; secureBall?: boolean }
+  | { type: 'STAND_UP'; playerId: string; blitz?: boolean; secureBall?: boolean }
   | { type: 'DODGE'; playerId: string; from: Position; to: Position }
   | { type: 'BLOCK'; playerId: string; targetId: string }
   | { type: 'MULTI_BLOCK'; playerId: string; firstTargetId: string; secondTargetId: string }
