@@ -18,6 +18,7 @@ import dynamic from "next/dynamic";
 import {
   type ExtendedGameState,
   type Position,
+  type MovementRoute,
 } from "@bb/game-engine";
 import { type TerrainSkinId } from "@bb/ui";
 
@@ -38,7 +39,7 @@ const GameBoardWithDugouts = dynamic(
 );
 
 interface BoardSectionProps {
-  path?: Position[];
+  path?: MovementRoute["steps"];
   portraits?: Record<string, string>;
   state: ExtendedGameState;
   onCellClick: (pos: Position) => void;
@@ -87,7 +88,8 @@ export function BoardSection({
           overlay={path?.length ? <svg width="100%" height="100%" viewBox={`0 0 ${state.height*10} ${state.width*10}`}>
             <polyline fill="none" stroke="#fbbf24" strokeWidth="1.5" points={path.map(p => (p.y*10+5)+","+(p.x*10+5)).join(" ")} />
             {path.map((p,i)=><g key={i} transform={`translate(${p.y*10+5} ${p.x*10+5})`}>
-              <circle r="3.6" fill="#0f172a" stroke="#fbbf24" strokeWidth=".6"/>
+              {p.rolls.length ? <rect x="-3.8" y="-3.8" width="7.6" height="7.6" rx=".8" fill="#9f1239" stroke="#fff" strokeWidth=".6"/> :
+                <circle r="3.6" fill="#0f172a" stroke="#fbbf24" strokeWidth=".6"/>}
               <text y="1.6" fontSize="4.6" textAnchor="middle" fill="white">{i+1}</text>
             </g>)}
           </svg> : undefined}

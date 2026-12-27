@@ -48,7 +48,7 @@ const labels = {
   END_PLAYER_TURN: "Fin d’activation",
 };
 const button =
-  "rounded-lg border border-slate-500 px-3 py-2 text-sm hover:bg-slate-700 disabled:opacity-50";
+  "min-h-11 min-w-11 touch-manipulation rounded-lg border border-slate-500 px-3 py-2 text-sm hover:bg-slate-700 disabled:opacity-50";
 export function CoachControls({
   state,
   moves,
@@ -130,7 +130,7 @@ export function CoachControls({
           </button>
         )}
       </div>
-      <div className="flex gap-2 overflow-x-auto">
+      <div className="flex snap-x gap-2 overflow-x-auto">
         {players.map((p) => (
           <button
             key={p.id}
@@ -141,9 +141,10 @@ export function CoachControls({
             )}
             aria-pressed={p.id === player?.id}
             title={p.name}
+            aria-label={"#" + p.number + " " + p.name + (p.hasBall ? " · Porteur du ballon" : "")}
             className={
               button +
-              " shrink-0 aria-pressed:bg-amber-400 aria-pressed:text-slate-950"
+              " shrink-0 snap-start aria-pressed:bg-amber-400 aria-pressed:text-slate-950"
             }
             onClick={() => {
               setChoice(null);
