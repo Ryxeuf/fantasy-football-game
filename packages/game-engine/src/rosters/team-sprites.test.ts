@@ -177,9 +177,9 @@ describe('Regle: team-sprites (H.6 sprite sheets - sub-task 4)', () => {
 });
 
 describe("tabletop roster packs", () => {
-  it.each(["skaven", "goblin"] as const)("maps every %s position in both rulesets by slug and display name", roster => {
+  it.each(TABLETOP_MINIATURE_ROSTERS)("maps every %s position in both rulesets by slug and display name", roster => {
     const roles = getTabletopMiniatureRoles(roster);
-    expect(roles).toHaveLength(roster === "skaven" ? 5 : 8);
+    expect(roles).toHaveLength({ human: 6, skaven: 5, goblin: 8 }[roster]);
     for (const ruleset of RULESETS) {
       for (const position of getTeamPositions(roster, ruleset)) {
         const frame = resolveTabletopMiniatureFrame(roster, position.slug);
@@ -192,7 +192,17 @@ describe("tabletop roster packs", () => {
     expect(resolveTabletopMiniatureFrame(roster, "unknown")).toBeUndefined();
   });
 
-  it.each(["skaven", "goblin"] as const)("ships a complete three-layer %s atlas", roster => {
+  it("appends the human Halfling without moving the original five frames", () => {
+    const manifest = getTeamSpriteManifest("human")!;
+    for (const name of ["human_halfling_hopeful", "human_aspirant_halfling", "Halfling Hopeful", "Aspirant Halfling"]) {
+      expect(resolveTabletopMiniatureFrame("human", name)).toBe("halfling_hopeful");
+    }
+    expect(manifest.frames.halfling_hopeful).toEqual({ x: 800, y: 0, w: 160, h: 160 });
+    expect(manifest.frames.ogre).toEqual({ x: 640, y: 0, w: 160, h: 160 });
+    expect(resolveTabletopMiniatureFrame("human", "Halfling Star Player")).toBeUndefined();
+  });
+
+  it.each(TABLETOP_MINIATURE_ROSTERS)("ships a complete three-layer %s atlas", roster => {
     const manifest = getTeamSpriteManifest(roster)!;
     const roles = getTabletopMiniatureRoles(roster);
     for (const [i, role] of roles.entries()) {

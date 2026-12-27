@@ -60,6 +60,7 @@ const TABLETOP_ROLES: Record<TabletopRoster, readonly TabletopMiniatureRole[]> =
     { frame: "catcher", label: "Receveur", aliases: ["human_catcher", "human_receveur", "Catcher", "Receveur"] },
     { frame: "blitzer", label: "Blitzer", aliases: ["human_blitzer", "Blitzer"] },
     { frame: "ogre", label: "Ogre", aliases: ["human_ogre", "Ogre"] },
+    { frame: "halfling_hopeful", label: "Aspirant Halfling", aliases: ["human_halfling_hopeful", "human_aspirant_halfling", "Halfling Hopeful", "Aspirant Halfling", "Human Halfling Hopeful", "Halfling"] },
   ],
   skaven: [
     { frame: "lineman", label: "Rat des clans", aliases: ["skaven_lineman", "skaven_rat_des_clans_skaven", "Lineman", "Rat des clans Skaven", "Rat des clans", "Skaven Clanrat", "Clanrat"] },
@@ -104,10 +105,12 @@ export const TEAM_SPRITE_MANIFESTS: Record<string, TeamSpriteManifest> = Object.
   TABLETOP_MINIATURE_ROSTERS.map(slug => {
     const roles = TABLETOP_ROLES[slug];
     const frames = Object.fromEntries(roles.map((role, i) => [role.frame, { x: i * 160, y: 0, w: 160, h: 160 }]));
+    // Invalidate cached atlases and tint masks together when the artwork changes.
+    const revision = slug === "human" || slug === "skaven" ? "?v=2" : "";
     return [slug, {
-      atlasUrl: `/images/team-sprites/${slug}-base.webp`,
-      primaryMaskUrl: `/images/team-sprites/${slug}-primary.webp`,
-      secondaryMaskUrl: `/images/team-sprites/${slug}-secondary.webp`,
+      atlasUrl: `/images/team-sprites/${slug}-base.webp${revision}`,
+      primaryMaskUrl: `/images/team-sprites/${slug}-primary.webp${revision}`,
+      secondaryMaskUrl: `/images/team-sprites/${slug}-secondary.webp${revision}`,
       frames: { ...frames, idle: frames[roles[0].frame] },
     }];
   }),

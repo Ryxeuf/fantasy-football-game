@@ -42,7 +42,7 @@ describe("TeamJerseyEditor", () => {
     await waitFor(() => expect(apiRequest).toHaveBeenCalledWith("/team/team-1/jersey", expect.objectContaining({ method: "PATCH", body: JSON.stringify({ primary: "#ff0000", secondary: "#123456" }) })));
     expect((await screen.findByRole("status")).textContent).toContain("Maillot enregistré");
   });
-  it.each([["skaven", "4", "Rat Ogre", 5], ["goblin", "7", "Troll entraîné", 8]] as const)(
+  it.each([["human", "5", "Aspirant Halfling", 6], ["skaven", "3", "Coureur d\'égouts", 5], ["skaven", "4", "Rat Ogre", 5], ["goblin", "7", "Troll entraîné", 8]] as const)(
     "previews all %s roles from its own atlas", async (rosterSlug, role, label, count) => {
       await renderWithFlags(<TeamJerseyEditor teamId="team-1" rosterSlug={rosterSlug} />);
       expect(screen.getAllByRole("option")).toHaveLength(count);
