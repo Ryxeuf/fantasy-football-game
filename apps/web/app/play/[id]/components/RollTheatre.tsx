@@ -170,12 +170,14 @@ export function RollTheatre({
   side,
   onLogTimes,
   onSteps,
+  onPortraits,
   state,
 }: {
   matchId: string;
   chooseDie?: ChooseDie;
   busy?: boolean;
   side: string | null;
+  onPortraits?: (images: Record<string, string>) => void;
   onSteps?: (steps: Step[]) => void;
   onLogTimes?: (times: { id: string; timestamp: number }[]) => void;
   state: ExtendedGameState;
@@ -200,10 +202,11 @@ export function RollTheatre({
   useEffect(() => {
     if (!side) return;
     let active = true;
-    apiRequest<{ steps: Step[]; logTimes?: { id: string; timestamp: number }[] }>(`/match/${matchId}/sequence`)
+    apiRequest<{ portraits?: Record<string, string>; steps: Step[]; logTimes?: { id: string; timestamp: number }[] }>(`/match/${matchId}/sequence`)
       .then((data) => {
         if (active) {
           onLogTimes?.(data.logTimes ?? []);
+          onPortraits?.(data.portraits ?? {});
           onSteps?.(data.steps);
           setSteps(data.steps);
           setLoadedRevision(revision ?? 0);
@@ -225,6 +228,7 @@ export function RollTheatre({
     state.gameLog?.length,
     onLogTimes,
     onSteps,
+    onPortraits,
     retry,
   ]);
   const index = steps.findIndex((s) => s.id === cursor || (cursor && s.rollIds?.includes(cursor))) + 1;

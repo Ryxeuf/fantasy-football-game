@@ -11,6 +11,8 @@
  * Extrait de `play/[id]/page.tsx` dans le cadre du refactor S26.0v.
  */
 
+import { getSkillDescription } from "../../../me/teams/skills-data";
+import { useSkillsCacheReady } from "../../../me/teams/use-skills-cache";
 import { LitePitch, PitchBoundary } from "./LitePitch";
 import dynamic from "next/dynamic";
 import {
@@ -36,6 +38,7 @@ const GameBoardWithDugouts = dynamic(
 );
 
 interface BoardSectionProps {
+  portraits?: Record<string, string>;
   state: ExtendedGameState;
   onCellClick: (pos: Position) => void;
   movesForSelected: Position[];
@@ -52,6 +55,7 @@ interface BoardSectionProps {
 
 export function BoardSection({
   state,
+  portraits,
   onCellClick,
   movesForSelected,
   blockTargets,
@@ -64,7 +68,9 @@ export function BoardSection({
   boardContainerRef,
   onCellSizeChange,
 }: BoardSectionProps) {
-  const lite = <LitePitch state={state} selected={selectedFromReserve ?? state.selectedPlayerId ?? null}
+  useSkillsCacheReady("fr", state.ruleset);
+  const lite = <LitePitch state={state} portraits={portraits}
+    resolveSkill={slug => getSkillDescription(slug, "fr", state.ruleset)} selected={selectedFromReserve ?? state.selectedPlayerId ?? null}
     targets={selectedFromReserve && state.preMatch?.phase==="setup" ? state.preMatch.legalSetupPositions : [...movesForSelected,...blockTargets]}
     cell={onCellClick} player={onPlayerClick}/>;
   if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("terrain")==="simple") return lite;
@@ -77,6 +83,8 @@ export function BoardSection({
       <div className="w-full min-w-0 flex-1 flex justify-center">
         <GameBoardWithDugouts
           state={state}
+          portraits={portraits}
+          resolveSkill={slug => getSkillDescription(slug, "fr", state.ruleset)}
           onCellClick={onCellClick}
           legalMoves={
             (draggedPlayerId || selectedFromReserve) && state.preMatch?.phase === "setup"

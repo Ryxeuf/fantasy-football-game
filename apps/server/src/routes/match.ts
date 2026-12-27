@@ -237,10 +237,25 @@ router.get("/:id/sequence", authUser, async (req: AuthenticatedRequest, res: Res
   try {
     const match = await prisma.match.findFirst({
       where: { id: req.params.id, players: { some: { id: req.user!.id } } },
-      select: { seed: true, turns: { orderBy: [{number:"asc"}, {id:"asc"}], select: {id:true, payload:true, createdAt:true} } },
+      select: { seed: true,
+        teamSelections: {
+          orderBy: { createdAt: "asc" },
+          select: { teamRef: { select: { players: {
+            where: { imageUrl: { not: null }, dead: false, firedAt: null },
+            select: { number: true, position: true, imageUrl: true },
+          } } } },
+        },
+        turns: { orderBy: [{number:"asc"}, {id:"asc"}], select: {id:true, payload:true, createdAt:true} } },
     });
     if (!match) { sendError(res,"Partie inaccessible",404); return; }
-    sendSuccess(res,{steps:rollSequence(match.turns, match.seed), logTimes:logTimes(match.turns)});
+    // Use the same side and shirt number assignment as setupPreMatchWithTeams.
+    // Keep changing portraits out of the replay and its deterministic game state.
+    type Side = { teamRef: { players: { number: number; position: string; imageUrl: string | null }[] } | null };
+    const teams: Side[] = match.teamSelections ?? [];
+    const portraits = Object.fromEntries(teams.slice(0, 2).flatMap((selection, i) =>
+      (selection.teamRef?.players ?? []).map(player =>
+        [(i === 0 ? "A" : "B") + player.number + ":" + player.position, player.imageUrl])));
+    sendSuccess(res,{portraits, steps:rollSequence(match.turns, match.seed), logTimes:logTimes(match.turns)});
   } catch (error) {
     serverLog.error("Lecture des jets impossible", error);
     sendError(res,"Journal indisponible",500);

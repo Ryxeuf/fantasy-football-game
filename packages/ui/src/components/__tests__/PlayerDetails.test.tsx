@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import PlayerDetails from '../PlayerDetails';
 import type { Player } from '@bb/game-engine';
@@ -36,8 +36,8 @@ describe('PlayerDetails', () => {
     const player = makePlayer({ skills: ['block', 'dodge'] });
     render(<PlayerDetails player={player} onClose={vi.fn()} />);
 
-    expect(screen.getByText('block')).toBeInTheDocument();
-    expect(screen.getByText('dodge')).toBeInTheDocument();
+    expect(screen.getByText('Blocage')).toBeInTheDocument();
+    expect(screen.getByText('Esquive')).toBeInTheDocument();
   });
 
   it('should not render star player rule section for normal players', () => {
@@ -117,8 +117,8 @@ describe('PlayerDetails', () => {
     render(<PlayerDetails player={player} onClose={vi.fn()} />);
 
     // Regular skills should still show as badges
-    expect(screen.getByText('block')).toBeInTheDocument();
-    expect(screen.getByText('mighty-blow')).toBeInTheDocument();
+    expect(screen.getByText('Blocage')).toBeInTheDocument();
+    expect(screen.getByText('Coup Puissant')).toBeInTheDocument();
     // Star rule slug should NOT appear as a regular skill badge
     const skillBadges = screen.queryAllByText('casse-os');
     expect(skillBadges.length).toBe(0);
@@ -139,4 +139,16 @@ it.each([
   const view = render(<PlayerDetails player={player} onClose={vi.fn()} />);
   expect(view.container.textContent).toContain(label);
   expect(view.container.textContent).toMatch(help);
+});
+
+it('traduit le poste, ouvre la règle et revient à la figurine si la photo échoue', () => {
+  const player = makePlayer({ position: 'human_aspirant_halfling', skills: ['right-stuff', 'stunty'] });
+  render(<PlayerDetails player={player} roster="human" portrait="/coach.png" onClose={vi.fn()} />);
+  expect(screen.getByText('Aspirant Halfling')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /Poids Plume/ }));
+  expect(screen.getByText(/peut être lancé/)).toBeInTheDocument();
+  const photo = screen.getByRole('img', { name: player.name });
+  expect(photo).toHaveAttribute('src', '/coach.png');
+  fireEvent.error(photo);
+  expect(screen.getByRole('img', { name: /Figurine/ }).style.backgroundImage).toContain('human-base.webp');
 });

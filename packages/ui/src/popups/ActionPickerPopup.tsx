@@ -24,13 +24,13 @@ export default function ActionPickerPopup({
 }: ActionPickerPopupProps) {
   const actions = available;
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg p-6 w-full max-w-md shadow-xl">
+    <div className="pointer-events-none fixed inset-x-0 bottom-2 flex justify-center z-50">
+      <div className="pointer-events-auto bg-white text-slate-950 rounded-lg p-3 w-full max-w-md max-h-[45dvh] overflow-y-auto shadow-xl">
         <h3 className="text-xl font-bold mb-2 text-center">Choisir l'action</h3>
         <div className="text-sm text-gray-600 text-center mb-4">
           {playerName}
         </div>
-        <div className="grid grid-cols-2 gap-3 mb-6">
+        <div className="grid grid-cols-2 gap-2 mb-2">
           {actions.map((a) => (
             <button
               key={a}

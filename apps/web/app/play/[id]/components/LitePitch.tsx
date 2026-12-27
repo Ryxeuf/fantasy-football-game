@@ -1,4 +1,5 @@
-import { Component, type ReactNode } from "react";
+import { PlayerDetails } from "@bb/ui";
+import { Component, useEffect, useState, type ReactNode } from "react";
 import type { ExtendedGameState, Position } from "@bb/game-engine";
 
 export class PitchBoundary extends Component<{
@@ -16,17 +17,23 @@ export class PitchBoundary extends Component<{
 
 export function LitePitch({
   state,
-  targets,
+  targets, portraits, resolveSkill,
   selected,
   cell,
   player,
 }: {
   state: ExtendedGameState;
+  portraits?: Record<string, string>;
+  resolveSkill?: (slug: string) => { name: string; description: string } | null;
   targets: Position[];
   selected: string | null;
   cell: (p: Position) => void;
   player: (id: string) => void;
 }) {
+  const [focus, setFocus] = useState(selected);
+  const [show, setShow] = useState(false);
+  useEffect(() => { setFocus(selected); setShow(false); }, [selected, state.currentPlayer]);
+  const inspected = state.players.find(p => p.id === focus);
   const key = ({ x, y }: Position) => x * state.height + y;
   const occupants = new Map(
     state.players.filter((p) => p.pos.x >= 0).map((p) => [key(p.pos), p]),
@@ -45,6 +52,14 @@ export function LitePitch({
         </strong>
         <span className="text-blue-300">B · {state.teamNames.teamB}</span>
       </div>
+      {inspected && !state.preMatch && (
+        <button type="button" className="mb-2 rounded-full bg-amber-300 px-3 py-2 text-sm text-slate-950"
+          onClick={() => setShow(true)}>#{inspected.number} · {inspected.name} · Fiche</button>
+      )}
+      {inspected && show && <PlayerDetails player={inspected} ruleset={state.ruleset}
+        resolveSkill={resolveSkill} portrait={portraits?.[inspected.id + ":" + inspected.position]}
+        roster={inspected.team === "A" ? state.teamRosters?.teamA : state.teamRosters?.teamB}
+        onClose={() => setShow(false)} />}
       <div className="overflow-auto">
         <div
           className="grid min-w-[345px] gap-px bg-emerald-950"
@@ -57,7 +72,7 @@ export function LitePitch({
               y = i % state.height;
             const p = occupants.get(i);
             const ball = p?.hasBall || (state.ball && key(state.ball) === i);
-            const active = p && p.id === selected;
+            const active = p && p.id === focus;
             return (
               <button
                 key={i}
@@ -81,11 +96,12 @@ export function LitePitch({
                         : "bg-emerald-900") +
                   (x === state.width / 2 ? " border-t-2 border-white" : "")
                 }
-                onClick={() =>
-                  p && state.preMatch?.phase !== "kickoff-sequence"
-                    ? player(p.id)
-                    : cell({ x, y })
-                }
+                onClick={() => {
+                  setFocus(p?.id ?? null);
+                  setShow(false);
+                  if (p && state.preMatch?.phase !== "kickoff-sequence") player(p.id);
+                  else cell({ x, y });
+                }}
               >
                 {p && (
                   <span

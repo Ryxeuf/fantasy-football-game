@@ -80,7 +80,7 @@ export default function GameChat({
       <button
         data-testid="chat-toggle"
         onClick={() => setOpen(true)}
-        className="fixed bottom-4 left-4 z-50 bg-indigo-600 hover:bg-indigo-700 text-white rounded-full w-12 h-12 flex items-center justify-center shadow-lg transition-colors"
+        className="relative shrink-0 bg-indigo-600 hover:bg-indigo-700 text-white rounded-full w-12 h-12 flex items-center justify-center shadow-lg transition-colors"
         aria-label="Ouvrir le chat"
         title="Ouvrir le chat"
       >

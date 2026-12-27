@@ -1,8 +1,12 @@
 import React from "react";
 import type { Player } from "@bb/game-engine";
-import { getPlayerStarRules } from "@bb/game-engine";
+import { getPlayerStarRules, getDisplayName, getSkillBySlug, getTeamSpriteManifest, resolveTabletopMiniatureFrame, TABLETOP_MINIATURE_ROSTERS } from "@bb/game-engine";
 
-interface PlayerDetailsProps {
+export interface PlayerDetailsProps {
+  portrait?: string;
+  roster?: string;
+  ruleset?: "season_2" | "season_3";
+  resolveSkill?: (slug: string) => { name: string; description: string } | null;
   player: Player | null;
   activation?: string;
   onClose: () => void;
@@ -30,13 +34,36 @@ function getInitials(name: string): string {
   return name.slice(0, 2).toUpperCase();
 }
 
+function Portrait({ player, roster, portrait }: { player: Player; roster?: string; portrait?: string }) {
+  const [failed, setFailed] = React.useState<string>();
+  const team = roster ?? TABLETOP_MINIATURE_ROSTERS.find(r => resolveTabletopMiniatureFrame(r, player.position));
+  const manifest = getTeamSpriteManifest(team);
+  const role = resolveTabletopMiniatureFrame(team, player.position);
+  const frame = manifest && role && manifest.frames[role];
+  if (portrait && failed !== portrait) {
+    return <img className="h-full w-full rounded-full object-cover" alt={player.name}
+      src={portrait} onError={() => setFailed(portrait)} />;
+  }
+  if (!frame || !manifest) return <>{getInitials(player.name)}</>;
+  return <span role="img" aria-label={"Figurine de " + player.name} className="h-full w-full"
+    style={{ backgroundImage: 'url("' + manifest.atlasUrl + '")', backgroundRepeat: "no-repeat",
+      backgroundSize: "auto 100%", backgroundPosition: "-" + (frame.x / frame.w * 3.5) + "rem 0" }} />;
+}
+
+function readable(value: string) {
+  const words = value.replace(/[_-]+/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 export default function PlayerDetails({
+  portrait, roster, ruleset, resolveSkill,
   player,
   activation,
   onClose,
   variant = "floating",
   usedStarPlayerRules,
 }: PlayerDetailsProps) {
+  const [expanded, setExpanded] = React.useState<string>();
   if (!player) return null;
   const [condition, help] = playerCondition(player);
 
@@ -51,15 +78,15 @@ export default function PlayerDetails({
     <div
       className={
         variant === "floating"
-          ? "fixed right-4 top-4 w-80 bg-white border border-gray-200 rounded-xl shadow-xl p-5 z-50"
+          ? "fixed right-4 top-4 w-80 max-h-[calc(100dvh-2rem)] overflow-y-auto bg-white border border-gray-200 rounded-xl shadow-xl p-5 z-[200]"
           : "w-full bg-white p-4 sm:p-5"
       }
     >
       {/* Header: avatar + name + close */}
       <div className="flex items-center gap-3 mb-4">
         {/* Avatar circle with initials */}
-        <div className={`${teamBg} w-12 h-12 rounded-full flex items-center justify-center text-white font-bold text-lg flex-shrink-0`}>
-          {getInitials(player.name)}
+        <div className={`${teamBg} w-14 h-14 rounded-full flex items-center justify-center text-white font-bold text-lg flex-shrink-0`}>
+          <Portrait player={player} portrait={portrait} roster={roster} />
         </div>
         <div className="flex-1 min-w-0">
           <div className="text-base font-bold text-gray-900 truncate">
@@ -68,7 +95,7 @@ export default function PlayerDetails({
           <div className="flex items-center gap-2 text-sm text-gray-500">
             <span>#{player.number}</span>
             <span className="text-gray-300">|</span>
-            <span>{player.position}</span>
+            <span>{readable(getDisplayName(player.position || "", ruleset))}</span>
           </div>
         </div>
         <button
@@ -127,17 +154,27 @@ export default function PlayerDetails({
       {regularSkills.length > 0 && (
         <div className="mb-3">
           <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">
-            Competences
+            Compétences
           </div>
           <div className="flex flex-wrap gap-1.5">
-            {regularSkills.map((skill, i) => (
-              <span
-                key={i}
-                className="px-2 py-0.5 bg-gray-100 text-gray-700 text-xs rounded-full border border-gray-200"
-              >
-                {skill}
-              </span>
-            ))}
+            {regularSkills.map((skill, i) => {
+              const slug = skill.trim().toLowerCase().replace(/_/g, "-");
+              const entry = resolveSkill?.(slug);
+              const local = getSkillBySlug(slug);
+              const label = entry?.name ?? local?.nameFr ?? readable(skill);
+              const description = entry?.description || local?.description;
+              const id = player.id + ":" + i;
+              return <React.Fragment key={id}>
+                <button type="button" aria-expanded={expanded === id}
+                  className="rounded-full border border-stone-300 bg-stone-100 px-3 py-2 text-sm text-slate-900 aria-expanded:bg-amber-200"
+                  onClick={() => setExpanded(expanded === id ? undefined : id)}>
+                  {label}
+                </button>
+                {expanded === id && <p className="basis-full whitespace-pre-line rounded-lg bg-amber-50 p-3 text-sm text-slate-800">
+                  {description || "Description indisponible pour cette compétence."}
+                </p>}
+              </React.Fragment>;
+            })}
           </div>
         </div>
       )}

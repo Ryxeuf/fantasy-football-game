@@ -60,6 +60,7 @@ import {
   SoundEffectsListener,
   SoundToggleButton,
 } from "./components/InGameListeners";
+import GameChat from "../../components/GameChat";
 import { useGameChat } from "./hooks/useGameChat";
 
 /** Renders nothing — just fires turn notification side-effects inside ToastProvider. */
@@ -80,6 +81,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
     setState, setMatchStatus, setMyTeamSide, setIsMyTurn,
   } = useGameState(matchId);
 
+  const [portraits, setPortraits] = useState<Record<string, string>>({});
   const [rolls, setRolls] = useState<Step[]>([]);
   const [logTimes, setLogTimes] = useState<{ id: string; timestamp: number }[]>([]);
   const [showDicePopup, setShowDicePopup] = useState(false);
@@ -284,6 +286,14 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
 
     if (extState.preMatch?.phase === "kickoff-sequence") return;
 
+    // An empty square outside the current action clears inspection only.
+    if (extState.preMatch?.phase !== "setup" && !state.players.some(p => p.pos.x === pos.x && p.pos.y === pos.y)
+        && (!isMyTurn && isActiveMatch || !movesForSelected.some(p => p.x === pos.x && p.y === pos.y))) {
+      setState(s => s ? { ...s, selectedPlayerId: null } : s);
+      setCurrentAction(null);
+      setThrowTeamMateThrownId(null);
+      return;
+    }
     // Bloquer si match actif et pas mon tour (ou soumission en cours)
     if (isActiveMatch && (!isMyTurn || moveSubmitting)) return;
     // Phase setup : delegue au util S26.0p
@@ -520,7 +530,6 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
     <div ref={node => { if (node) node.toggleAttribute("inert", Boolean(decision && !pushSquares.length)); }}>
     <TurnNotificationListener isMyTurn={isMyTurn} isActiveMatch={isActiveMatch} />
     {!simple && <SoundEffectsListener state={state} />}
-    <SoundToggleButton />
     {/* End-of-match results overlay + Halftime transition (S26.0x — extracted) */}
     <BlockingOverlays
       state={state as ExtendedGameState}
@@ -570,7 +579,11 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
           {matchMode !== "async" && state.half > 0 && isMyTurn && !state.preMatch && <button className="rounded bg-amber-400 px-3 py-2 font-bold text-slate-950" disabled={moveSubmitting} onClick={handleEndTurn}>Fin du tour</button>}
         </div>
       </header>
-      <RollTheatre chooseDie={chooseDie} busy={moveSubmitting} onSteps={setRolls} onLogTimes={setLogTimes} matchId={matchId} side={myTeamSide} state={state as ExtendedGameState} />
+      <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-2 px-2 py-1">
+        {!decision && <GameChat messages={chatMessages} sendMessage={sendChatMessage} currentUserId={currentUserId} />}
+        <RollTheatre onPortraits={setPortraits} chooseDie={chooseDie} busy={moveSubmitting} onSteps={setRolls} onLogTimes={setLogTimes} matchId={matchId} side={myTeamSide} state={state as ExtendedGameState} />
+        <SoundToggleButton />
+      </div>
       {isActiveMatch && matchMode !== "async" && matchMode !== null && (
         <ForfeitWarning
           opponentDisconnected={opponentDisconnected}
@@ -684,6 +697,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
           )}
           <div className={state.preMatch?.phase === "setup" && myTeamSide === state.preMatch.currentCoach ? "hidden lg:block" : ""}>
           <BoardSection
+            portraits={portraits}
             state={state as ExtendedGameState}
             onCellClick={boardClick}
             movesForSelected={pushSquares.length ? pushSquares : kickoff && state.preMatch.kickoffStep === "place-ball" && myTeamSide === state.preMatch.kickingTeam
@@ -744,9 +758,6 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
         showDicePopup={showDicePopup && stateSource !== "server"}
         currentAction={currentAction}
         throwTeamMateThrownId={throwTeamMateThrownId}
-        chatMessages={chatMessages}
-        sendChatMessage={sendChatMessage}
-        currentUserId={currentUserId}
         submitMove={submitMove}
         setState={setState}
         setIsMyTurn={setIsMyTurn}
