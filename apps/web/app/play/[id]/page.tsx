@@ -805,6 +805,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
                   return;
                 }
               }
+              if (plan.approach(playerId)) return;
               if (started && movesForSelected.length && currentAction !== "BLITZ" && currentAction !== "BLOCK") return;
               handlePlayerClick({
                 state: state as ExtendedGameState,

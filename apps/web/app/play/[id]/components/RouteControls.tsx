@@ -37,6 +37,15 @@ export function RouteControls({
                 </button>
               ))}
             </div>
+            {plan.blitz && (
+              <p className="text-center text-sm text-amber-200">
+                {plan.opponent
+                  ? "Approche de " +
+                    plan.opponent +
+                    " · 1 PM réservé. Confirme le blocage au contact."
+                  : "Blitz · Touche un adversaire distant pour préparer ton approche."}
+              </p>
+            )}
             {!route ? (
               <p className="mt-1 text-center text-sm">
                 {plan.mode === "manual"
