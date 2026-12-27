@@ -13,7 +13,7 @@ export default function PushChoicePopup({
   targetName,
   availableDirections,
   onChoose,
-  onClose,
+
 }: PushChoicePopupProps) {
   // Mapping des directions vers des descriptions et des flèches
   const getDirectionInfo = (dir: { x: number; y: number }) => {
@@ -30,8 +30,8 @@ export default function PushChoicePopup({
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg p-6 max-w-md mx-4 shadow-xl">
+    <div className="fixed inset-x-0 bottom-2 flex justify-center z-50 pointer-events-none">
+      <div className="pointer-events-auto bg-white rounded-lg p-2 max-w-md mx-4 shadow-xl">
         <div className="text-center">
           <h3 className="text-xl font-bold mb-2">
             Choix de direction de poussée
@@ -43,7 +43,7 @@ export default function PushChoicePopup({
 
           <div className="grid grid-cols-3 gap-3 mb-6">
             {availableDirections.map((direction, idx) => {
-              const { label, arrow } = getDirectionInfo(direction);
+              const { label, arrow } = getDirectionInfo({ x: direction.y, y: direction.x });
               return (
                 <button
                   key={idx}
@@ -58,12 +58,7 @@ export default function PushChoicePopup({
             })}
           </div>
 
-          <button
-            onClick={onClose}
-            className="px-6 py-2 bg-gray-200 rounded hover:bg-gray-300"
-          >
-            Annuler
-          </button>
+          <p className="text-sm">Ou touchez une case surlignée du terrain.</p>
         </div>
       </div>
     </div>

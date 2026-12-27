@@ -21,7 +21,8 @@ import { GameState, Move, RNG } from '../core/types';
 import type { BlockPushChoices } from '../mechanics/blocking';
 import { truncateGameLog } from '../utils/logging';
 import { checkTouchdowns, settleLooseBall } from '../mechanics/ball';
-import { hasPlayerActed } from '../core/game-state';
+import { hasSkill } from '../skills/skill-effects';
+import { hasPlayerActed, setPlayerAction } from '../core/game-state';
 import { applyApothecaryChoice } from '../mechanics/apothecary';
 // S27.8.1 — Handlers d'actions speciales (gaze/vomit/stab/chainsaw/
 // ball-and-chain/bomb) extraits dans `actions/special-actions.ts`.
@@ -244,9 +245,14 @@ function applyMoveInner(state: GameState, move: Move, rng: RNG, blockPushChoices
   // ─── Negative trait activation checks (Bone Head, etc.) ───────────────
   // These run once at the start of a player's activation (first action only).
   // If the check fails, the player's activation ends without executing the action.
+  if (move.type === 'DECLARE_MOVE') {
+    const player = state.players.find(p => p.id === move.playerId);
+    if (!player || !hasSkill(player, 'bone-head') || hasPlayerActed(state, player.id) ||
+        !getLegalMoves(state).some(m => m.type === 'MOVE' && m.playerId === player.id)) return state;
+  }
   let activeState = state;
   const ACTIVATION_MOVE_TYPES: string[] = [
-    'MOVE', 'LEAP', 'DODGE', 'BLOCK', 'MULTI_BLOCK', 'BLITZ', 'PASS', 'HANDOFF',
+    'DECLARE_MOVE', 'MOVE', 'LEAP', 'DODGE', 'BLOCK', 'MULTI_BLOCK', 'BLITZ', 'PASS', 'HANDOFF',
     'THROW_TEAM_MATE', 'FOUL', 'HYPNOTIC_GAZE', 'PROJECTILE_VOMIT', 'STAB', 'CHOMP',
     'CHAINSAW', 'BALL_AND_CHAIN', 'BOMB_THROW',
   ];
@@ -289,6 +295,8 @@ function applyMoveInner(state: GameState, move: Move, rng: RNG, blockPushChoices
       // broadcast (100) pour que les lookups historiques cote serveur
       // disposent d'un buffer.
       return truncateGameLog(handleEndTurn(activeState, rng), 200);
+    case 'DECLARE_MOVE':
+      return { ...setPlayerAction(activeState, move.playerId, 'MOVE'), selectedPlayerId: move.playerId };
     case 'END_PLAYER_TURN':
       return handleEndPlayerTurn(activeState, move);
     case 'STAND_UP':

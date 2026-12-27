@@ -1,3 +1,4 @@
+import { rollDie } from '../utils/dice';
 /**
  * Secret Weapons — expulsion en fin de drive (BB2020/BB3 Season 2)
  *
@@ -58,7 +59,7 @@ export function expelSecretWeapons(state: GameState, rng: RNG): GameState {
       if (bribes[teamKey] > 0) {
         // Use a bribe: roll D6, 2+ = success
         bribes[teamKey] -= 1;
-        const roll = Math.floor(rng() * 6) + 1;
+        const roll = rollDie(rng, 6, 'bribe', player.id);
 
         if (roll >= 2) {
           // Bribe succeeds — player stays

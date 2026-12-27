@@ -14,7 +14,8 @@ import {
 } from "@bb/ui";
 import { apiRequest } from "../../../lib/api-client";
 
-interface Step {
+export interface Step {
+  timestamp?: number;
   id: string;
   title: string;
   actor: string;
@@ -126,7 +127,7 @@ function Scene({
         <p aria-live="polite" className="min-h-12 break-words font-bold">
           {settled
             ? face
-              ? blockResultNameFr(face)
+              ? step.dice.map(d => blockResultNameFr(BLOCK_DIE_FACES[d.value - 1])).join(" · ")
               : step.result
             : "Résolution…"}
         </p>
@@ -147,10 +148,12 @@ export function RollTheatre({
   matchId,
   side,
   onLogTimes,
+  onSteps,
   state,
 }: {
   matchId: string;
   side: string | null;
+  onSteps?: (steps: Step[]) => void;
   onLogTimes?: (times: { id: string; timestamp: number }[]) => void;
   state: ExtendedGameState;
 }) {
@@ -178,6 +181,7 @@ export function RollTheatre({
       .then((data) => {
         if (active) {
           onLogTimes?.(data.logTimes ?? []);
+          onSteps?.(data.steps);
           setSteps(data.steps);
           setLoadedRevision(revision ?? 0);
           setFailed(false);
@@ -197,6 +201,7 @@ export function RollTheatre({
     state.preMatch?.kickoffStep,
     state.gameLog?.length,
     onLogTimes,
+    onSteps,
     retry,
   ]);
   const index = steps.findIndex((s) => s.id === cursor) + 1;

@@ -13,7 +13,7 @@
  * Extrait de `play/[id]/page.tsx` dans le cadre du refactor S26.0k.
  */
 
-import { type ExtendedGameState, type Move, type RNG } from "@bb/game-engine";
+import { canPlayerContinueMoving, type ExtendedGameState, type Move, type RNG } from "@bb/game-engine";
 import { applyOrSubmitMove } from "../utils/apply-or-submit-move";
 
 interface PlayerActivationBarProps {
@@ -44,7 +44,7 @@ export function PlayerActivationBar({
   const selectedPlayerId = state.selectedPlayerId;
   if (!selectedPlayerId) return null;
   const selectedPlayer = state.players.find((p) => p.id === selectedPlayerId);
-  if (!selectedPlayer) return null;
+  if (!selectedPlayer || state.isTurnover || !canPlayerContinueMoving(state, selectedPlayerId)) return null;
   const hasActed = !!state.playerActions?.[selectedPlayerId];
 
   return (

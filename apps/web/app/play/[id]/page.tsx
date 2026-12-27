@@ -24,7 +24,7 @@ import {
 } from "./hooks/useBlockPopups";
 import { FormationGrid } from "./components/FormationGrid";
 import { ReserveStrip } from "./components/ReserveStrip";
-import { RollTheatre } from "./components/RollTheatre";
+import { RollTheatre, type Step } from "./components/RollTheatre";
 import PreMatchSummary from "../../components/PreMatchSummary";
 import { BlockingOverlays } from "./components/BlockingOverlays";
 import { InducementsPhaseUI } from "./components/InducementsPhaseUI";
@@ -41,6 +41,7 @@ import { decisionLabel } from "./utils/decision-label";
 import { normalizeState } from "./utils/normalize-state";
 import { CoachControls, formation } from "./components/CoachControls";
 import * as kickoffActions from "./utils/kickoff-actions";
+import { buildPushChooseMove } from "./hooks/useBlockPopups";
 import { applyOrSubmitMove } from "./utils/apply-or-submit-move";
 import { handlePlayerClick } from "./utils/handle-player-click";
 import { handleSetupDragStart } from "./utils/handle-drag-start";
@@ -78,6 +79,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
     setState, setMatchStatus, setMyTeamSide, setIsMyTurn,
   } = useGameState(matchId);
 
+  const [rolls, setRolls] = useState<Step[]>([]);
   const [logTimes, setLogTimes] = useState<{ id: string; timestamp: number }[]>([]);
   const [showDicePopup, setShowDicePopup] = useState(false);
   const [currentAction, setCurrentAction] = useState<
@@ -176,12 +178,22 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
   }, [state, selectedFromReserve]);
   const isMove = (m: LegalAction, pid: string): m is Extract<Move, { type: "MOVE" }> =>
     m.type === "MOVE" && m.playerId === pid;
+  const selected = state?.players.find(p => p.id === state.selectedPlayerId);
+  const declareMove = selected && !state?.playerActions?.[selected.id] &&
+    selected.skills?.includes("bone-head") && legal.some(m => isMove(m, selected.id));
+  function pickMove() {
+    setCurrentAction("MOVE");
+    if (declareMove && selected) {
+      applyOrSubmitMove({ move: { type: "DECLARE_MOVE", playerId: selected.id },
+        isActiveMatch, submitMove, setState, setIsMyTurn, createRNG });
+    }
+  }
   const movesForSelected = useMemo(() => {
-    if (!state || !state.selectedPlayerId) return [];
+    if (!state || !state.selectedPlayerId || declareMove) return [];
     return legal
       .filter((m) => isMove(m, state.selectedPlayerId!))
       .map((m) => m.to);
-  }, [legal, state?.selectedPlayerId]);
+  }, [legal, state?.selectedPlayerId, declareMove]);
 
   const blockTargets = useMemo(() => {
     if (!state || !state.selectedPlayerId) return [];
@@ -356,6 +368,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
       }
 
       // Handle MOVE: clicking a cell to move the selected player (S26.0s — extracted)
+      if (declareMove) return;
       handleMoveClick({
         pos,
         state: extState,
@@ -422,6 +435,43 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
     id:string; rule:string; coach:string;
     options:{id:string; kind:string; position?:{x:number;y:number}; playerId?:string}[];
   }}).asyncDecision;
+  async function answer(pendingId: string, optionId: string) {
+    if (answering.current) return;
+    answering.current = true;
+    try {
+      const result = await submitMove({
+        type: "ANSWER_DECISION", decisionId: pendingId, optionId,
+      } as unknown as Move);
+      if (result?.success) {
+        setState(normalizeState(result.gameState));
+        setIsMyTurn(result.isMyTurn);
+      }
+    } finally {
+      answering.current = false;
+    }
+  }
+  const pushDecision = decision && ["push-direction", "chain-push-direction", "push-skill"].includes(decision.rule)
+    ? decision : undefined;
+  const pendingPush = decision ? undefined : state.pendingPushChoice;
+  const victim = state.players.find(p => p.id === pendingPush?.targetId);
+  const pushSquares = pushDecision
+    ? pushDecision.options.flatMap(o => o.position ? [o.position] : [])
+    : pendingPush && victim ? pendingPush.availableDirections.map(d => ({
+        x: victim.pos.x + d.x, y: victim.pos.y + d.y,
+      })) : [];
+  function boardClick(pos: Position) {
+    if (!decision && !pendingPush) return onCellClick(pos);
+    if (moveSubmitting || (isActiveMatch && !isMyTurn)) return;
+    if (decision) {
+      const option = pushDecision?.options.find(o => o.position?.x === pos.x && o.position.y === pos.y);
+      if (option && decision.coach === myTeamSide) void answer(decision.id, option.id);
+    } else if (pendingPush && victim) {
+      const direction = pendingPush.availableDirections.find(d =>
+        victim.pos.x + d.x === pos.x && victim.pos.y + d.y === pos.y);
+      if (direction) applyOrSubmitMove({ move: buildPushChooseMove(pendingPush, direction),
+        isActiveMatch, submitMove, setState, setIsMyTurn, createRNG });
+    }
+  }
   const prompts: Record<string,string> = {
     "team-reroll":"Utiliser une relance d’équipe ?", "block-die-choice":"Choisissez un dé de blocage",
     "push-direction":"Choisissez la case de recul", "chain-push-direction":"Choisissez la case du prochain recul",
@@ -440,23 +490,13 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
       {decision.coach === myTeamSide && <div className="flex flex-wrap gap-2">
         {decision.options.map(option => <button key={option.id} disabled={moveSubmitting}
           className="rounded-lg bg-amber-400 px-3 py-2 font-semibold text-slate-950 disabled:opacity-50"
-          onClick={async () => {
-            if (answering.current) return;
-            answering.current = true;
-            try {
-            const result = await submitMove({type:"ANSWER_DECISION", decisionId:decision.id, optionId:option.id} as unknown as Move);
-            if (result?.success) {
-              setState(normalizeState(result.gameState));
-              setIsMyTurn(result.isMyTurn);
-            }
-            } finally { answering.current = false; }
-          }}>
+          onClick={() => void answer(decision.id, option.id)}>
           {decisionLabel(option,state)}
         </button>)}
       </div>}
       {moveError && <p role="alert">{moveError}</p>}
     </div>}
-    <div ref={node => { if (node) node.toggleAttribute("inert", Boolean(decision)); }}>
+    <div ref={node => { if (node) node.toggleAttribute("inert", Boolean(decision && !pushSquares.length)); }}>
     <TurnNotificationListener isMyTurn={isMyTurn} isActiveMatch={isActiveMatch} />
     {!simple && <SoundEffectsListener state={state} />}
     <SoundToggleButton />
@@ -509,7 +549,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
           {matchMode !== "async" && state.half > 0 && isMyTurn && !state.preMatch && <button className="rounded bg-amber-400 px-3 py-2 font-bold text-slate-950" disabled={moveSubmitting} onClick={handleEndTurn}>Fin du tour</button>}
         </div>
       </header>
-      <RollTheatre onLogTimes={setLogTimes} matchId={matchId} side={myTeamSide} state={state as ExtendedGameState} />
+      <RollTheatre onSteps={setRolls} onLogTimes={setLogTimes} matchId={matchId} side={myTeamSide} state={state as ExtendedGameState} />
       {isActiveMatch && matchMode !== "async" && matchMode !== null && (
         <ForfeitWarning
           opponentDisconnected={opponentDisconnected}
@@ -533,7 +573,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
             onClick={()=>handlePlaceKickoffBall({x:myTeamSide==="A"?20:5,y:7})}>Viser le centre adverse</button>}
         {isActiveMatch && isMyTurn && state.half>0 && !kickoff && state.preMatch?.phase !== "setup" && state.gamePhase !== "ended" &&
           <CoachControls state={state} busy={moveSubmitting} moves={legal.filter((m): m is Move=>m.type!=="PLACE")}
-            select={id=>{setCurrentAction("MOVE");setState({...state,selectedPlayerId:id})}}
+            select={id=>{setCurrentAction(state.players.find(p=>p.id===id)?.skills.includes("bone-head") && !state.playerActions?.[id] ? null : "MOVE");setState({...state,selectedPlayerId:id})}}
             play={async move=>{
               const result=await submitMove(move);
               if(result?.success){
@@ -624,16 +664,21 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
           <div className={state.preMatch?.phase === "setup" && myTeamSide === state.preMatch.currentCoach ? "hidden lg:block" : ""}>
           <BoardSection
             state={state as ExtendedGameState}
-            onCellClick={onCellClick}
-            movesForSelected={kickoff && state.preMatch.kickoffStep === "place-ball" && myTeamSide === state.preMatch.kickingTeam
+            onCellClick={boardClick}
+            movesForSelected={pushSquares.length ? pushSquares : kickoff && state.preMatch.kickoffStep === "place-ball" && myTeamSide === state.preMatch.kickingTeam
               ? Array.from({ length: state.width * state.height }, (_, n) => ({ x: Math.floor(n / state.height), y: n % state.height }))
                 .filter(p => state.preMatch.receivingTeam === "A" ? p.x >= 1 && p.x <= 12 : p.x >= 13 && p.x <= state.width - 2)
               : movesForSelected}
-            blockTargets={blockTargets}
+            blockTargets={pushSquares.length ? [] : blockTargets}
             draggedPlayerId={draggedPlayerId}
             selectedFromReserve={selectedFromReserve}
             onPlayerClick={(playerId) => {
               if (!state) return;
+              if (decision || pendingPush) {
+                const target = state.players.find(p => p.id === playerId);
+                if (target) boardClick(target.pos);
+                return;
+              }
               if (kickoff) {
                 const player = state.players.find(p => p.id === playerId);
                 if (player && state.preMatch.kickoffStep === "place-ball") onCellClick(player.pos);
@@ -660,11 +705,11 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
 
           </div>
           {/* Match log + post-match SPP (S26.0w — extracted) */}
-          {!simple && <MatchLogAndSpp logTimes={logTimes}
+          <MatchLogAndSpp rolls={rolls} logTimes={logTimes}
             state={state as ExtendedGameState}
             teamNameA={teamNameA}
             teamNameB={teamNameB}
-          />}
+          />
         </div>
       </div>
       {/* Match overlays: dice popup, action picker, indicator, activation bar,
@@ -685,7 +730,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
         setState={setState}
         setIsMyTurn={setIsMyTurn}
         setShowDicePopup={setShowDicePopup}
-        setCurrentAction={setCurrentAction}
+        setCurrentAction={a => a === "MOVE" ? pickMove() : setCurrentAction(a)}
         setThrowTeamMateThrownId={setThrowTeamMateThrownId}
         createRNG={createRNG}
       />}

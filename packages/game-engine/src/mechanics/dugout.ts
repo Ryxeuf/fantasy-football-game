@@ -1,3 +1,4 @@
+import { rollDie } from '../utils/dice';
 /**
  * Gestion des zones de dugout pour Blood Bowl
  * Gère les réserves, sonnés, KO, blessés et exclus pour chaque équipe
@@ -259,7 +260,7 @@ export function recoverKnockedOutPlayers(
 
   knockedOutPlayers.forEach(player => {
     // Jet de D6, 4+ pour récupérer
-    const recoveryRoll = Math.floor(rng() * 6) + 1;
+    const recoveryRoll = rollDie(rng, 6, 'recovery', player.id);
 
     if (recoveryRoll >= 4) {
       // Récupération réussie : aller en réserves

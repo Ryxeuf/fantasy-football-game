@@ -496,6 +496,7 @@ export type ActionType =
   | 'BOMB_THROW';
 
 export type Move =
+  | { type: 'DECLARE_MOVE'; playerId: string }
   | { type: 'MOVE'; playerId: string; to: Position }
   | { type: 'LEAP'; playerId: string; to: Position }
   | { type: 'END_TURN' }

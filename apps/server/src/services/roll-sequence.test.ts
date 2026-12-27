@@ -76,3 +76,26 @@ it("dates repeated entries by first appearance across persisted snapshots", () =
   expect(times.map(t => t.timestamp)).toEqual([1000, 3000]);
   expect(entry.timestamp).toBe(0);
 });
+
+it("groups the block pool before armour and keeps every face", () => {
+  const recordedDice = [3, 5, 4, 2, 6].map((value, i) => ({
+    value, faces: 6, actor: "p", purpose: i < 3 ? "block" : "armour",
+  }));
+  const steps = rollSequence([turn("block", { recordedDice })]);
+  expect(steps[0].dice.map(d => d.value)).toEqual([3, 5, 4]);
+  expect(steps[0].block).toBe(true);
+  expect(steps.flatMap(step => step.dice.map(d => d.value))).toEqual([3, 5, 4, 2, 6]);
+  expect(steps[1].title).toBe("Armure");
+});
+
+it("groups a replayed pool without duplicating its dice on answer", () => {
+  const journal = [2, 5].map(value => ({
+    value, kind: "die", id: String(value), spec: { actor: "p", purpose: "block", faces: 6 },
+  }));
+  const steps = rollSequence([
+    turn("1", { resolutionReplay: { journal } }),
+    turn("2", { resolutionJournal: journal }),
+  ]);
+  expect(steps).toHaveLength(1);
+  expect(steps[0].dice).toHaveLength(2);
+});

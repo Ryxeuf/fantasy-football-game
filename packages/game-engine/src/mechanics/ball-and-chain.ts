@@ -56,6 +56,7 @@ export function hasBallAndChain(player: Player): boolean {
 /** Roule 1D8 pour selectionner la direction du deplacement automatique. */
 export function rollBallAndChainDirection(rng: RNG): Position {
   const index = Math.min(7, Math.max(0, Math.floor(rng() * 8)));
+  rng.observeDie?.(index + 1, 8, 'ball-chain');
   return BALL_AND_CHAIN_DIRECTIONS[index];
 }
 

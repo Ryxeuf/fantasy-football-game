@@ -1,7 +1,8 @@
-import { makeRNG } from "@bb/game-engine";
+import { BLOCK_DIE_FACES, blockResultNameFr, makeRNG } from "@bb/game-engine";
 
 type Face = { value: number; sides: number };
 type Step = {
+  timestamp?: number;
   id: string;
   title: string;
   result: string;
@@ -16,6 +17,19 @@ type Step = {
 };
 
 const labels: Record<string, string> = {
+  "bone-head": "Cerveau lent",
+  "really-stupid": "Gros débile",
+  "wild-animal": "Animal sauvage",
+  "animal-savagery": "Sauvagerie animale",
+  bloodlust: "Soif de sang",
+  "take-root": "Prendre racine",
+  "always-hungry": "Toujours affamé",
+  bribe: "Pot-de-vin",
+  "weather-reserves": "Météo · passage en réserve",
+  "ball-chain": "Chaîne et boulet · direction",
+  "fans-win": "Supporters · vainqueur",
+  "fans-loss": "Supporters · perdant",
+  recovery: "Récupération KO",
   dodge: "Esquive",
   block: "Blocage",
   armour: "Armure",
@@ -33,7 +47,7 @@ const labels: Record<string, string> = {
 
 // Only project public outcomes. Never send the seed, origin or unplayed choices.
 export function rollSequence(
-  turns: readonly { id: string; payload: unknown }[],
+  turns: readonly { id: string; payload: unknown; createdAt?: Date }[],
   seed?: string,
 ) {
   const steps: Step[] = [];
@@ -55,6 +69,7 @@ export function rollSequence(
     skins = data.diceSkins ?? skins;
     names = state.teamNames ?? names;
     const pre = state.preMatch;
+    let pool: Step | undefined;
     function add(
       id: string,
       title: string,
@@ -71,7 +86,17 @@ export function rollSequence(
         actorId && state.players?.find((p: { id: string }) => p.id === actorId);
       const team = player?.team ?? side;
       const coach = team ? (names["team" + team] ?? team) : "Arbitre";
+      // A single command may reveal several dice together. Never merge
+      // across turns, decisions or a different actor.
+      if (title === labels["bone-head"]) result = dice[0].value >= 2 ? "Réussite (2+)" : "Échec (2+)";
+      if (block) result = blockResultNameFr(BLOCK_DIE_FACES[dice[0].value - 1]);
+      if (block && pool && pool.playerId === player?.id && pool.dice.length < 3) {
+        pool.dice.push(...dice);
+        pool.result += " · " + result;
+        return;
+      }
       steps.push({
+        timestamp: turn.createdAt?.getTime(),
         id,
         title,
         result,
@@ -88,6 +113,7 @@ export function rollSequence(
           return selected ? [{ id, number: selected.number, name: selected.name }] : [];
         }) } : {}),
       });
+      pool = block ? steps[steps.length - 1] : undefined;
     }
     const die = (value: number, sides = 6) => ({ value, sides });
     if (data.type === "coin-toss" && data.kickingSide)
@@ -178,7 +204,10 @@ export function rollSequence(
     const journal =
       data.resolutionJournal ?? data.resolutionReplay?.journal ?? [];
     for (const entry of journal) {
-      if (entry.kind !== "die") continue;
+      if (entry.kind !== "die") {
+        if (entry.kind === "decision" || entry.kind === "answer") pool = undefined;
+        continue;
+      }
       const spec = entry.spec;
       add(
         "die-" + entry.id,

@@ -9,6 +9,8 @@ import {
   type Move,
   type ExtendedGameState,
 } from "@bb/game-engine";
+import { PushChoicePopup } from "@bb/ui";
+import { PlayerActivationBar } from "./PlayerActivationBar";
 import { formation, CoachControls } from "./CoachControls";
 
 function fixture(side: "A" | "B", count: number) {
@@ -136,3 +138,45 @@ it.each(["BLOCK", "BLITZ", "PASS", "HANDOFF", "MOVE"] as const)(
     await play.mock.results[0].value;
   },
 );
+
+it("déclare le mouvement de l’Ogre avant le choix de case", () => {
+  const state = setup() as ExtendedGameState;
+  const player = state.players[0];
+  player.skills = ["bone-head"];
+  state.selectedPlayerId = player.id;
+  const play = vi.fn();
+  const view = render(<CoachControls state={state} moves={getLegalMoves(state)}
+    select={vi.fn()} play={play} busy={false} />);
+  const panel = within(view.container);
+  expect(panel.queryByTestId("action-MOVE")).toBeNull();
+  fireEvent.click(panel.getByText(/Cerveau lent/));
+  expect(play).toHaveBeenCalledWith({ type: "DECLARE_MOVE", playerId: player.id });
+});
+
+it("masque les PM et la fin d’activation après la fermeture du mouvement", () => {
+  const state = setup() as ExtendedGameState;
+  const player = state.players[0];
+  state.selectedPlayerId = player.id;
+  state.playerActions = { [player.id]: "MOVE" };
+  player.pm = 0;
+  player.gfiUsed = 2;
+  const view = render(<>
+    <CoachControls state={state} moves={getLegalMoves(state)}
+      select={vi.fn()} play={vi.fn()} busy={false} />
+    <PlayerActivationBar state={state} isActiveMatch submitMove={vi.fn()}
+      setState={vi.fn()} setIsMyTurn={vi.fn()} createRNG={vi.fn()} />
+  </>);
+  expect(view.container.textContent).not.toMatch(/PM|Terminer|Fin d.activation/);
+});
+
+it("oriente la poussée sur le terrain vertical sans inverser la commande", () => {
+  const onChoose = vi.fn();
+  const view = render(<PushChoicePopup attackerName="Ogre" targetName="Skaven"
+    availableDirections={[{x: -1, y: 0}, {x: 0, y: 1}, {x: 1, y: -1}]}
+    onChoose={onChoose} onClose={vi.fn()} />);
+  const panel = within(view.container);
+  fireEvent.click(panel.getByText("↑"));
+  fireEvent.click(panel.getByText("→"));
+  fireEvent.click(panel.getByText("↙"));
+  expect(onChoose.mock.calls).toEqual([[{x:-1,y:0}], [{x:0,y:1}], [{x:1,y:-1}]]);
+});
