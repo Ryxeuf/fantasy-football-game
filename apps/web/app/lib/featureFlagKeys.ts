@@ -92,3 +92,4 @@ export const COMPETITION_BLOG_FLAG = "competition_blog" as const;
 
 export const PLAY_MATCHMAKING_FLAG = "play_matchmaking" as const;
 export const PLAY_ADVANCED_FLAG = "play_advanced_options" as const;
+export const MOVEMENT_PLANNER_FLAG = "movement_planner" as const;

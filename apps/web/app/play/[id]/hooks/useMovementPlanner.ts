@@ -1,0 +1,134 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  movementRoutes,
+  squareKey,
+  type ExtendedGameState,
+  type MovementRoute,
+  type Position,
+} from "@bb/game-engine";
+import { API_BASE } from "../../../auth-client";
+import { useFeatureFlagOrOff } from "../../../hooks/useFeatureFlag";
+import { MOVEMENT_PLANNER_FLAG } from "../../../lib/featureFlagKeys";
+import { revision, runRoute } from "../utils/run-route";
+import { submitMoveHttp } from "./submitMoveHttp";
+
+type Mode = "safe" | "short" | "manual";
+export function useMovementPlanner(
+  matchId: string,
+  state: ExtendedGameState | null,
+  legal: Position[],
+  allowed: boolean,
+  accept: (s: ExtendedGameState, mine: boolean) => void,
+) {
+  const flag = useFeatureFlagOrOff(MOVEMENT_PLANNER_FLAG);
+  const player = state?.players.find((p) => p.id === state.selectedPlayerId);
+  const enabled = !!(
+    flag &&
+    allowed &&
+    player &&
+    legal.length &&
+    state?.gamePhase === "playing"
+  );
+  const key =
+    enabled && state && player
+      ? JSON.stringify([matchId, player.id, player.pos, revision(state)])
+      : "";
+  const [mode, change] = useState<Mode>("safe");
+  const [draft, setDraft] = useState<{ key: string; route: MovementRoute }>();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
+  const generation = useRef(0);
+  useEffect(() => {
+    setError("");
+    setDraft(undefined);
+    return () => {
+      generation.current++;
+    };
+  }, [matchId]);
+  useEffect(() => {
+    setDraft(undefined);
+  }, [key]);
+  const route = draft && draft.key === key ? draft.route : undefined;
+  const prefix = mode === "manual" ? route : undefined;
+  const routes = useMemo(
+    () =>
+      enabled && state && player
+        ? movementRoutes(state, player, legal, mode, prefix)
+        : new Map<string, MovementRoute>(),
+    [enabled, state, player, legal, mode, prefix],
+  );
+  function cancel() {
+    setDraft(undefined);
+    setError("");
+  }
+  function pick(p: Position) {
+    if (!enabled) return false;
+    const path = routes.get(squareKey(p));
+    if (path && !lock.current) {
+      setDraft({ key, route: path });
+      setError("");
+    } else if (!path) setError("Case inaccessible. Modifie le trajet.");
+    return true;
+  }
+  async function confirm() {
+    if (!state || !player || !route || lock.current || !enabled) return;
+    const session = generation.current;
+    lock.current = true;
+    setBusy(true);
+    cancel();
+    try {
+      const message = await runRoute(
+        state,
+        player.id,
+        route.steps,
+        (to, expectedRevision) =>
+          submitMoveHttp(
+            API_BASE,
+            matchId,
+            { type: "MOVE", playerId: player.id, to },
+            { requestId: crypto.randomUUID(), expectedRevision },
+          ),
+        accept,
+        () => generation.current === session,
+      );
+      if (session === generation.current && message) setError(message);
+    } catch {
+      if (session === generation.current) setError("Trajet interrompu. Vérifie le plateau.");
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+  function undo() {
+    if (!route || route.steps.length < 2) return cancel();
+    const steps = route.steps.slice(0, -1);
+    change("manual");
+    setDraft({
+      key,
+      route: {
+        steps,
+        chance: steps
+          .flatMap((s) => s.rolls)
+          .reduce((a, r) => (a * (7 - r.target)) / 6, 1),
+      },
+    });
+    setError("");
+  }
+  return {
+    enabled,
+    busy,
+    error,
+    mode,
+    route,
+    pick,
+    cancel,
+    undo,
+    confirm,
+    setMode: (m: Mode) => {
+      cancel();
+      change(m);
+    },
+    targets: Array.from(routes.values(), (r) => r.steps[r.steps.length - 1]),
+  };
+}

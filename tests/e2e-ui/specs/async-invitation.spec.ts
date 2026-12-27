@@ -198,9 +198,16 @@ test("Versus asynchrone : match complet et reprise sur deux navigateurs sans pr√
         await expect(current.root).toHaveAttribute("data-revision", rev!);
         await page.getByTestId("pick-MOVE").click();
         await page.getByTestId("action-MOVE").first().click({ timeout: 10000 });
-        await submit(
-          page.getByRole("button", { name: "Confirmer", exact: true }),
-        );
+        const route = page.getByTestId("route-planner");
+        if (await route.isVisible()) {
+          await expect(route).toContainText("1 pas");
+          await route.getByRole("button", { name: "Annuler" }).click();
+          await expect(current.root).toHaveAttribute("data-revision", rev!);
+          await page.getByTestId("action-MOVE").first().click();
+          await submit(route.getByRole("button", { name: "Confirmer le trajet" }));
+        } else {
+          await submit(page.getByRole("button", { name: "Confirmer", exact: true }));
+        }
         moved = true;
       } else {
         await submit(page.getByTestId("coach-end"));

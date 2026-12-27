@@ -53,12 +53,14 @@ export function CoachControls({
   state,
   moves,
   select,
+  planMove,
   play,
   busy,
 }: {
   state: ExtendedGameState;
   moves: Move[];
   select: (id: string) => void;
+  planMove?: (to: {x:number;y:number}) => void;
   play: (move: Move) => Promise<void>;
   busy: boolean;
 }) {
@@ -172,7 +174,12 @@ export function CoachControls({
             className={button}
             disabled={busy}
             data-testid={"action-" + m.type}
-            onClick={() => setChoice(m)}
+            onClick={() => {
+              if (m.type === "MOVE" && planMove) {
+                setChoice(null);
+                planMove(m.to);
+              } else setChoice(m);
+            }}
           >
             {describe(m)}
           </button>

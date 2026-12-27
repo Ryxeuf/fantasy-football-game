@@ -18,7 +18,7 @@ export class PitchBoundary extends Component<{
 
 export function LitePitch({
   state,
-  targets, portraits, resolveSkill,
+  path = [], targets, portraits, resolveSkill,
   selected,
   cell,
   player,
@@ -26,6 +26,7 @@ export function LitePitch({
   state: ExtendedGameState;
   portraits?: Record<string, string>;
   resolveSkill?: (slug: string) => { name: string; description: string } | null;
+  path?: Position[];
   targets: Position[];
   selected: string | null;
   cell: (p: Position) => void;
@@ -39,6 +40,7 @@ export function LitePitch({
   const occupants = new Map(
     state.players.filter((p) => p.pos.x >= 0).map((p) => [key(p.pos), p]),
   );
+  const order = new Map(path.map((p,i)=>[key(p),i+1]));
   const legal = new Set(targets.map(key));
   return (
     <section
@@ -100,6 +102,7 @@ export function LitePitch({
                   else cell({ x, y });
                 }}
               >
+                {order.has(i) && <span className="absolute z-10 rounded-full bg-amber-300 px-1 text-slate-950">{order.get(i)}</span>}
                 {p && (
                   <span
                     className={

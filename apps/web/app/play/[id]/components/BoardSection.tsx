@@ -38,6 +38,7 @@ const GameBoardWithDugouts = dynamic(
 );
 
 interface BoardSectionProps {
+  path?: Position[];
   portraits?: Record<string, string>;
   state: ExtendedGameState;
   onCellClick: (pos: Position) => void;
@@ -54,6 +55,7 @@ interface BoardSectionProps {
 }
 
 export function BoardSection({
+  path,
   state,
   portraits,
   onCellClick,
@@ -69,7 +71,7 @@ export function BoardSection({
   onCellSizeChange,
 }: BoardSectionProps) {
   useSkillsCacheReady("fr", state.ruleset);
-  const lite = <LitePitch state={state} portraits={portraits}
+  const lite = <LitePitch path={path} state={state} portraits={portraits}
     resolveSkill={slug => getSkillDescription(slug, "fr", state.ruleset)} selected={selectedFromReserve ?? state.selectedPlayerId ?? null}
     targets={selectedFromReserve && state.preMatch?.phase==="setup" ? state.preMatch.legalSetupPositions : [...movesForSelected,...blockTargets]}
     cell={onCellClick} player={onPlayerClick}/>;
@@ -82,6 +84,13 @@ export function BoardSection({
       {/* Board et sidebar */}
       <div className="w-full min-w-0 flex-1 flex justify-center">
         <GameBoardWithDugouts
+          overlay={path?.length ? <svg width="100%" height="100%" viewBox={`0 0 ${state.height*10} ${state.width*10}`}>
+            <polyline fill="none" stroke="#fbbf24" strokeWidth="1.5" points={path.map(p => (p.y*10+5)+","+(p.x*10+5)).join(" ")} />
+            {path.map((p,i)=><g key={i} transform={`translate(${p.y*10+5} ${p.x*10+5})`}>
+              <circle r="3.6" fill="#0f172a" stroke="#fbbf24" strokeWidth=".6"/>
+              <text y="1.6" fontSize="4.6" textAnchor="middle" fill="white">{i+1}</text>
+            </g>)}
+          </svg> : undefined}
           showDiceOverlay={false}
           state={state}
           portraits={portraits}
