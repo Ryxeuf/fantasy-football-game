@@ -105,7 +105,7 @@ export function MatchOverlays({
             blitzReady={blitzReady}
             busy={busy}
             onChange={() => { setCurrentAction(null); setThrowTeamMateThrownId(null); }}
-            onStart={currentAction === "MOVE" ? startMove : undefined}
+            onStart={currentAction === "MOVE" || currentAction === "SECURE_BALL" ? startMove : undefined}
             startLabel={stand ? "Se relever" : "Lancer Cerveau lent (2+)"}
             onPick={(a) => {
               setThrowTeamMateThrownId(null);

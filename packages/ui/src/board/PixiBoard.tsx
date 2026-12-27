@@ -2,7 +2,7 @@
 import * as React from "react";
 import { Stage, Container, Graphics, Text, Sprite } from "@pixi/react";
 import type { Graphics as PixiGraphics } from "@pixi/graphics";
-import { isTabletopMiniatureRoster, resolveTabletopMiniatureFrame } from "@bb/game-engine";
+import { canPlayerContinueMoving, isTabletopMiniatureRoster, resolveTabletopMiniatureFrame } from "@bb/game-engine";
 import type { GameState, Position, Player, TackleZoneHeatmap, ReachableCell, PassRangeBand } from "@bb/game-engine";
 import {
   resolveTeamFillColor,
@@ -52,6 +52,7 @@ type Props = {
   cellSize?: number;
   legalMoves?: Position[];
   blockTargets?: Position[];
+  inspectedPlayerId?: string;
   selectedPlayerId?: string | null;
   showDiceOverlay?: boolean;
   onInspect?: () => void;
@@ -104,6 +105,7 @@ export default function PixiBoard({
   legalMoves = [],
   blockTargets = [],
   selectedPlayerId,
+  inspectedPlayerId,
   showDiceOverlay = true,
   onInspect,
   selectedForRepositioning,
@@ -157,7 +159,7 @@ export default function PixiBoard({
   }, [responsiveCellSize]);
 
   const cs = responsiveCellSize;
-  const focus = onInspect && state.players?.find(p => p.id === selectedPlayerId && p.pos.x >= 0);
+  const focus = onInspect && state.players?.find(p => p.id === (inspectedPlayerId ?? selectedPlayerId) && p.pos.x >= 0);
   const width = safeHeight * cs;
   const height = safeWidth * cs;
 
@@ -362,6 +364,8 @@ export default function PixiBoard({
             const isSelected = player.id === selectedPlayerId;
             const isSelectedForRepositioning = player.id === selectedForRepositioning;
             const isCurrentTeam = player.team === state.currentPlayer;
+            const done = isCurrentTeam && !!state.playerActions?.[player.id] &&
+              !canPlayerContinueMoving(state, player.id);
             const initials = getInitials(player);
             // Use animated position if available, else actual position
             const animPos = anim.players[player.id];
@@ -460,7 +464,7 @@ export default function PixiBoard({
                       g.drawCircle(x, y, radius);
                     }
 
-                    if (isCurrentTeam && !isSelected && !isSelectedForRepositioning) {
+                    if (!done && isCurrentTeam && !isSelected && !isSelectedForRepositioning) {
                       g.lineStyle(Math.max(.8, cs * .035), 0xa2eaa5, .85);
                       if (useSpritePath) {
                         // Side rail stays visible above the cartouche even at fit-to-screen size.
@@ -469,6 +473,16 @@ export default function PixiBoard({
                       } else g.drawCircle(x, y, radius + 1);
                     }
 
+                    if (done) {
+                      g.lineStyle(0);
+                      g.beginFill(0x111827, .52);
+                      g.drawRoundedRect(x-cs*.45, y-cs*.45, cs*.9, cs*.9, cs*.12);
+                      g.endFill();
+                      g.lineStyle(Math.max(2, cs*.065), 0xffffff, 1);
+                      g.moveTo(x-cs*.4, y-cs*.27);
+                      g.lineTo(x-cs*.30, y-cs*.16);
+                      g.lineTo(x-cs*.11, y-cs*.39);
+                    }
                     if (player.hasBall) drawTabletopBall(g, x - cs * .30, y + cs * .05, cs, true);
 
                     // Block impact flash ring

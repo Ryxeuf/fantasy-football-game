@@ -577,3 +577,5 @@ export {
   type TutorialBadge,
   type RecommendedTeam,
 } from './tutorial';
+
+export { canSecureBall } from './actions/secure-ball';

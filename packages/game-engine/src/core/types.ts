@@ -246,6 +246,8 @@ export interface GameState {
     targetOldPosition: Position;
   };
   // Suivi des actions par joueur par tour
+  secureBallUsed?: boolean;
+  secureBallPlayerId?: string;
   playerActions: Record<string, ActionType>; // playerId -> action effectuée ce tour
   // Compteur de blitz par équipe par tour
   teamBlitzCount: Record<string, number>; // teamId -> nombre de blitz effectués ce tour
@@ -499,7 +501,7 @@ export type ActionType =
 
 export type Move =
   | { type: 'DECLARE_MOVE'; playerId: string }
-  | { type: 'MOVE'; playerId: string; to: Position }
+  | { type: 'MOVE'; playerId: string; to: Position; secureBall?: boolean }
   | { type: 'LEAP'; playerId: string; to: Position }
   | { type: 'END_TURN' }
   | { type: 'END_PLAYER_TURN'; playerId: string }
@@ -507,7 +509,7 @@ export type Move =
    * Lot 1 « match complet » — un joueur À TERRE (Prone) se relève au début
    * de son activation pour 3 PM (gratuit avec Jump Up).
    */
-  | { type: 'STAND_UP'; playerId: string }
+  | { type: 'STAND_UP'; playerId: string; secureBall?: boolean }
   | { type: 'DODGE'; playerId: string; from: Position; to: Position }
   | { type: 'BLOCK'; playerId: string; targetId: string }
   | { type: 'MULTI_BLOCK'; playerId: string; firstTargetId: string; secondTargetId: string }

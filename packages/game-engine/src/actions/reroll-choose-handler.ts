@@ -194,6 +194,9 @@ export function handleRerollChoose(
       if (mover.hasBall && isInOpponentEndzone(newState, mover)) {
         return awardTouchdown(newState, mover.team, mover);
       }
+      if (newState.ball && !mover.hasBall && newState.ball.x === mover.pos.x && newState.ball.y === mover.pos.y) {
+        return handleBallPickup(newState, mover, rng, playerIndex);
+      }
       return newState;
     } else {
       // Echec apres team reroll : appliquer l'echec avec bonus Arm Bar.

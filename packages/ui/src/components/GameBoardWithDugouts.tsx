@@ -333,7 +333,9 @@ export default function GameBoardWithDugouts({
             onPlayerClick={handlePlayerClick}
             legalMoves={legalMoves}
             blockTargets={blockTargets}
-            selectedPlayerId={isSetupPhase ? selectedPlayerId : inspectedPlayer?.id}
+            selectedPlayerId={isSetupPhase || (selectedPlayerId && state.playerActions?.[selectedPlayerId] &&
+              canPlayerContinueMoving(state, selectedPlayerId)) ? selectedPlayerId : inspectedPlayer?.id}
+            inspectedPlayerId={inspectedPlayer?.id}
             onInspect={!isSetupPhase && inspectedPlayer ? () => setDetailsOpen(true) : undefined}
             selectedForRepositioning={selectedForRepositioning}
             onCellSizeChange={onCellSizeChange}
