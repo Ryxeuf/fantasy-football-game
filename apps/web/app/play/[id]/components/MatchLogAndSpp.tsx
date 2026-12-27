@@ -15,12 +15,14 @@ import PostMatchSPP from "../../../components/PostMatchSPP";
 
 interface MatchLogAndSppProps {
   state: ExtendedGameState;
+  logTimes?: { id: string; timestamp: number }[];
   teamNameA: string | null | undefined;
   teamNameB: string | null | undefined;
 }
 
 export function MatchLogAndSpp({
   state,
+  logTimes = [],
   teamNameA,
   teamNameB,
 }: MatchLogAndSppProps) {
@@ -28,7 +30,13 @@ export function MatchLogAndSpp({
     <>
       {state.gameLog && state.gameLog.length > 0 && (
         <div className="mt-2 w-full max-w-5xl mx-auto">
-          <GameLog logEntries={state.gameLog} />
+          <GameLog logEntries={state.gameLog.map((entry, index, entries) => {
+            // Socket updates may contain only the tail of the full journal.
+            const time = logTimes[logTimes.length - entries.length + index];
+            return !entry.timestamp && time?.id === entry.id
+              ? { ...entry, timestamp: time.timestamp }
+              : entry;
+          })} />
         </div>
       )}
 

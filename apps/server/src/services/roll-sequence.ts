@@ -232,3 +232,25 @@ export function recordDice(rng: {
       dice.push({ value, faces, purpose, actor });
   return dice;
 }
+
+// Engine logs are deterministic and append-only. Date each occurrence by
+// the first persisted snapshot containing it (identical actions reuse IDs).
+export function logTimes(turns: readonly { createdAt: Date; payload: unknown }[]) {
+  const times: { id: string; timestamp: number }[] = [];
+  for (const turn of turns) {
+    let state = (turn.payload as { gameState?: unknown } | null)?.gameState;
+    if (typeof state === "string") {
+      try {
+        state = JSON.parse(state);
+      } catch {
+        continue;
+      }
+    }
+    const log = (state as { gameLog?: unknown } | null)?.gameLog;
+    if (!Array.isArray(log)) continue;
+    for (let i = times.length; i < log.length; i++) {
+      times.push({ id: log[i]?.id, timestamp: turn.createdAt.getTime() });
+    }
+  }
+  return times;
+}

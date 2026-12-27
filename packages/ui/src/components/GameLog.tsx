@@ -80,9 +80,9 @@ export default function GameLog({ logEntries, maxEntries = 50 }: GameLogProps) {
             Aucune action enregistrée
           </div>
         ) : (
-          displayEntries.map((entry) => (
+          displayEntries.map((entry, index) => (
             <div
-              key={entry.id}
+              key={entry.id + ":" + (logEntries.length - index)}
               className={`flex items-start space-x-3 p-3 rounded-lg border ${getEntryColor(entry.type)} ${isRecent(entry) ? "ring-2 ring-yellow-400 animate-pulse" : ""}`}
             >
               {/* Icône */}
@@ -99,7 +99,11 @@ export default function GameLog({ logEntries, maxEntries = 50 }: GameLogProps) {
                     {entry.message}
                   </p>
                   <span className="text-xs text-gray-500 ml-2">
-                    {formatTime(entry.timestamp)}
+                    {entry.timestamp > 0 ? (
+                      <time dateTime={new Date(entry.timestamp).toISOString()}>
+                        {formatTime(entry.timestamp)}
+                      </time>
+                    ) : "—"}
                   </span>
                 </div>
 

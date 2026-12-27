@@ -146,6 +146,22 @@ describe("useTurnNotification", () => {
     expect(mockAddToast).not.toHaveBeenCalled();
   });
 
+  it("keeps the receiving coach mounted when Android rejects the constructor", () => {
+    const { rerender } = renderHook(
+      (turn: boolean) => useTurnNotification({ isMyTurn: turn, isActiveMatch: true }),
+      { initialProps: false },
+    );
+    expect(Notification).not.toHaveBeenCalled();
+    vi.mocked(Notification).mockImplementation(function () {
+      throw new TypeError("Illegal constructor");
+    });
+    rerender(true);
+    rerender(true);
+    expect(Notification).toHaveBeenCalledTimes(1);
+    expect(mockAddToast).toHaveBeenCalledTimes(1);
+    expect(document.title).toContain("Votre tour");
+  });
+
   it("requests notification permission on mount", () => {
     // Set permission to default
     Object.defineProperty(globalThis.Notification, "permission", {
