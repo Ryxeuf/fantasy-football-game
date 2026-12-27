@@ -1,3 +1,10 @@
+## [1.272.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.271.0...v1.272.0) (2026-12-27)
+
+
+### ✨ Features
+
+* **game:** ajouter l’aspirant Halfling et renouveler les figurines skavens ([1c65cb0](https://github.com/Ryxeuf/fantasy-football-game/commit/1c65cb0f38f63bbd067ea9c0bcf310ae31208457))
+
 ## [1.271.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.270.2...v1.271.0) (2026-12-26)
 
 
