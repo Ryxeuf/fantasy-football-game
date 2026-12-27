@@ -4,9 +4,23 @@ import { getPlayerStarRules } from "@bb/game-engine";
 
 interface PlayerDetailsProps {
   player: Player | null;
+  activation?: string;
   onClose: () => void;
   variant?: "floating" | "sidebar";
   usedStarPlayerRules?: Record<string, boolean>;
+}
+
+export function playerCondition(player: Player) {
+  switch (player.state) {
+    case "knocked_out": return ["KO", "Au banc. Un jet de récupération permet de revenir en réserve entre les phases de jeu."];
+    case "casualty": return ["Blessé", "Sorti du terrain après une blessure. Consultez le journal pour connaître les conséquences."];
+    case "sent_off": return ["Expulsé", "Ce joueur ne peut plus participer au match."];
+    case "stunned": return ["Sonné", "Zz · Face cachée, sans zone de tacle. Il ne peut pas agir. Après un tour complet de son équipe, il passe à terre."];
+  }
+  if (player.pos.x < 0) return ["En réserve", "Disponible pour le prochain placement."];
+  if (player.stunned) return ["À terre", "↓ · Face visible, sans zone de tacle. Choisissez Mouvement pour le relever " +
+    (player.skills.includes("jump-up") ? "gratuitement grâce à Rétablissement." : "en dépensant 3 PM, ou tous ses PM s’il en a moins.")];
+  return ["Debout", "Les PM indiquent le mouvement restant. Une activation terminée ne peut pas reprendre ce tour."];
 }
 
 /** Extract initials from player name */
@@ -18,11 +32,13 @@ function getInitials(name: string): string {
 
 export default function PlayerDetails({
   player,
+  activation,
   onClose,
   variant = "floating",
   usedStarPlayerRules,
 }: PlayerDetailsProps) {
   if (!player) return null;
+  const [condition, help] = playerCondition(player);
 
   const teamBg = player.team === "A" ? "bg-red-500" : "bg-blue-500";
   const teamBgLight = player.team === "A" ? "bg-red-50 text-red-700" : "bg-blue-50 text-blue-700";
@@ -72,7 +88,7 @@ export default function PlayerDetails({
           player.stunned ? "bg-red-100 text-red-700" : "bg-green-100 text-green-700"
         }`}>
           <span className={`w-1.5 h-1.5 rounded-full ${player.stunned ? "bg-red-500" : "bg-green-500"}`} />
-          {player.stunned ? "Sonne" : "Actif"}
+          {condition}
         </span>
         {player.hasBall && (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-700">
@@ -85,6 +101,8 @@ export default function PlayerDetails({
         </span>
       </div>
 
+      {activation && <p className="mb-1 text-sm font-bold text-slate-900">{activation}</p>}
+      <p className="mb-3 text-sm text-slate-700">{help}</p>
       {/* Stats grid - compact 3-column */}
       <div className="grid grid-cols-3 gap-2 mb-4">
         {[

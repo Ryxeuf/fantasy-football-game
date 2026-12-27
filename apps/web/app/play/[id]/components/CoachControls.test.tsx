@@ -180,3 +180,18 @@ it("oriente la poussée sur le terrain vertical sans inverser la commande", () =
   fireEvent.click(panel.getByText("↙"));
   expect(onChoose.mock.calls).toEqual([[{x:-1,y:0}], [{x:0,y:1}], [{x:1,y:-1}]]);
 });
+
+it.each([false, true])("Mouvement relève le joueur et facture le bon coût (Rétablissement %s)", free => {
+  const state = setup() as ExtendedGameState;
+  const player = state.players[0];
+  Object.assign(player, { stunned: true, state: "active", skills: free ? ["jump-up"] : [], pm: 6 });
+  state.selectedPlayerId = player.id;
+  const play = vi.fn();
+  const view = render(<CoachControls state={state} moves={getLegalMoves(state)}
+    select={vi.fn()} play={play} busy={false} />);
+  fireEvent.click(within(view.container).getByTestId("action-STAND_UP"));
+  expect(play).toHaveBeenCalledWith({type: "STAND_UP", playerId: player.id});
+  const next = applyMove(state, play.mock.calls[0][0], makeRNG("up"));
+  expect(next.players[0]).toMatchObject({stunned: false, pm: free ? 6 : 3});
+  expect(getLegalMoves(next).some(m => m.type === "MOVE" && m.playerId === player.id)).toBe(true);
+});

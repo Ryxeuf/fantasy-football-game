@@ -66,11 +66,12 @@ export function CoachControls({
     (p) => p.team === state.currentPlayer && p.pos.x >= 0,
   );
   const player = players.find((p) => p.id === state.selectedPlayerId && !state.isTurnover && (!state.playerActions?.[p.id] || canPlayerContinueMoving(state, p.id)));
+  const stand = player && moves.find(m => m.type === "STAND_UP" && m.playerId === player.id);
   const declare = player && !state.playerActions?.[player.id] && player.skills?.includes("bone-head") &&
     moves.some(m => m.type === "MOVE" && m.playerId === player.id);
   const available = moves.filter(
     (m) =>
-      !(declare && m.type === "MOVE") &&
+      m.type !== "STAND_UP" && !(declare && m.type === "MOVE") &&
       "playerId" in m &&
       m.playerId === player?.id &&
       Object.prototype.hasOwnProperty.call(labels, m.type),
@@ -105,7 +106,7 @@ export function CoachControls({
     >
       <div className="flex items-center justify-between gap-2">
         <strong>
-          {player
+          {player?.state === "stunned" ? "Sonné · activation impossible" : player
             ? "#" +
               player.number +
               " · " +
@@ -152,6 +153,12 @@ export function CoachControls({
         ))}
       </div>
       <div className="flex max-h-32 flex-wrap gap-1 overflow-y-auto">
+        {stand && player && (
+          <button className={button} disabled={busy} data-testid="action-STAND_UP"
+            onClick={() => void play(stand)}>
+            Mouvement · Se relever ({player.skills.includes("jump-up") ? "Rétablissement, 0 PM" : Math.min(3, player.pm) + " PM"})
+          </button>
+        )}
         {declare && player && (
           <button className={button} disabled={busy}
             onClick={() => void play({ type: "DECLARE_MOVE", playerId: player.id })}>

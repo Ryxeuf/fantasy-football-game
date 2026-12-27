@@ -88,7 +88,7 @@ export function performInjuryRoll(
 function handleStunned(state: GameState, player: Player): GameState {
   // Le joueur reste sur le terrain mais devient sonné
   state.players = state.players.map(p =>
-    p.id === player.id ? { ...p, stunned: true, state: 'stunned' } : p
+    p.id === player.id ? { ...p, stunned: true, state: 'stunned', stunnedThisTurn: p.team === state.currentPlayer } : p
   );
 
   const stunnedLog = createLogEntry('action', `${player.name} est sonné`, player.id, player.team);

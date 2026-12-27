@@ -5,6 +5,7 @@ import {
   ToastProvider,
 } from "@bb/ui";
 import {
+  BLOCK_DIE_FACES,
   getLegalMoves,
   applyMove,
   makeRNG,
@@ -41,7 +42,7 @@ import { decisionLabel } from "./utils/decision-label";
 import { normalizeState } from "./utils/normalize-state";
 import { CoachControls, formation } from "./components/CoachControls";
 import * as kickoffActions from "./utils/kickoff-actions";
-import { buildPushChooseMove } from "./hooks/useBlockPopups";
+import { buildBlockChooseMove, buildPushChooseMove } from "./hooks/useBlockPopups";
 import { applyOrSubmitMove } from "./utils/apply-or-submit-move";
 import { handlePlayerClick } from "./utils/handle-player-click";
 import { handleSetupDragStart } from "./utils/handle-drag-start";
@@ -183,7 +184,10 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
     selected.skills?.includes("bone-head") && legal.some(m => isMove(m, selected.id));
   function pickMove() {
     setCurrentAction("MOVE");
-    if (declareMove && selected) {
+    const stand = legal.find(m => m.type === "STAND_UP" && m.playerId === selected?.id);
+    if (stand?.type === "STAND_UP") {
+      applyOrSubmitMove({ move: stand, isActiveMatch, submitMove, setState, setIsMyTurn, createRNG });
+    } else if (declareMove && selected) {
       applyOrSubmitMove({ move: { type: "DECLARE_MOVE", playerId: selected.id },
         isActiveMatch, submitMove, setState, setIsMyTurn, createRNG });
     }
@@ -433,7 +437,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
   const kickoff = state.preMatch?.phase === "kickoff-sequence";
   const decision = (state as ExtendedGameState & {asyncDecision?: {
     id:string; rule:string; coach:string;
-    options:{id:string; kind:string; position?:{x:number;y:number}; playerId?:string}[];
+    options:{id:string; dieId?:string; kind:string; position?:{x:number;y:number}; playerId?:string}[];
   }}).asyncDecision;
   async function answer(pendingId: string, optionId: string) {
     if (answering.current) return;
@@ -449,6 +453,23 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
     } finally {
       answering.current = false;
     }
+  }
+  function chooseDie(step: Step, index: number) {
+    if (decision) {
+      if (decision.coach !== myTeamSide || decision.rule !== "block-die-choice") return;
+      const option = decision.options.find(o => o.kind === "die" && o.dieId &&
+        "die-" + o.dieId === step.rollIds?.[index]);
+      if (option) return () => void answer(decision.id, option.id);
+      return;
+    }
+    const pending = state?.pendingBlock;
+    if (!pending || !isMyTurn || pending.attackerId !== step.playerId ||
+        pending.options.length !== step.dice.length ||
+        !pending.options.every((face, i) => face === BLOCK_DIE_FACES[step.dice[i].value - 1])) return;
+    return () => applyOrSubmitMove({
+      move: buildBlockChooseMove(pending, pending.options[index]),
+      isActiveMatch, submitMove, setState, setIsMyTurn, createRNG,
+    });
   }
   const pushDecision = decision && ["push-direction", "chain-push-direction", "push-skill"].includes(decision.rule)
     ? decision : undefined;
@@ -549,7 +570,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
           {matchMode !== "async" && state.half > 0 && isMyTurn && !state.preMatch && <button className="rounded bg-amber-400 px-3 py-2 font-bold text-slate-950" disabled={moveSubmitting} onClick={handleEndTurn}>Fin du tour</button>}
         </div>
       </header>
-      <RollTheatre onSteps={setRolls} onLogTimes={setLogTimes} matchId={matchId} side={myTeamSide} state={state as ExtendedGameState} />
+      <RollTheatre chooseDie={chooseDie} busy={moveSubmitting} onSteps={setRolls} onLogTimes={setLogTimes} matchId={matchId} side={myTeamSide} state={state as ExtendedGameState} />
       {isActiveMatch && matchMode !== "async" && matchMode !== null && (
         <ForfeitWarning
           opponentDisconnected={opponentDisconnected}

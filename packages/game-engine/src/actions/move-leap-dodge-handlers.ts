@@ -301,8 +301,8 @@ export function handleDodge(
       // Armure percée: jet de blessure (stunned, KO ou casualty)
       next = performInjuryRoll(next, player, rng);
     } else {
-      // Armure tient: joueur sonné (stunned)
-      next.players[idx].state = 'stunned';
+      // Armure intacte : à terre, sans résultat de blessure.
+      next.players[idx].state = 'active';
       next.players[idx].stunned = true;
     }
 

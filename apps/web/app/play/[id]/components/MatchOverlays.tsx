@@ -76,6 +76,8 @@ export function MatchOverlays({
   setThrowTeamMateThrownId,
   createRNG,
 }: MatchOverlaysProps) {
+  const selected = state.players.find(p => p.id === state.selectedPlayerId);
+  const stand = legal.some(m => m.type === "STAND_UP" && m.playerId === selected?.id);
   return (
     <>
       {showDicePopup && state.lastDiceResult && (
@@ -90,15 +92,18 @@ export function MatchOverlays({
         />
       )}
       {state.selectedPlayerId &&
+        (isMyTurn || !isActiveMatch) && selected?.team === state.currentPlayer &&
+        (!selected.stunned || stand) && selected.state !== "stunned" &&
         currentAction === null &&
         !hasPlayerActed(state, state.selectedPlayerId) &&
         state.preMatch?.phase !== "setup" && (
           <ActionPickerPopup
-            playerName={
-              state.players.find((p) => p.id === state.selectedPlayerId)?.name ||
-              "Joueur"
-            }
-            available={getAvailableActions(state, legal, state.selectedPlayerId)}
+            playerName={stand
+              ? selected.name + " · À terre · " + (selected.skills.includes("jump-up")
+                ? "Rétablissement, relevage gratuit"
+                : "Relevage en début de mouvement −" + Math.min(3, selected.pm) + " PM")
+              : selected.name || "Joueur"}
+            available={stand ? ["MOVE"] : getAvailableActions(state, legal, state.selectedPlayerId)}
             onPick={(a) => {
               setThrowTeamMateThrownId(null);
               setCurrentAction(a);

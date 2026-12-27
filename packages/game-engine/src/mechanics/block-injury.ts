@@ -259,7 +259,7 @@ export function resolveBlockInjury(
       {
         ...state,
         players: state.players.map(p =>
-          p.id === player.id ? { ...p, stunned: true, state: 'stunned' } : p
+          p.id === player.id ? { ...p, stunned: true, state: 'stunned', stunnedThisTurn: p.team === state.currentPlayer } : p
         ),
       },
       player,
@@ -280,7 +280,7 @@ export function resolveBlockInjury(
         {
           ...state,
           players: state.players.map(p =>
-            p.id === player.id ? { ...p, stunned: true, state: 'stunned' } : p
+            p.id === player.id ? { ...p, stunned: true, state: 'stunned', stunnedThisTurn: p.team === state.currentPlayer } : p
           ),
         },
         player,

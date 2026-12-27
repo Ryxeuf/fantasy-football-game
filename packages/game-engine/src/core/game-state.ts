@@ -1361,7 +1361,8 @@ export function shouldAutoEndTurn(state: GameState): boolean {
  * `state: 'stunned'` est simplement Prone.
  */
 export function isProne(player: Player): boolean {
-  return !!player.stunned && player.state !== 'stunned' && player.pos.x >= 0;
+  return !!player.stunned && (!player.state || player.state === 'active') &&
+    player.pos.x >= 0 && player.pos.y >= 0;
 }
 
 /**

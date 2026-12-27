@@ -99,3 +99,24 @@ it("groups a replayed pool without duplicating its dice on answer", () => {
   expect(steps).toHaveLength(1);
   expect(steps[0].dice).toHaveLength(2);
 });
+
+it.each(["armour", "armor", "injury", "crowd-injury", "shadowing", "throw-in-distance", "2D6"])(
+  "pairs consecutive %s rolls without joining a reroll", purpose => {
+    const recordedDice = [2, 4, 6, 5].map(value => ({ value, faces: 6, purpose, actor: "p" }));
+    const steps = rollSequence([turn("roll", { recordedDice })]);
+    expect(steps.map(step => step.result)).toEqual(["2 + 4 = 6", "6 + 5 = 11"]);
+    expect(steps[0].rollIds).toEqual(["roll-roll-0", "roll-roll-1"]);
+  },
+);
+
+it("keeps armour, injury and individual rushes distinct across resumed decisions", () => {
+  const journal = ["armour", "armour", "injury", "injury", "rush", "rush"].map((purpose, i) => ({
+    kind: "die", id: String(i), value: 6, spec: { actor: "p", purpose, faces: 6 },
+  }));
+  const steps = rollSequence([
+    turn("1", { resolutionReplay: { journal: journal.slice(0, 4) } }),
+    turn("2", { resolutionJournal: journal }),
+  ]);
+  expect(steps.map(step => step.dice.length)).toEqual([2, 2, 1, 1]);
+  expect(steps.map(step => step.title)).toEqual(["Armure", "Blessure", "Sprint", "Sprint"]);
+});

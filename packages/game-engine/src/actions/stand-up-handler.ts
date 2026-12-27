@@ -29,13 +29,13 @@ export function handleStandUp(
   if (!player) return state;
 
   const free = hasSkill(player, 'jump-up');
-  const cost = free ? 0 : STAND_UP_COST;
+  const cost = free ? 0 : Math.min(player.pm, STAND_UP_COST);
   const newPm = Math.max(0, player.pm - cost);
 
   const log = createLogEntry(
     'action',
     free
-      ? `${player.name} se relève d'un bond (Jump Up)`
+      ? `${player.name} se relève gratuitement (Rétablissement)`
       : `${player.name} se relève (${cost} PM)`,
     player.id,
     player.team,

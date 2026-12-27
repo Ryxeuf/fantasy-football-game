@@ -3,6 +3,7 @@ import { BLOCK_DIE_FACES, blockResultNameFr, makeRNG } from "@bb/game-engine";
 type Face = { value: number; sides: number };
 type Step = {
   timestamp?: number;
+  rollIds?: string[];
   id: string;
   title: string;
   result: string;
@@ -16,6 +17,9 @@ type Step = {
   selectedPlayers?: { id: string; number: number; name: string }[];
 };
 
+// Only group dice that form one rules roll. Consecutive individual
+// checks (including rerolls) must remain independent.
+const pairs = new Set(["armour", "armor", "injury", "crowd-injury", "shadowing", "throw-in-distance", "2D6"]);
 const labels: Record<string, string> = {
   "bone-head": "Cerveau lent",
   "really-stupid": "Gros débile",
@@ -30,6 +34,9 @@ const labels: Record<string, string> = {
   "fans-win": "Supporters · vainqueur",
   "fans-loss": "Supporters · perdant",
   recovery: "Récupération KO",
+  "crowd-injury": "Blessure dans le public",
+  shadowing: "Poursuite",
+  "throw-in-distance": "Distance de remise en jeu",
   dodge: "Esquive",
   block: "Blocage",
   armour: "Armure",
@@ -70,6 +77,7 @@ export function rollSequence(
     names = state.teamNames ?? names;
     const pre = state.preMatch;
     let pool: Step | undefined;
+    let poolActor: string | undefined;
     function add(
       id: string,
       title: string,
@@ -79,6 +87,7 @@ export function rollSequence(
       side?: string,
       block = false,
       playerIds?: string[],
+      purpose?: string,
     ) {
       if (seen.has(id)) return;
       seen.add(id);
@@ -90,13 +99,18 @@ export function rollSequence(
       // across turns, decisions or a different actor.
       if (title === labels["bone-head"]) result = dice[0].value >= 2 ? "Réussite (2+)" : "Échec (2+)";
       if (block) result = blockResultNameFr(BLOCK_DIE_FACES[dice[0].value - 1]);
-      if (block && pool && pool.playerId === player?.id && pool.dice.length < 3) {
+      const size = block ? 3 : purpose && pairs.has(purpose) ? 2 : 1;
+      if (pool && size > 1 && pool.title === title && poolActor === actorId &&
+          pool.dice.length < size && pool.dice[0].sides === dice[0].sides) {
         pool.dice.push(...dice);
-        pool.result += " · " + result;
+        pool.rollIds!.push(id);
+        pool.result = block ? pool.result + " · " + result :
+          pool.dice.map(d => d.value).join(" + ") + " = " + (pool.dice[0].value + dice[0].value);
         return;
       }
       steps.push({
         timestamp: turn.createdAt?.getTime(),
+        ...(size > 1 ? { rollIds: [id] } : {}),
         id,
         title,
         result,
@@ -113,7 +127,8 @@ export function rollSequence(
           return selected ? [{ id, number: selected.number, name: selected.name }] : [];
         }) } : {}),
       });
-      pool = block ? steps[steps.length - 1] : undefined;
+      poolActor = actorId;
+      pool = size > 1 ? steps[steps.length - 1] : undefined;
     }
     const die = (value: number, sides = 6) => ({ value, sides });
     if (data.type === "coin-toss" && data.kickingSide)
@@ -199,8 +214,11 @@ export function rollSequence(
         roll.actor ?? data.move?.playerId,
         undefined,
         roll.purpose === "block",
+        undefined,
+        roll.purpose,
       );
     }
+    pool = undefined;
     const journal =
       data.resolutionJournal ?? data.resolutionReplay?.journal ?? [];
     for (const entry of journal) {
@@ -217,6 +235,8 @@ export function rollSequence(
         spec.actor,
         undefined,
         spec.purpose === "block",
+        undefined,
+        spec.purpose,
       );
     }
     const counts = new Map<string, number>();

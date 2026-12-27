@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
-import { GameState, Player, calculateTackleZoneHeatmap, getReachableCells, getPassRangeBands, type TeamColors } from "@bb/game-engine";
+import { canPlayerContinueMoving, GameState, Player, calculateTackleZoneHeatmap, getReachableCells, getPassRangeBands, type TeamColors } from "@bb/game-engine";
 import PixiBoard from "../board/PixiBoard";
 import { resolveTeamRostersFromState } from "../board/team-color-resolver";
 import { TERRAIN_SKINS, type TerrainSkinId } from "../board/terrain-skins";
@@ -145,6 +145,14 @@ export default function GameBoardWithDugouts({
       </div>
     );
   }
+
+  const activation = inspectedPlayer && !isSetupPhase && state.gamePhase !== "ended" &&
+    inspectedPlayer.pos.x >= 0 && inspectedPlayer.state !== "stunned"
+    ? inspectedPlayer.team !== state.currentPlayer ? "En attente du tour de son équipe"
+      : state.playerActions?.[inspectedPlayer.id]
+        ? canPlayerContinueMoving(state, inspectedPlayer.id) ? "Activation en cours" : "Activation terminée"
+        : undefined
+    : undefined;
 
   const handlePlayerClick = (playerId: string) => {
     // Selecting a player must not summon a modal over legal moves.
@@ -340,7 +348,7 @@ export default function GameBoardWithDugouts({
                 <div className="w-10 h-1 rounded-full bg-gray-300" />
               </div>
               <PlayerDetails
-                player={inspectedPlayer}
+                player={inspectedPlayer} activation={activation}
                 onClose={() => setDetailsOpen(false)}
                 variant="sidebar"
                 usedStarPlayerRules={state.usedStarPlayerRules}
@@ -350,7 +358,7 @@ export default function GameBoardWithDugouts({
           {/* Desktop: floating panel */}
           <div className="hidden lg:block">
             <PlayerDetails
-              player={inspectedPlayer}
+              player={inspectedPlayer} activation={activation}
               onClose={() => setDetailsOpen(false)}
               variant="floating"
               usedStarPlayerRules={state.usedStarPlayerRules}
