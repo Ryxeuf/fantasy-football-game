@@ -203,3 +203,10 @@ describe("touchdownEffects — touchdownFlashAlpha", () => {
     expect(touchdownFlashAlpha(1.5)).toBe(0);
   });
 });
+
+it("does not flash a historic score when a longer snapshot replaces the socket tail",()=>{
+  const score = makeLogEntry({type:"score"});
+  const last = makeLogEntry({type:"action"});
+  expect(detectTouchdownEvent([last],[score,last])).toBeNull();
+  expect(detectTouchdownEvent([score,last],[last,makeLogEntry({type:"score",team:"B"})])).toEqual({scoringTeam:"B"});
+});

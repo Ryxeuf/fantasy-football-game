@@ -33,7 +33,6 @@ interface MatchOverlaysProps {
   myTeamSide: "A" | "B" | null;
   showDicePopup: boolean;
   currentAction: ActivationAction | null;
-  blitzReady?: boolean;
   startMove?: () => void;
   busy?: boolean;
   throwTeamMateThrownId: string | null;
@@ -61,7 +60,7 @@ export function MatchOverlays({
   isActiveMatch,
   myTeamSide,
   showDicePopup,
-  currentAction, startMove, busy, blitzReady,
+  currentAction, startMove, busy,
   throwTeamMateThrownId,
   submitMove,
   setState,
@@ -102,11 +101,10 @@ export function MatchOverlays({
               : selected.name || "Joueur"}
             available={available}
             current={currentAction}
-            blitzReady={blitzReady}
             busy={busy}
             onChange={() => { setCurrentAction(null); setThrowTeamMateThrownId(null); }}
-            onStart={currentAction === "MOVE" || currentAction === "SECURE_BALL" ? startMove : undefined}
-            startLabel={stand ? "Se relever" : "Lancer Cerveau lent (2+)"}
+            onStart={currentAction === "BLITZ" || currentAction === "MOVE" || currentAction === "SECURE_BALL" ? startMove : undefined}
+            startLabel={currentAction === "BLITZ" ? "Déclarer le Blitz" : stand ? "Se relever" : "Lancer Cerveau lent (2+)"}
             onPick={(a) => {
               setThrowTeamMateThrownId(null);
               setCurrentAction(a);

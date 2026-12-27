@@ -49,7 +49,7 @@ export function useTouchdownEffects(
   boardWidth: number,
   boardHeight: number,
 ): TouchdownEffects {
-  const prevLogRef = React.useRef<ReadonlyArray<GameLogEntry>>([]);
+  const prevLogRef = React.useRef<ReadonlyArray<GameLogEntry>>(gameLog);
   const rafRef = React.useRef<number>(0);
   const lastTimeRef = React.useRef<number>(0);
 

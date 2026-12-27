@@ -236,7 +236,7 @@ export function getLegalMoves(state: GameState): Move[] {
 
     // Blitz au contact : un joueur qui a commencé à se déplacer peut bloquer
     // un adversaire adjacent si l'équipe peut encore blitzer
-    if (playerAction === 'MOVE' && canTeamBlitz(state, p.team) && p.pm > 0) {
+    if (playerAction === 'MOVE' && (state.declaredBlitzId === p.id || canTeamBlitz(state, p.team)) && p.pm > 0) {
       for (const opponent of adjacentOpponents) {
         // Éviter les doublons si canBlock a déjà ajouté ce BLOCK
         const alreadyHasBlock = moves.some(

@@ -107,8 +107,6 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
     | "THROW_TEAM_MATE"
     | null
   >(null);
-  const [blitzCell, setBlitzCell] = useState<Position | null>(null);
-  useEffect(() => { setBlitzCell(null); }, [state?.selectedPlayerId, currentAction, state?.currentPlayer]);
   const [throwTeamMateThrownId, setThrowTeamMateThrownId] = useState<string | null>(null);
   const createRNG = () => makeRNG(`ui-seed-${Date.now()}-${Math.random()}`);
 
@@ -201,6 +199,11 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
   const started = Boolean(selected && state?.playerActions?.[selected.id]);
   const canStand = legal.some(m => m.type === "STAND_UP" && m.playerId === selected?.id);
   function startMove() {
+    if (currentAction === "BLITZ" && selected) {
+      const move: Move = { type: canStand ? "STAND_UP" : "DECLARE_MOVE", playerId: selected.id, blitz: true };
+      applyOrSubmitMove({ move, isActiveMatch, submitMove, setState, setIsMyTurn, createRNG });
+      return;
+    }
     const stand = legal.find(m => m.type === "STAND_UP" && m.playerId === selected?.id);
     if (stand?.type === "STAND_UP") {
       applyOrSubmitMove({ move: currentAction === "SECURE_BALL" ? { ...stand, secureBall: true } : stand, isActiveMatch, submitMove, setState, setIsMyTurn, createRNG });
@@ -219,9 +222,6 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
       return legal.flatMap(m => m.type === "MOVE" && m.playerId === selected.id &&
         canSecureBall(state, selected, m.to) ? [m.to] : []);
     }
-    if (!started && currentAction === "BLITZ") {
-      return legal.flatMap(m => m.type === "BLITZ" && m.playerId === state.selectedPlayerId ? [m.to] : []);
-    }
     if (declareMove || (!started && currentAction !== "MOVE" && currentAction !== "SECURE_BALL")) return [];
     return legal
       .filter((m) => isMove(m, state.selectedPlayerId!))
@@ -232,14 +232,13 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
     if (!state || !state.selectedPlayerId) return [];
     if (!started && currentAction !== "BLOCK") {
       const ids = new Set(legal.flatMap(m => "targetId" in m && "playerId" in m &&
-        m.playerId === state.selectedPlayerId && m.type === currentAction &&
-        (m.type !== "BLITZ" || (m.to.x === blitzCell?.x && m.to.y === blitzCell.y)) ? [m.targetId] : []));
+        m.playerId === state.selectedPlayerId && m.type === currentAction && m.type !== "BLITZ" ? [m.targetId] : []));
       return state.players.filter(p => ids.has(p.id)).map(p => p.pos);
     }
     // computeBlockTargets ignore les PLACE synthetiques (S26.0f).
     const realMoves = legal.filter((m): m is Move => m.type !== "PLACE");
     return computeBlockTargets(state.selectedPlayerId, realMoves, state.players);
-  }, [state?.selectedPlayerId, legal, state?.players, started, currentAction, blitzCell]);
+  }, [state?.selectedPlayerId, legal, state?.players, started, currentAction]);
 
   // Drag handlers (S26.0n — handleDragStart extracted to ./utils/handle-drag-start.ts).
   const handleDragStart = (e: React.DragEvent, playerId: string) =>
@@ -351,17 +350,11 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
     const player = state.players.find(
       (p) => p.pos.x === pos.x && p.pos.y === pos.y,
     );
-    if (!started && state.selectedPlayerId && currentAction === "BLITZ" && !player) {
-      // Keep the approach square local. Only the complete BLITZ is a command.
-      setBlitzCell(pos);
-      return;
-    }
     if (!started && state.selectedPlayerId && player &&
-        (currentAction === "BLITZ" || currentAction === "PASS" ||
+        (currentAction === "PASS" ||
          currentAction === "HANDOFF" || currentAction === "FOUL")) {
       const command = legal.find(m => "playerId" in m && "targetId" in m &&
-        m.type === currentAction && m.playerId === state.selectedPlayerId && m.targetId === player.id &&
-        (m.type !== "BLITZ" || (m.to.x === blitzCell?.x && m.to.y === blitzCell.y)));
+        m.type === currentAction && m.playerId === state.selectedPlayerId && m.targetId === player.id);
       if (command && command.type !== "PLACE") {
         applyOrSubmitMove({ move: command, isActiveMatch, submitMove, setState, setIsMyTurn, createRNG });
       }
@@ -419,7 +412,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
           pos,
           state: extState,
           legal,
-          currentAction,
+          currentAction: state.declaredBlitzId === state.selectedPlayerId ? "BLITZ" : currentAction,
           isActiveMatch,
           submitMove,
           setState,
@@ -599,6 +592,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
       data-kick={kickoff ? state.preMatch?.kickoffStep : undefined}
       data-match-status={matchStatus}
       data-game-phase={state?.gamePhase}
+      data-terrain={state.terrainSkin ?? "grass"}
       data-prematch-phase={state?.preMatch?.phase}
       data-my-team-side={myTeamSide}
       data-is-my-turn={isMyTurn ? "true" : "false"}
@@ -632,7 +626,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
       <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-2 px-2 py-1">
         {!decision && <GameChat messages={chatMessages} sendMessage={sendChatMessage} currentUserId={currentUserId} />}
         <RollTheatre onPortraits={setPortraits} chooseDie={chooseDie} busy={moveSubmitting} onSteps={setRolls} onLogTimes={setLogTimes} matchId={matchId} side={myTeamSide} state={state as ExtendedGameState} />
-        <SoundToggleButton />
+        <SoundToggleButton musicEnabled={state.musicEnabled !== false} />
       </div>
       {isActiveMatch && matchMode !== "async" && matchMode !== null && (
         <ForfeitWarning
@@ -659,7 +653,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
           <CoachControls key={JSON.stringify([state.selectedPlayerId, currentAction, started])}
             state={state} busy={moveSubmitting} moves={legal.filter((m): m is Move =>
               m.type !== "PLACE" && (started || !("playerId" in m) || m.playerId !== selected?.id ||
-                m.type === currentAction || (m.type === "STAND_UP" && currentAction === "MOVE") ||
+                (m.type === currentAction && m.type !== "BLITZ") || (m.type === "STAND_UP" && currentAction === "MOVE") ||
                 (currentAction === "SECURE_BALL" && (m.type === "STAND_UP" ||
                   (m.type === "MOVE" && movesForSelected.some(p => p.x === m.to.x && p.y === m.to.y))))))}
             select={id => {
@@ -784,6 +778,13 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
                 if (target) onCellClick(target.pos);
                 return;
               }
+              if (started && state.declaredBlitzId === state.selectedPlayerId) {
+                const target = state.players.find(p => p.id === playerId);
+                if (target && blockTargets.some(pos => pos.x === target.pos.x && pos.y === target.pos.y)) {
+                  onCellClick(target.pos);
+                  return;
+                }
+              }
               if (started && movesForSelected.length && currentAction !== "BLITZ" && currentAction !== "BLOCK") return;
               handlePlayerClick({
                 state: state as ExtendedGameState,
@@ -830,8 +831,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
         setShowDicePopup={setShowDicePopup}
         setCurrentAction={setCurrentAction}
         busy={moveSubmitting}
-        blitzReady={!!blitzCell}
-        startMove={declareMove || canStand ? startMove : undefined}
+        startMove={declareMove || canStand || currentAction === "BLITZ" ? startMove : undefined}
         setThrowTeamMateThrownId={setThrowTeamMateThrownId}
         createRNG={createRNG}
       />}

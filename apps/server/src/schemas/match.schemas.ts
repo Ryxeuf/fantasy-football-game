@@ -26,7 +26,7 @@ export const chooseTeamSchema = z.object({
 export const createMatchSchema = z.object({
   mode: z.enum(["realtime", "async"]).optional(),
   turnDeadlineHours: z.union([z.literal(24), z.literal(48), z.literal(72)]).optional(),
-  terrainSkin: z.string().max(50).optional(),
+  terrainSkin: z.enum(["grass","ruins","snow","goat"]).optional(),
   turnTimerEnabled: z.boolean().optional(),
   // N.2 — Mode simplifie pour debutants : leverager SIMPLIFIED_RULES.
   rulesMode: z.enum(['full', 'simplified']).optional(),
@@ -56,6 +56,7 @@ export const placeKickoffBallSchema = z.object({
 const aiDifficultyValues = ["easy", "medium", "hard"] as const;
 
 export const createPracticeOnlineMatchSchema = z.object({
+  terrainSkin: z.enum(["grass","ruins","snow","goat"]).optional(),
   userTeamId: z.string().min(1, "userTeamId est requis"),
   difficulty: z.enum(aiDifficultyValues, {
     message: "difficulty doit etre easy, medium ou hard",

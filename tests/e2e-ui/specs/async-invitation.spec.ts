@@ -15,6 +15,7 @@ test("Versus asynchrone : match complet et reprise sur deux navigateurs sans prÃ
     .getByRole("button", { name: /^(Asynchrone|Async)$/ })
     .click();
   await alice.page.locator("#turn-hours").selectOption("24");
+  await alice.page.getByLabel("Terrain du match", {exact:false}).selectOption("goat");
   const id = await a.createMatch();
   await alice.page.goto("about:blank");
 
@@ -33,6 +34,7 @@ test("Versus asynchrone : match complet et reprise sur deux navigateurs sans prÃ
   await alice.page.waitForURL(`**/play/${id}`);
   const aGame = new GameViewPage(alice.page);
   await aGame.waitUntilLoaded();
+  await expect(aGame.root).toHaveAttribute("data-terrain","goat");
   await expect(aGame.root).toHaveAttribute("data-prematch-phase", "setup");
   const firstSide = await aGame.root.getAttribute("data-my-team-side");
   expect(["A", "B"]).toContain(firstSide);
@@ -42,6 +44,7 @@ test("Versus asynchrone : match complet et reprise sur deux navigateurs sans prÃ
   await bob.page.goto(`/play/${id}`);
   const bGame = new GameViewPage(bob.page);
   await bGame.waitUntilLoaded();
+  await expect(bGame.root).toHaveAttribute("data-terrain","goat");
   await expect(bGame.root).toHaveAttribute("data-prematch-phase", "setup");
   await expect(bGame.root).toHaveAttribute(
     "data-my-team-side",
@@ -186,6 +189,10 @@ test("Versus asynchrone : match complet et reprise sur deux navigateurs sans prÃ
           .last()
           .click({ timeout: 15000 });
         await expect(page.getByTestId("action-MOVE")).toHaveCount(0);
+        await page.getByTestId("pick-BLITZ").click();
+        await page.waitForResponse(r=>new URL(r.url()).pathname.endsWith("/match/"+id+"/state") && r.ok(), {timeout:45000});
+        await expect(page.getByRole("button",{name:"DÃ©clarer le Blitz"})).toBeVisible();
+        await page.getByTestId("change-action").click();
         await page.getByTestId("pick-MOVE").click();
         await page.getByTestId("change-action").click();
         await expect(current.root).toHaveAttribute("data-revision", rev!);

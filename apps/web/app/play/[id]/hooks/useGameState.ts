@@ -55,7 +55,19 @@ export function useGameState(matchId: string): GameStateInfo {
   const [state, replaceState] = useState<ExtendedGameState | null>(null);
   const setState = useCallback<typeof replaceState>((update) => {
     replaceState(previous => {
-      const next = typeof update === "function" ? update(previous) : update;
+      let next = typeof update === "function" ? update(previous) : update;
+      // Socket snapshots can lag a change made from the administration page.
+      if (next && previous?.ambianceVersion && previous.ambianceVersion > (next.ambianceVersion ?? "")) {
+        const {terrainSkin, soundPack, musicEnabled, ambianceVersion} = previous;
+        next = {...next, terrainSkin, soundPack, musicEnabled, ambianceVersion};
+      }
+      if (typeof update !== "function" && previous?.selectedPlayerId && next &&
+          revisionOf(next) === revisionOf(previous) && next.currentPlayer === previous.currentPlayer &&
+          next.turn === previous.turn && next.half === previous.half && next.gamePhase === previous.gamePhase &&
+          next.preMatch?.phase === previous.preMatch?.phase && !next.isTurnover &&
+          next.players.some(p => p.id === previous.selectedPlayerId && p.pos.x >= 0)) {
+        return { ...next, selectedPlayerId: previous.selectedPlayerId };
+      }
       return next && revisionOf(next) < revisionOf(previous) ? previous : next;
     });
   }, []);

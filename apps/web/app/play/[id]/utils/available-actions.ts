@@ -7,7 +7,7 @@
  * Extrait de `play/[id]/page.tsx` dans le cadre du refactor S26.0j.
  */
 
-import { canSecureBall } from "@bb/game-engine";
+import { canTeamBlitz, canSecureBall } from "@bb/game-engine";
 import {
   type ExtendedGameState,
   type GameState,
@@ -56,6 +56,8 @@ export function getAvailableActions(
     (move.type === action || (action === "MOVE" && move.type === "STAND_UP"))
   ));
   if (sp && available.includes("MOVE") && canSecureBall(state, sp)) available.push("SECURE_BALL");
+  if (sp && available.includes("MOVE") && !available.includes("BLITZ") &&
+      !state.playerActions?.[sp.id] && canTeamBlitz(state, sp.team)) available.push("BLITZ");
   if (canThrowTM) available.push("THROW_TEAM_MATE");
   return available;
 }

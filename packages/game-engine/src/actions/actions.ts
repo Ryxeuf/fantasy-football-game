@@ -20,6 +20,7 @@ import { rejectMove } from './reject-move';
 import { GameState, Move, RNG } from '../core/types';
 import type { BlockPushChoices } from '../mechanics/blocking';
 import { truncateGameLog } from '../utils/logging';
+import { canTeamBlitz, incrementTeamBlitzCount } from '../core/game-state';
 import { canSecureBall } from './secure-ball';
 import { checkTouchdowns, settleLooseBall } from '../mechanics/ball';
 import { hasSkill } from '../skills/skill-effects';
@@ -146,7 +147,13 @@ export function applyMove(state: GameState, move: Move, rng: RNG, blockPushChoic
   if (state.pendingReroll && move.type !== 'REROLL_CHOOSE') return state;
   const secure = state.secureBallPlayerId;
   let input = state;
-  if ((move.type === 'MOVE' || move.type === 'STAND_UP') && move.secureBall) {
+  if ((move.type === 'DECLARE_MOVE' || move.type === 'STAND_UP') && move.blitz) {
+    if (!canTeamBlitz(state, state.currentPlayer) || state.declaredBlitzId ||
+        (move.type === 'STAND_UP' && move.secureBall) || hasPlayerActed(state, move.playerId) ||
+        !getLegalMoves(state).some(m => m.type === (move.type === 'STAND_UP' ? 'STAND_UP' : 'MOVE')
+          && 'playerId' in m && m.playerId === move.playerId)) return state;
+    input = { ...incrementTeamBlitzCount(state, state.currentPlayer), declaredBlitzId: move.playerId };
+  } else if ((move.type === 'MOVE' || move.type === 'STAND_UP') && move.secureBall) {
     const player = state.players.find(p => p.id === move.playerId);
     if (!player || !canSecureBall(state, player, move.type === 'MOVE' ? move.to : undefined) ||
         !getLegalMoves(state).some(m => 'playerId' in m && m.playerId === player.id &&
@@ -276,7 +283,7 @@ function applyMoveInner(state: GameState, move: Move, rng: RNG, blockPushChoices
   )) return state;
   if (move.type === 'DECLARE_MOVE') {
     const player = state.players.find(p => p.id === move.playerId);
-    if (!player || !hasSkill(player, 'bone-head') || hasPlayerActed(state, player.id) ||
+    if (!player || (!move.blitz && !hasSkill(player, 'bone-head')) || hasPlayerActed(state, player.id) ||
         !getLegalMoves(state).some(m => m.type === 'MOVE' && m.playerId === player.id)) return state;
   }
   let activeState = state;

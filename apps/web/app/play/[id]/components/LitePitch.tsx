@@ -1,3 +1,4 @@
+import { pitchPaint } from "./pitchPalette";
 import { PlayerDetails } from "@bb/ui";
 import { Component, useEffect, useState, type ReactNode } from "react";
 import type { ExtendedGameState, Position } from "@bb/game-engine";
@@ -89,11 +90,7 @@ export function LitePitch({
                   "relative grid aspect-square place-items-center text-xs font-bold " +
                   (legal.has(i)
                     ? "bg-emerald-500"
-                    : x === 0 || x === state.width - 1
-                      ? "bg-slate-700"
-                      : x % 2
-                        ? "bg-emerald-800"
-                        : "bg-emerald-900") +
+                    : pitchPaint(state.terrainSkin, x, x === 0 || x === state.width - 1)) +
                   (x === state.width / 2 ? " border-t-2 border-white" : "")
                 }
                 onClick={() => {

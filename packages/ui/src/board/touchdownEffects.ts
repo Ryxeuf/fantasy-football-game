@@ -57,10 +57,15 @@ export function detectTouchdownEvent(
   prevLog: ReadonlyArray<GameLogEntry>,
   nextLog: ReadonlyArray<GameLogEntry>,
 ): TouchdownEvent | null {
-  if (nextLog.length <= prevLog.length) return null;
-
-  // Find new entries (those beyond the previous log length)
-  const newEntries = nextLog.slice(prevLog.length);
+  // Server snapshots may alternate between a capped tail and a longer history.
+  const last = prevLog[prevLog.length - 1];
+  let start = 0;
+  if (last) {
+    const index = nextLog.map(entry => entry.id).lastIndexOf(last.id);
+    if (index < 0) return null;
+    start = index + 1;
+  }
+  const newEntries = nextLog.slice(start);
   // Find the last score entry among new entries
   const scoreEntries = newEntries.filter((e) => e.type === "score");
   if (scoreEntries.length === 0) return null;

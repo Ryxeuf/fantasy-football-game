@@ -1,3 +1,4 @@
+import { matchHistory, matchAmbiance, ambianceSchema } from "../services/match-ambiance";
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { prisma } from "../prisma";
@@ -1043,6 +1044,50 @@ router.get("/matches", validateQuery(adminMatchesQuerySchema), async (req, res) 
 });
 
 // Détails d'un match spécifique
+router.get("/matches/:id/history", async (req, res) => {
+  const matchId = req.params.id;
+  const offset = Number(req.query.offset ?? 0);
+  if (!Number.isSafeInteger(offset) || offset < 0) return res.status(400).json({error:"Page invalide"});
+  try {
+    const match = await prisma.match.findUnique({where:{id:matchId}, select:{id:true}});
+    if (!match) return res.status(404).json({error:"Partie introuvable"});
+    const options = await prisma.turn.findMany({ where:{matchId,number:{lte:0}}, orderBy:{number:"asc"} });
+    const skip = Math.max(0, offset - 1);
+    const rows = await prisma.turn.findMany({ where:{matchId}, orderBy:[{number:"asc"},{id:"asc"}],
+      skip, take: 26 + offset - skip });
+    const history = matchHistory(rows).slice(offset - skip);
+    return res.json({settings:{terrainSkin:"grass",soundPack:"classic",musicEnabled:true,...matchAmbiance(options)},
+      history:history.slice(0,25), next:history.length > 25 ? offset + 25 : null });
+  } catch (error) {
+    serverLog.error(error);
+    return res.status(500).json({error:"Lecture du journal impossible"});
+  }
+});
+
+router.patch("/matches/:id/ambiance", async (req, res) => {
+  const matchId = req.params.id;
+  const parsed = ambianceSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({error:"Options de match invalides"});
+  try {
+    const updated = await prisma.$transaction(async (tx: typeof prisma) => {
+      if (!await tx.match.findUnique({where:{id:matchId}, select:{id:true}})) return false;
+      const rows = await tx.turn.findMany({where:{matchId,number:{lte:0}},orderBy:{number:"asc"}});
+      const row = rows.find((t: {payload:unknown}) => (t.payload as any)?.type === "match-options");
+      const payload = { ...(row?.payload as any), type:"match-options", ...parsed.data,
+        ambianceVersion:new Date().toISOString() };
+      if (row) await tx.turn.update({where:{id:row.id},data:{payload}});
+      else await tx.turn.create({data:{matchId,number:-1,payload}});
+      return true;
+    }, {isolationLevel:"Serializable"});
+    if (!updated) return res.status(404).json({error:"Partie introuvable"});
+    await safeAudit(req, {action:"match.ambiance.update", entity:"Match", entityId:matchId, newValue:parsed.data});
+    return res.json({settings:parsed.data});
+  } catch (error) {
+    serverLog.error(error);
+    return res.status(500).json({error:"Enregistrement impossible"});
+  }
+});
+
 router.get("/matches/:id", async (req, res) => {
   try {
     const { id } = req.params;

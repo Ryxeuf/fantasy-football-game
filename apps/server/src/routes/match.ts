@@ -71,6 +71,7 @@ export async function handlePracticeMatch(
     } = req.body;
 
     const result = await createOnlinePracticeMatch(prisma as any, {
+      terrainSkin: req.body.terrainSkin,
       creatorId: req.user!.id,
       userTeamId,
       difficulty,

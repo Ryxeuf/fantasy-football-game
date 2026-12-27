@@ -95,7 +95,7 @@ export default function GameBoardWithDugouts({
   const [showTackleZones, setShowTackleZones] = useState(false);
   const [showReachability, setShowReachability] = useState(false);
   const [showPassRange, setShowPassRange] = useState(false);
-  const [terrainSkin, setTerrainSkin] = useState<TerrainSkinId>(initialTerrainSkin || "grass");
+  const terrainSkin = initialTerrainSkin ?? "grass";
 
   // H.6 — merge per-side rosters from state + prop override.
   // Prop override wins per side; falls back to state.teamRosters; undefined triggers
@@ -275,18 +275,7 @@ export default function GameBoardWithDugouts({
         >
           Passes
         </button>
-        <select
-          value={terrainSkin}
-          onChange={(e) => setTerrainSkin(e.target.value as TerrainSkinId)}
-          className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-green-100 text-green-800 border border-green-300 cursor-pointer"
-          title="Terrain skin"
-        >
-          {Object.values(TERRAIN_SKINS).map((skin) => (
-            <option key={skin.id} value={skin.id}>
-              {skin.name}
-            </option>
-          ))}
-        </select>
+        <span className="text-xs text-amber-100">{TERRAIN_SKINS[terrainSkin]?.name ?? TERRAIN_SKINS.grass.name}</span>
       </div>
 
       </details>}
