@@ -1,11 +1,12 @@
 import { prisma } from "../prisma";
 import { hasRole } from "../utils/roles";
 
+export const MOVEMENT_PLANNER_FLAG = "movement_planner" as const;
 export const PLAY_MATCHMAKING_FLAG = "play_matchmaking" as const;
 export const PLAY_ADVANCED_FLAG = "play_advanced_options" as const;
 
 // Les options de présentation restent masquées même pour les coachs admins.
-const PLAY_OPT_IN = new Set<string>([PLAY_MATCHMAKING_FLAG, PLAY_ADVANCED_FLAG]);
+const PLAY_OPT_IN = new Set<string>([PLAY_MATCHMAKING_FLAG, PLAY_ADVANCED_FLAG, MOVEMENT_PLANNER_FLAG]);
 
 /**
  * Feature Flag service.
@@ -199,6 +200,10 @@ export const KNOWN_FLAGS: ReadonlyArray<KnownFlagSpec> = [
   {
     key: PLAY_ADVANCED_FLAG,
     description: "Versus — afficher les terrains et les règles simplifiées.",
+  },
+  {
+    key: MOVEMENT_PLANNER_FLAG,
+    description: "Versus — planifier, vérifier et confirmer les déplacements.",
   },
   {
     key: AI_TRAINING_FLAG,

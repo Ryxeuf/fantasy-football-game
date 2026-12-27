@@ -33,6 +33,8 @@ import { BlockingOverlays } from "./components/BlockingOverlays";
 import { InducementsPhaseUI } from "./components/InducementsPhaseUI";
 import { KickoffSequencePanel } from "./components/KickoffSequencePanel";
 import { PreMatchPanel } from "./components/PreMatchPanel";
+import { RouteControls } from "./components/RouteControls";
+import { useMovementPlanner } from "./hooks/useMovementPlanner";
 import { BoardSection } from "./components/BoardSection";
 import { MatchLogAndSpp } from "./components/MatchLogAndSpp";
 import { MatchOverlays } from "./components/MatchOverlays";
@@ -111,7 +113,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
   const createRNG = () => makeRNG(`ui-seed-${Date.now()}-${Math.random()}`);
 
   // Move submission uses the single WebSocket from useGameState (no duplicate connection)
-  const { submitMove, submitting: moveSubmitting, error: moveError } = useGameMoves(matchId, {
+  const { submitMove, submitting: singleSubmitting, error: moveError } = useGameMoves(matchId, {
     wsSubmitMove,
   });
 
@@ -227,6 +229,16 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
       .filter((m) => isMove(m, state.selectedPlayerId!))
       .map((m) => m.to);
   }, [legal, state, selected, declareMove, currentAction, started, throwTeamMateThrownId]);
+  const plan = useMovementPlanner(matchId, state, movesForSelected,
+    !!(isActiveMatch && isMyTurn && !singleSubmitting && selected &&
+      (started ? state?.playerActions?.[selected.id] === "MOVE" : currentAction === "MOVE")),
+    (next, mine) => {
+      setState(normalizeState(next));
+      setIsMyTurn(mine);
+      if (next.gamePhase === "ended") setMatchStatus("ended");
+    });
+  const moveSubmitting = singleSubmitting || plan.busy;
+
 
   const blockTargets = useMemo(() => {
     if (!state || !state.selectedPlayerId) return [];
@@ -318,6 +330,11 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
 
     if (extState.preMatch?.phase === "kickoff-sequence") return;
 
+    if (plan.busy) return;
+    if (plan.enabled && !state.players.some(p => p.pos.x === pos.x && p.pos.y === pos.y)) {
+      plan.pick(pos);
+      return;
+    }
     // An empty square outside the selected action clears the local choice.
     if (extState.preMatch?.phase !== "setup" && !state.players.some(p => p.pos.x === pos.x && p.pos.y === pos.y)
         && ((isActiveMatch && !isMyTurn) || !movesForSelected.some(p => p.x === pos.x && p.y === pos.y))) {
@@ -650,7 +667,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
           <button disabled={kickoffBusy} className="mx-auto block rounded-lg bg-slate-900 p-3 text-white"
             onClick={()=>handlePlaceKickoffBall({x:myTeamSide==="A"?20:5,y:7})}>Viser le centre adverse</button>}
         {isActiveMatch && isMyTurn && state.half>0 && !kickoff && state.preMatch?.phase !== "setup" && state.gamePhase !== "ended" &&
-          <CoachControls key={JSON.stringify([state.selectedPlayerId, currentAction, started])}
+          <CoachControls planMove={plan.enabled ? plan.pick : undefined} key={JSON.stringify([state.selectedPlayerId, currentAction, started])}
             state={state} busy={moveSubmitting} moves={legal.filter((m): m is Move =>
               m.type !== "PLACE" && (started || !("playerId" in m) || m.playerId !== selected?.id ||
                 (m.type === currentAction && m.type !== "BLITZ") || (m.type === "STAND_UP" && currentAction === "MOVE") ||
@@ -750,18 +767,21 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
             </div>
           )}
           <div className={state.preMatch?.phase === "setup" && myTeamSide === state.preMatch.currentCoach ? "hidden lg:block" : ""}>
+          <RouteControls plan={plan} />
           <BoardSection
+            path={plan.route?.steps}
             portraits={portraits}
             state={state as ExtendedGameState}
             onCellClick={boardClick}
             movesForSelected={pushSquares.length ? pushSquares : kickoff && state.preMatch.kickoffStep === "place-ball" && myTeamSide === state.preMatch.kickingTeam
               ? Array.from({ length: state.width * state.height }, (_, n) => ({ x: Math.floor(n / state.height), y: n % state.height }))
                 .filter(p => state.preMatch.receivingTeam === "A" ? p.x >= 1 && p.x <= 12 : p.x >= 13 && p.x <= state.width - 2)
-              : movesForSelected}
+              : plan.enabled ? plan.targets : movesForSelected}
             blockTargets={pushSquares.length ? [] : blockTargets}
             draggedPlayerId={draggedPlayerId}
             selectedFromReserve={selectedFromReserve}
             onPlayerClick={(playerId) => {
+              if (plan.busy) return;
               if (!state) return;
               if (decision || pendingPush) {
                 const target = state.players.find(p => p.id === playerId);
