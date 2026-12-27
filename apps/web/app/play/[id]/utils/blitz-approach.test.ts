@@ -33,3 +33,9 @@ it("never promises contact beyond a pickup or outside reach", () => {
     ),
   ).toBeUndefined();
 });
+
+it("breaks equal odds by saving movement and ignores the target square", () => {
+  const shorter = { ...quick, chance: 1 };
+  const occupied = { steps: [{ ...target, rolls: [] }], chance: 1 };
+  expect(blitzApproach([safe, shorter, occupied], target, false)).toBe(shorter);
+});
