@@ -108,6 +108,21 @@ describe('GameBoardWithDugouts', () => {
     expect(screen.getAllByTestId('player-details').length).toBeGreaterThan(0);
   });
 
+  it('keeps the active mover when inspecting an opponent and tapping the next square', () => {
+    const mover = { id: 'B1', team: 'B', pos: { x: 3, y: 1 }, pm: 4, skills: [], state: 'active' } as Player;
+    const opponent = { ...mover, id: 'A1', name: 'Ragnar', team: 'A', pos: { x: 8, y: 7 } } as Player;
+    const state = createMinimalGameState({ currentPlayer: 'B', players: [mover, opponent], playerActions: { B1: 'MOVE' } });
+    const onCellClick = vi.fn();
+    render(<GameBoardWithDugouts {...defaultProps} state={state} selectedPlayerId="B1" onCellClick={onCellClick} />);
+    fireEvent.click(screen.getByTestId('pixi-board'));
+    expect(screen.getByTestId('pixi-board')).toHaveAttribute('data-focus', 'B1');
+    fireEvent.click(screen.getByText('Bulle'));
+    expect(screen.getAllByTestId('player-details')[0]).toHaveTextContent('Ragnar');
+    fireEvent.click(screen.getByText('Case vide'));
+    expect(onCellClick).toHaveBeenCalledWith({ x: 4, y: 1 });
+    expect(screen.getByTestId('pixi-board')).toHaveAttribute('data-focus', 'B1');
+  });
+
   it('should render without crashing with minimal state', () => {
     render(<GameBoardWithDugouts {...defaultProps} />);
 

@@ -72,6 +72,7 @@ export function handleMoveClick(ctx: HandleMoveClickContext): boolean {
   if (
     !candidate ||
     !(
+      currentAction === "SECURE_BALL" ||
       currentAction === "MOVE" ||
       currentAction === "BLITZ" ||
       currentAction === null
@@ -80,8 +81,10 @@ export function handleMoveClick(ctx: HandleMoveClickContext): boolean {
     return false;
   }
 
+  const command = currentAction === "SECURE_BALL" && !state.playerActions?.[candidate.playerId]
+    ? { ...candidate, secureBall: true } : candidate;
   if (isActiveMatch) {
-    submitMove(candidate).then((result) => {
+    submitMove(command).then((result) => {
       if (result?.success && result.gameState) {
         const ns = normalizeState(result.gameState);
         setState(ns);
@@ -96,7 +99,7 @@ export function handleMoveClick(ctx: HandleMoveClickContext): boolean {
   } else {
     setState((s) => {
       if (!s) return null;
-      let s2 = applyMove(s, candidate, createRNG());
+      let s2 = applyMove(s, command, createRNG());
       const p = s2.players.find((pl) => pl.id === candidate.playerId);
       if (!p || p.pm <= 0) s2 = { ...s2, selectedPlayerId: null };
       if (s2.lastDiceResult) setShowDicePopup(true);

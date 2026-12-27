@@ -92,7 +92,8 @@ export function handleBallPickup(
     player.team,
   );
   const skillPickupModifiers = getPickupSkillModifiers(state, player);
-  const pickupModifiers = basePickupModifiers + skillPickupModifiers;
+  const secure = state.secureBallPlayerId === player.id;
+  const pickupModifiers = secure ? player.ag - 2 : basePickupModifiers + skillPickupModifiers;
 
   // Effectuer le jet de pickup
   let pickupResult = performPickupRollWithNotification(
@@ -105,7 +106,8 @@ export function handleBallPickup(
   let newState: GameState = state;
 
   // Sure Hands : relance automatique du pickup rate (via skill registry)
-  if (!pickupResult.success && canSkillReroll(player, 'on-pickup', state)) {
+  const autoReroll = !secure && !pickupResult.success && canSkillReroll(player, 'on-pickup', state);
+  if (autoReroll) {
     const rerollLog = createLogEntry(
       'dice',
       `Sure Hands : relance du ramassage (${pickupResult.diceRoll} raté)`,
@@ -123,7 +125,7 @@ export function handleBallPickup(
   // Log du jet de pickup
   const pickupLogEntry = createLogEntry(
     'dice',
-    `Jet de pickup: ${pickupResult.diceRoll}/${pickupResult.targetNumber} ${
+    `${secure ? 'Sécuriser le ballon' : 'Jet de pickup'}: ${pickupResult.diceRoll}/${pickupResult.targetNumber} ${
       pickupResult.success ? '✓' : '✗'
     }`,
     player.id,
@@ -167,7 +169,7 @@ export function handleBallPickup(
   }
 
   // Echec de pickup : offrir relance d'equipe si disponible
-  if (canUseTeamReroll(newState, player.team)) {
+  if (!autoReroll && canUseTeamReroll(newState, player.team)) {
     return {
       ...newState,
       pendingReroll: {

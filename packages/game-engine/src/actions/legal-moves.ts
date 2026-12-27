@@ -391,6 +391,10 @@ export function getLegalMoves(state: GameState): Move[] {
       moves.push({ type: 'END_PLAYER_TURN', playerId: p.id });
     }
   }
+  if (state.secureBallPlayerId) {
+    return moves.filter(m => m.type === 'END_TURN' ||
+      ((m.type === 'MOVE' || m.type === 'END_PLAYER_TURN') && m.playerId === state.secureBallPlayerId));
+  }
   return moves;
 }
 

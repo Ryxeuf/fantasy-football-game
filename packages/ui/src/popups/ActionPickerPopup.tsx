@@ -1,6 +1,7 @@
 import React from "react";
 
 type Action =
+  | "SECURE_BALL"
   | "MOVE"
   | "BLOCK"
   | "BLITZ"
@@ -71,6 +72,8 @@ export default function ActionPickerPopup({
 
 function label(a: Action) {
   switch (a) {
+    case "SECURE_BALL":
+      return "Sécuriser le ballon (2+, fin d’activation)";
     case "MOVE":
       return "Mouvement";
     case "BLOCK":

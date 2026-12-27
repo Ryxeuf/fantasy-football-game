@@ -113,3 +113,23 @@ it.each([0.01, 0.6])("rolls Bone Head before movement exactly once (%s)", value 
   }
   expect(rng).toHaveBeenCalledTimes(1);
 });
+
+it("préserve le ballon au rechargement jusqu'au choix de relance", () => {
+  const origin = setup() as ExtendedGameState;
+  origin.ruleset = "season_3";
+  origin.currentPlayer = "A";
+  origin.ball = { x: 7, y: 5 };
+  origin.players = [{ ...origin.players[0], skills: [], pos: { x: 6, y: 5 }, ag: 4, pm: 5 }];
+  origin.teamRerolls = { teamA: 1, teamB: 1 };
+  const rng = vi.fn(() => 0);
+  const step = resolveAsync(origin, { type: "MOVE", playerId: origin.players[0].id,
+    to: origin.ball, secureBall: true }, "A", rng, 1, 1, null);
+  const saved = JSON.parse(JSON.stringify(finishTurnover(step.state, rng)));
+  expect(saved.pendingReroll.rollType).toBe("pickup");
+  expect(saved.ball).toEqual(origin.ball);
+  expect(rng).toHaveBeenCalledTimes(1);
+  const result = resolveAsync(saved, { type: "REROLL_CHOOSE", useReroll: true },
+    "A", () => .2, 2, 2, null);
+  expect(result.state.players[0]).toMatchObject({ hasBall: true, pm: 0 });
+  expect(result.state.currentPlayer).toBe("A");
+});

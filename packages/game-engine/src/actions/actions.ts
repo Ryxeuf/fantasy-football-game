@@ -20,6 +20,7 @@ import { rejectMove } from './reject-move';
 import { GameState, Move, RNG } from '../core/types';
 import type { BlockPushChoices } from '../mechanics/blocking';
 import { truncateGameLog } from '../utils/logging';
+import { canSecureBall } from './secure-ball';
 import { checkTouchdowns, settleLooseBall } from '../mechanics/ball';
 import { hasSkill } from '../skills/skill-effects';
 import { hasPlayerActed, setPlayerAction } from '../core/game-state';
@@ -142,7 +143,32 @@ export { getLegalMoves };
  * @returns Nouvel état du jeu
  */
 export function applyMove(state: GameState, move: Move, rng: RNG, blockPushChoices?: BlockPushChoices): GameState {
-  const next = applyMoveInner(state, move, rng, blockPushChoices);
+  if (state.pendingReroll && move.type !== 'REROLL_CHOOSE') return state;
+  const secure = state.secureBallPlayerId;
+  let input = state;
+  if ((move.type === 'MOVE' || move.type === 'STAND_UP') && move.secureBall) {
+    const player = state.players.find(p => p.id === move.playerId);
+    if (!player || !canSecureBall(state, player, move.type === 'MOVE' ? move.to : undefined) ||
+        !getLegalMoves(state).some(m => 'playerId' in m && m.playerId === player.id &&
+          ((m.type === 'STAND_UP' && move.type === 'STAND_UP') ||
+           (m.type === 'MOVE' && move.type === 'MOVE' && m.to.x === move.to.x && m.to.y === move.to.y)))) return state;
+    input = { ...state, secureBallPlayerId: player.id, secureBallUsed: true };
+  } else if (secure && !state.isTurnover && !state.pendingReroll &&
+      (move.type !== 'MOVE' || move.playerId !== secure) && move.type !== 'END_PLAYER_TURN' &&
+      move.type !== 'END_TURN') return state;
+  let next = applyMoveInner(input, move, rng, blockPushChoices);
+  if (next === input) return state;
+  // A loose ball underneath the picker must stay there until the coach answers.
+  if (next.pendingReroll) return next;
+  const id = next.secureBallPlayerId;
+  if (id && !next.isTurnover && next.currentPlayer === state.currentPlayer) {
+    if (next.players.some(p => p.id === id && p.hasBall)) {
+      next = handleEndPlayerTurn(next, { type: 'END_PLAYER_TURN', playerId: id });
+      next = { ...next, secureBallPlayerId: undefined };
+    } else if (next.ball && !getLegalMoves(next).some(m => m.type === 'MOVE' && m.playerId === id)) {
+      next = { ...next, isTurnover: true, secureBallPlayerId: undefined };
+    }
+  }
   if (next === state) return next;
   // Lot 3 « cerveau du coach » : un ballon libre sous un joueur au sol
   // rebondit (cf. `settleLooseBall`).

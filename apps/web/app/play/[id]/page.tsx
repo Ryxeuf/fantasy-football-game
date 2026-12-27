@@ -6,6 +6,8 @@ import {
 } from "@bb/ui";
 import {
   BLOCK_DIE_FACES,
+  canPlayerContinueMoving,
+  canSecureBall,
   getLegalMoves,
   applyMove,
   makeRNG,
@@ -72,7 +74,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
 
   // État du jeu centralisé via hook
   const {
-    state, stateSource, matchStatus, matchMode, aiTeamSide, myTeamSide, isMyTurn,
+    state: snapshot, stateSource, matchStatus, matchMode, aiTeamSide, myTeamSide, isMyTurn,
     teamNameA, teamNameB, userName,
     opponentDisconnected, opponentDisconnectedAt,
     turnTimerDeadline, turnTimerSeconds,
@@ -81,11 +83,21 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
     setState, setMatchStatus, setMyTeamSide, setIsMyTurn,
   } = useGameState(matchId);
 
+  // The inspected miniature and a socket snapshot's selection cannot replace the mover.
+  const state = useMemo(() => {
+    if (!snapshot || snapshot.isTurnover || snapshot.gamePhase !== "playing") return snapshot;
+    const mover = snapshot.players.find(p => snapshot.playerActions?.[p.id] === "MOVE" &&
+      canPlayerContinueMoving(snapshot, p.id));
+    return mover && mover.id !== snapshot.selectedPlayerId
+      ? { ...snapshot, selectedPlayerId: mover.id } : snapshot;
+  }, [snapshot]);
+
   const [portraits, setPortraits] = useState<Record<string, string>>({});
   const [rolls, setRolls] = useState<Step[]>([]);
   const [logTimes, setLogTimes] = useState<{ id: string; timestamp: number }[]>([]);
   const [showDicePopup, setShowDicePopup] = useState(false);
   const [currentAction, setCurrentAction] = useState<
+    | "SECURE_BALL"
     | "MOVE"
     | "BLOCK"
     | "BLITZ"
@@ -191,7 +203,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
   function startMove() {
     const stand = legal.find(m => m.type === "STAND_UP" && m.playerId === selected?.id);
     if (stand?.type === "STAND_UP") {
-      applyOrSubmitMove({ move: stand, isActiveMatch, submitMove, setState, setIsMyTurn, createRNG });
+      applyOrSubmitMove({ move: currentAction === "SECURE_BALL" ? { ...stand, secureBall: true } : stand, isActiveMatch, submitMove, setState, setIsMyTurn, createRNG });
     } else if (declareMove && selected) {
       applyOrSubmitMove({ move: { type: "DECLARE_MOVE", playerId: selected.id },
         isActiveMatch, submitMove, setState, setIsMyTurn, createRNG });
@@ -203,14 +215,18 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
       return legal.flatMap(m => m.type === "THROW_TEAM_MATE" && m.playerId === state.selectedPlayerId &&
         m.thrownPlayerId === throwTeamMateThrownId ? [m.targetPos] : []);
     }
+    if (!started && currentAction === "SECURE_BALL" && selected) {
+      return legal.flatMap(m => m.type === "MOVE" && m.playerId === selected.id &&
+        canSecureBall(state, selected, m.to) ? [m.to] : []);
+    }
     if (!started && currentAction === "BLITZ") {
       return legal.flatMap(m => m.type === "BLITZ" && m.playerId === state.selectedPlayerId ? [m.to] : []);
     }
-    if (declareMove || (!started && currentAction !== "MOVE")) return [];
+    if (declareMove || (!started && currentAction !== "MOVE" && currentAction !== "SECURE_BALL")) return [];
     return legal
       .filter((m) => isMove(m, state.selectedPlayerId!))
       .map((m) => m.to);
-  }, [legal, state?.selectedPlayerId, declareMove, currentAction, started, throwTeamMateThrownId]);
+  }, [legal, state, selected, declareMove, currentAction, started, throwTeamMateThrownId]);
 
   const blockTargets = useMemo(() => {
     if (!state || !state.selectedPlayerId) return [];
@@ -306,6 +322,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
     // An empty square outside the selected action clears the local choice.
     if (extState.preMatch?.phase !== "setup" && !state.players.some(p => p.pos.x === pos.x && p.pos.y === pos.y)
         && ((isActiveMatch && !isMyTurn) || !movesForSelected.some(p => p.x === pos.x && p.y === pos.y))) {
+      if (started && isMyTurn && movesForSelected.length) return;
       setState(s => s ? { ...s, selectedPlayerId: null } : s);
       setCurrentAction(null);
       setThrowTeamMateThrownId(null);
@@ -420,7 +437,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
         pos,
         state: extState,
         legal,
-        currentAction,
+        currentAction: started ? "MOVE" : currentAction,
         isActiveMatch,
         submitMove,
         setState,
@@ -642,14 +659,17 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
           <CoachControls key={JSON.stringify([state.selectedPlayerId, currentAction, started])}
             state={state} busy={moveSubmitting} moves={legal.filter((m): m is Move =>
               m.type !== "PLACE" && (started || !("playerId" in m) || m.playerId !== selected?.id ||
-                m.type === currentAction || (m.type === "STAND_UP" && currentAction === "MOVE")))}
+                m.type === currentAction || (m.type === "STAND_UP" && currentAction === "MOVE") ||
+                (currentAction === "SECURE_BALL" && (m.type === "STAND_UP" ||
+                  (m.type === "MOVE" && movesForSelected.some(p => p.x === m.to.x && p.y === m.to.y))))))}
             select={id => {
               setCurrentAction(state.playerActions?.[id] ? "MOVE" : null);
               setThrowTeamMateThrownId(null);
               setState({ ...state, selectedPlayerId: id });
             }}
             play={async move=>{
-              const result=await submitMove(move);
+              const result=await submitMove(!started && currentAction === "SECURE_BALL" &&
+                (move.type === "MOVE" || move.type === "STAND_UP") ? { ...move, secureBall: true } : move);
               if(result?.success){
                 setState(normalizeState(result.gameState));
                 setIsMyTurn(result.isMyTurn);
@@ -764,6 +784,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
                 if (target) onCellClick(target.pos);
                 return;
               }
+              if (started && movesForSelected.length && currentAction !== "BLITZ" && currentAction !== "BLOCK") return;
               handlePlayerClick({
                 state: state as ExtendedGameState,
                 playerId,
