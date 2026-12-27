@@ -185,6 +185,11 @@ test("Versus asynchrone : match complet et reprise sur deux navigateurs sans pr√
           .locator('[data-testid="coach-player"][data-can-move="true"]')
           .last()
           .click({ timeout: 15000 });
+        await expect(page.getByTestId("action-MOVE")).toHaveCount(0);
+        await page.getByTestId("pick-MOVE").click();
+        await page.getByTestId("change-action").click();
+        await expect(current.root).toHaveAttribute("data-revision", rev!);
+        await page.getByTestId("pick-MOVE").click();
         await page.getByTestId("action-MOVE").first().click({ timeout: 10000 });
         await submit(
           page.getByRole("button", { name: "Confirmer", exact: true }),

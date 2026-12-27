@@ -33,6 +33,9 @@ interface MatchOverlaysProps {
   myTeamSide: "A" | "B" | null;
   showDicePopup: boolean;
   currentAction: ActivationAction | null;
+  blitzReady?: boolean;
+  startMove?: () => void;
+  busy?: boolean;
   throwTeamMateThrownId: string | null;
   submitMove: (move: Move) => Promise<
     | { success?: boolean; gameState?: ExtendedGameState; isMyTurn?: boolean }
@@ -58,7 +61,7 @@ export function MatchOverlays({
   isActiveMatch,
   myTeamSide,
   showDicePopup,
-  currentAction,
+  currentAction, startMove, busy, blitzReady,
   throwTeamMateThrownId,
   submitMove,
   setState,
@@ -70,6 +73,7 @@ export function MatchOverlays({
 }: MatchOverlaysProps) {
   const selected = state.players.find(p => p.id === state.selectedPlayerId);
   const stand = legal.some(m => m.type === "STAND_UP" && m.playerId === selected?.id);
+  const available = selected ? getAvailableActions(state, legal, selected.id) : [];
   return (
     <>
       {showDicePopup && state.lastDiceResult && (
@@ -86,7 +90,8 @@ export function MatchOverlays({
       {state.selectedPlayerId &&
         (isMyTurn || !isActiveMatch) && selected?.team === state.currentPlayer &&
         (!selected.stunned || stand) && selected.state !== "stunned" &&
-        currentAction === null &&
+        available.length > 0 && !state.pendingBlock && !state.pendingPushChoice &&
+        !state.pendingFollowUpChoice && !state.pendingReroll && !state.pendingApothecary &&
         !hasPlayerActed(state, state.selectedPlayerId) &&
         state.preMatch?.phase !== "setup" && (
           <ActionPickerPopup
@@ -95,7 +100,13 @@ export function MatchOverlays({
                 ? "Rétablissement, relevage gratuit"
                 : "Relevage en début de mouvement −" + Math.min(3, selected.pm) + " PM")
               : selected.name || "Joueur"}
-            available={stand ? ["MOVE"] : getAvailableActions(state, legal, state.selectedPlayerId)}
+            available={available}
+            current={currentAction}
+            blitzReady={blitzReady}
+            busy={busy}
+            onChange={() => { setCurrentAction(null); setThrowTeamMateThrownId(null); }}
+            onStart={currentAction === "MOVE" ? startMove : undefined}
+            startLabel={stand ? "Se relever" : "Lancer Cerveau lent (2+)"}
             onPick={(a) => {
               setThrowTeamMateThrownId(null);
               setCurrentAction(a);
@@ -113,7 +124,7 @@ export function MatchOverlays({
         />
       )}
       {state.selectedPlayerId &&
-        isMyTurn &&
+        isMyTurn && hasPlayerActed(state, state.selectedPlayerId) &&
         state.preMatch?.phase !== "setup" &&
         !state.pendingBlock &&
         !state.pendingPushChoice &&

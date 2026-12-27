@@ -49,7 +49,10 @@ export function getAvailableActions(
     legal.some(
       (m) => m.type === "THROW_TEAM_MATE" && m.playerId === selectedPlayerId,
     );
-  const available: ActivationAction[] = [...BASE_ACTIONS];
+  const available = BASE_ACTIONS.filter(action => legal.some(move =>
+    "playerId" in move && move.playerId === selectedPlayerId &&
+    (move.type === action || (action === "MOVE" && move.type === "STAND_UP"))
+  ));
   if (canThrowTM) available.push("THROW_TEAM_MATE");
   return available;
 }

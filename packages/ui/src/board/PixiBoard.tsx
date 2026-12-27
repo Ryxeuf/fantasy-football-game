@@ -53,6 +53,7 @@ type Props = {
   legalMoves?: Position[];
   blockTargets?: Position[];
   selectedPlayerId?: string | null;
+  showDiceOverlay?: boolean;
   onInspect?: () => void;
   selectedForRepositioning?: string | null;
   ref?: React.RefObject<HTMLDivElement>;
@@ -103,6 +104,7 @@ export default function PixiBoard({
   legalMoves = [],
   blockTargets = [],
   selectedPlayerId,
+  showDiceOverlay = true,
   onInspect,
   selectedForRepositioning,
   ref,
@@ -164,7 +166,7 @@ export default function PixiBoard({
   const blockFx = useBlockEffects(state.players ?? []);
   const tdFx = useTouchdownEffects(state.gameLog ?? [], safeWidth, safeHeight);
   const injuryFx = useInjuryEffects(state.players ?? [], state.casualtyResults ?? {});
-  const diceFx = useDiceEffects(state.gameLog ?? []);
+  const diceFx = useDiceEffects(showDiceOverlay ? state.gameLog ?? [] : []);
   // Dé animé dessiné dans le thème de dés du coach (dé original sinon).
   const diceSkin = useDiceSkin();
   const diceBodyColor = hexColorToNumber(diceSkin.palette.background);

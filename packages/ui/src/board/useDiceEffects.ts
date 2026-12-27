@@ -49,7 +49,7 @@ export interface DiceEffects {
 export function useDiceEffects(
   gameLog: ReadonlyArray<GameLogEntry>,
 ): DiceEffects {
-  const prevLogRef = React.useRef<ReadonlyArray<GameLogEntry>>([]);
+  const prevLogRef = React.useRef<ReadonlyArray<GameLogEntry>>(gameLog);
   const rafRef = React.useRef<number>(0);
   const lastTimeRef = React.useRef<number>(0);
   const animationsRef = React.useRef<DiceAnimation[]>([]);

@@ -20,6 +20,7 @@ interface GameBoardWithDugoutsProps {
   legalMoves?: { x: number; y: number }[];
   blockTargets?: { x: number; y: number }[];
   selectedPlayerId?: string | null;
+  showDiceOverlay?: boolean;
   selectedForRepositioning?: string | null;
   onDragStart?: (e: React.DragEvent, playerId: string) => void;
   placedPlayers?: string[];
@@ -64,6 +65,7 @@ export default function GameBoardWithDugouts({
   legalMoves = [],
   blockTargets = [],
   selectedPlayerId,
+  showDiceOverlay = true,
   selectedForRepositioning,
   onDragStart,
   placedPlayers = [],
@@ -318,6 +320,7 @@ export default function GameBoardWithDugouts({
         >
           <div style={zoomedBoard && !boardMaxWidth ? { minWidth: state.height * 60 } : undefined}>
           <PixiBoard
+            showDiceOverlay={showDiceOverlay}
             state={state}
             cellSize={zoomedBoard && !boardMaxWidth ? 60 : 40}
             onCellClick={pos => {

@@ -1,4 +1,6 @@
-import { describe, it, expect } from "vitest";
+import { renderHook } from "@testing-library/react";
+import { useDiceEffects } from "./useDiceEffects";
+import { describe, it, expect, vi } from "vitest";
 import type { GameLogEntry } from "@bb/game-engine";
 import {
   detectDiceRollEvents,
@@ -294,4 +296,20 @@ describe("diceEffects — Dé de Blocage", () => {
     expect(getBlockDisplayFace("POW", 7, true)).toBe("PLAYER_DOWN");
     expect(getBlockDisplayFace("STUMBLE", 2, false)).toBe("STUMBLE");
   });
+});
+
+it("does not animate the persisted dice history when the board mounts", () => {
+  const request = vi.fn(() => 1);
+  vi.stubGlobal("requestAnimationFrame", request);
+  vi.stubGlobal("cancelAnimationFrame", vi.fn());
+  try {
+    const roll = makeLogEntry({ type: "dice", details: { diceRoll: 4, targetNumber: 3 } });
+    const view = renderHook((log: GameLogEntry[]) => useDiceEffects(log), { initialProps: [roll] });
+    expect(request).not.toHaveBeenCalled();
+    view.rerender([roll, { ...roll, id: "new" }]);
+    expect(request).toHaveBeenCalledOnce();
+    view.unmount();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

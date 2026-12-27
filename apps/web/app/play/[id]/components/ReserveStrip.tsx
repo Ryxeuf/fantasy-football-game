@@ -1,5 +1,5 @@
 "use client";
-import type { ExtendedGameState } from "@bb/game-engine";
+import { getDisplayName, type ExtendedGameState } from "@bb/game-engine";
 
 export function ReserveStrip({
   state,
@@ -59,7 +59,7 @@ export function ReserveStrip({
                     <strong>
                       #{p.number} {p.name}
                     </strong>
-                    <span className="block text-xs">{p.position}</span>
+                    <span className="block text-xs">{getDisplayName(p.position, state.ruleset)}</span>
                   </button>
                 ))}
             </div>

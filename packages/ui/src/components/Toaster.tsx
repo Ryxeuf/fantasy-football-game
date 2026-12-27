@@ -78,7 +78,7 @@ const ToastContainer: React.FC<ToastContainerProps> = ({
   onRemove,
 }) => {
   return (
-    <div className="fixed top-4 right-4 z-50 space-y-2">
+    <div className="pointer-events-none fixed inset-x-3 top-4 z-50 mx-auto max-w-sm space-y-2 sm:left-auto sm:right-4 sm:w-96">
       {toasts.map((toast) => (
         <ToastItem key={toast.id} toast={toast} onRemove={onRemove} />
       ))}
@@ -203,7 +203,7 @@ const ToastItem: React.FC<ToastItemProps> = ({ toast, onRemove }) => {
               </div>
             )}
           </div>
-          <div className="ml-3 w-0 flex-1">
+          <div className="ml-3 min-w-0 flex-1 break-words">
             <p className="text-sm font-medium text-gray-900">{toast.title}</p>
             <p className="mt-1 text-sm text-gray-500">{toast.message}</p>
           </div>

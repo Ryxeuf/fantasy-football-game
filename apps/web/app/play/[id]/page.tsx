@@ -95,6 +95,8 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
     | "THROW_TEAM_MATE"
     | null
   >(null);
+  const [blitzCell, setBlitzCell] = useState<Position | null>(null);
+  useEffect(() => { setBlitzCell(null); }, [state?.selectedPlayerId, currentAction, state?.currentPlayer]);
   const [throwTeamMateThrownId, setThrowTeamMateThrownId] = useState<string | null>(null);
   const createRNG = () => makeRNG(`ui-seed-${Date.now()}-${Math.random()}`);
 
@@ -184,8 +186,9 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
   const selected = state?.players.find(p => p.id === state.selectedPlayerId);
   const declareMove = selected && !state?.playerActions?.[selected.id] &&
     selected.skills?.includes("bone-head") && legal.some(m => isMove(m, selected.id));
-  function pickMove() {
-    setCurrentAction("MOVE");
+  const started = Boolean(selected && state?.playerActions?.[selected.id]);
+  const canStand = legal.some(m => m.type === "STAND_UP" && m.playerId === selected?.id);
+  function startMove() {
     const stand = legal.find(m => m.type === "STAND_UP" && m.playerId === selected?.id);
     if (stand?.type === "STAND_UP") {
       applyOrSubmitMove({ move: stand, isActiveMatch, submitMove, setState, setIsMyTurn, createRNG });
@@ -195,18 +198,32 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
     }
   }
   const movesForSelected = useMemo(() => {
-    if (!state || !state.selectedPlayerId || declareMove) return [];
+    if (!state || !state.selectedPlayerId) return [];
+    if (currentAction === "THROW_TEAM_MATE" && throwTeamMateThrownId) {
+      return legal.flatMap(m => m.type === "THROW_TEAM_MATE" && m.playerId === state.selectedPlayerId &&
+        m.thrownPlayerId === throwTeamMateThrownId ? [m.targetPos] : []);
+    }
+    if (!started && currentAction === "BLITZ") {
+      return legal.flatMap(m => m.type === "BLITZ" && m.playerId === state.selectedPlayerId ? [m.to] : []);
+    }
+    if (declareMove || (!started && currentAction !== "MOVE")) return [];
     return legal
       .filter((m) => isMove(m, state.selectedPlayerId!))
       .map((m) => m.to);
-  }, [legal, state?.selectedPlayerId, declareMove]);
+  }, [legal, state?.selectedPlayerId, declareMove, currentAction, started, throwTeamMateThrownId]);
 
   const blockTargets = useMemo(() => {
     if (!state || !state.selectedPlayerId) return [];
+    if (!started && currentAction !== "BLOCK") {
+      const ids = new Set(legal.flatMap(m => "targetId" in m && "playerId" in m &&
+        m.playerId === state.selectedPlayerId && m.type === currentAction &&
+        (m.type !== "BLITZ" || (m.to.x === blitzCell?.x && m.to.y === blitzCell.y)) ? [m.targetId] : []));
+      return state.players.filter(p => ids.has(p.id)).map(p => p.pos);
+    }
     // computeBlockTargets ignore les PLACE synthetiques (S26.0f).
     const realMoves = legal.filter((m): m is Move => m.type !== "PLACE");
     return computeBlockTargets(state.selectedPlayerId, realMoves, state.players);
-  }, [state?.selectedPlayerId, legal, state?.players]);
+  }, [state?.selectedPlayerId, legal, state?.players, started, currentAction, blitzCell]);
 
   // Drag handlers (S26.0n — handleDragStart extracted to ./utils/handle-drag-start.ts).
   const handleDragStart = (e: React.DragEvent, playerId: string) =>
@@ -286,9 +303,9 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
 
     if (extState.preMatch?.phase === "kickoff-sequence") return;
 
-    // An empty square outside the current action clears inspection only.
+    // An empty square outside the selected action clears the local choice.
     if (extState.preMatch?.phase !== "setup" && !state.players.some(p => p.pos.x === pos.x && p.pos.y === pos.y)
-        && (!isMyTurn && isActiveMatch || !movesForSelected.some(p => p.x === pos.x && p.y === pos.y))) {
+        && ((isActiveMatch && !isMyTurn) || !movesForSelected.some(p => p.x === pos.x && p.y === pos.y))) {
       setState(s => s ? { ...s, selectedPlayerId: null } : s);
       setCurrentAction(null);
       setThrowTeamMateThrownId(null);
@@ -317,6 +334,22 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
     const player = state.players.find(
       (p) => p.pos.x === pos.x && p.pos.y === pos.y,
     );
+    if (!started && state.selectedPlayerId && currentAction === "BLITZ" && !player) {
+      // Keep the approach square local. Only the complete BLITZ is a command.
+      setBlitzCell(pos);
+      return;
+    }
+    if (!started && state.selectedPlayerId && player &&
+        (currentAction === "BLITZ" || currentAction === "PASS" ||
+         currentAction === "HANDOFF" || currentAction === "FOUL")) {
+      const command = legal.find(m => "playerId" in m && "targetId" in m &&
+        m.type === currentAction && m.playerId === state.selectedPlayerId && m.targetId === player.id &&
+        (m.type !== "BLITZ" || (m.to.x === blitzCell?.x && m.to.y === blitzCell.y)));
+      if (command && command.type !== "PLACE") {
+        applyOrSubmitMove({ move: command, isActiveMatch, submitMove, setState, setIsMyTurn, createRNG });
+      }
+      return;
+    }
     webLog.debug("onCellClick - player found:", {
       player: !!player,
       playerId: player?.id,
@@ -382,7 +415,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
       }
 
       // Handle MOVE: clicking a cell to move the selected player (S26.0s — extracted)
-      if (declareMove) return;
+      if (declareMove || (!started && !currentAction)) return;
       handleMoveClick({
         pos,
         state: extState,
@@ -606,8 +639,15 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
           <button disabled={kickoffBusy} className="mx-auto block rounded-lg bg-slate-900 p-3 text-white"
             onClick={()=>handlePlaceKickoffBall({x:myTeamSide==="A"?20:5,y:7})}>Viser le centre adverse</button>}
         {isActiveMatch && isMyTurn && state.half>0 && !kickoff && state.preMatch?.phase !== "setup" && state.gamePhase !== "ended" &&
-          <CoachControls state={state} busy={moveSubmitting} moves={legal.filter((m): m is Move=>m.type!=="PLACE")}
-            select={id=>{setCurrentAction(state.players.find(p=>p.id===id)?.skills.includes("bone-head") && !state.playerActions?.[id] ? null : "MOVE");setState({...state,selectedPlayerId:id})}}
+          <CoachControls key={JSON.stringify([state.selectedPlayerId, currentAction, started])}
+            state={state} busy={moveSubmitting} moves={legal.filter((m): m is Move =>
+              m.type !== "PLACE" && (started || !("playerId" in m) || m.playerId !== selected?.id ||
+                m.type === currentAction || (m.type === "STAND_UP" && currentAction === "MOVE")))}
+            select={id => {
+              setCurrentAction(state.playerActions?.[id] ? "MOVE" : null);
+              setThrowTeamMateThrownId(null);
+              setState({ ...state, selectedPlayerId: id });
+            }}
             play={async move=>{
               const result=await submitMove(move);
               if(result?.success){
@@ -719,6 +759,11 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
                 if (player && state.preMatch.kickoffStep === "place-ball") onCellClick(player.pos);
                 return;
               }
+              if (currentAction === "PASS" || currentAction === "HANDOFF") {
+                const target = state.players.find(p => p.id === playerId);
+                if (target) onCellClick(target.pos);
+                return;
+              }
               handlePlayerClick({
                 state: state as ExtendedGameState,
                 playerId,
@@ -762,7 +807,10 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
         setState={setState}
         setIsMyTurn={setIsMyTurn}
         setShowDicePopup={setShowDicePopup}
-        setCurrentAction={a => a === "MOVE" ? pickMove() : setCurrentAction(a)}
+        setCurrentAction={setCurrentAction}
+        busy={moveSubmitting}
+        blitzReady={!!blitzCell}
+        startMove={declareMove || canStand ? startMove : undefined}
         setThrowTeamMateThrownId={setThrowTeamMateThrownId}
         createRNG={createRNG}
       />}
