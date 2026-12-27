@@ -15,7 +15,7 @@ const paths = (short: boolean) =>
           : [],
     (p) => p.y === 1 && p.x === 1,
   );
-it("keeps a longer safe detour and respects terminal squares", () => {
+it("respects terminal squares even when they offer a safer shortcut", () => {
   expect(paths(false).get("2,0")?.chance).toBe(0.5);
   expect(paths(false).has("0,0")).toBe(false);
   expect(paths(true).get("2,0")?.steps).toHaveLength(2);

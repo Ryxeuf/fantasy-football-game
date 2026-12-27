@@ -54,3 +54,15 @@ it("never resends after an uncertain response", async () => {
   );
   expect(send).toHaveBeenCalledTimes(1);
 });
+
+it("ignores an acknowledgement after leaving the match", async () => {
+  let active = true;
+  const accept = vi.fn();
+  const send = vi.fn(async () => {
+    active = false;
+    return ack(steps[0], 0);
+  });
+  await runRoute(initial, "a", steps, send, accept, () => active);
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(accept).not.toHaveBeenCalled();
+});

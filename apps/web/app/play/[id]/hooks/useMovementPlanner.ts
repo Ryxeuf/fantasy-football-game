@@ -38,11 +38,12 @@ export function useMovementPlanner(
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
-  const mounted = useRef(false);
+  const generation = useRef(0);
   useEffect(() => {
-    mounted.current = true;
+    setError("");
+    setDraft(undefined);
     return () => {
-      mounted.current = false;
+      generation.current++;
     };
   }, [matchId]);
   useEffect(() => {
@@ -72,6 +73,7 @@ export function useMovementPlanner(
   }
   async function confirm() {
     if (!state || !player || !route || lock.current || !enabled) return;
+    const session = generation.current;
     lock.current = true;
     setBusy(true);
     cancel();
@@ -88,11 +90,11 @@ export function useMovementPlanner(
             { requestId: crypto.randomUUID(), expectedRevision },
           ),
         accept,
-        () => mounted.current,
+        () => generation.current === session,
       );
-      if (message) setError(message);
+      if (session === generation.current && message) setError(message);
     } catch {
-      setError("Trajet interrompu. Vérifie le plateau.");
+      if (session === generation.current) setError("Trajet interrompu. Vérifie le plateau.");
     } finally {
       lock.current = false;
       setBusy(false);
