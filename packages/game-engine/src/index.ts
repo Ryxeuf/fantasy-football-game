@@ -579,3 +579,6 @@ export {
 } from './tutorial';
 
 export { canSecureBall } from './actions/secure-ball';
+
+export { movementRoutes } from './mechanics/movement-planner';
+export { squareKey, type Route as MovementRoute } from './mechanics/route-search';
