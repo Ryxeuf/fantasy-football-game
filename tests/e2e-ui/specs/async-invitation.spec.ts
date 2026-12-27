@@ -48,6 +48,14 @@ test("Versus asynchrone : match complet et reprise sur deux navigateurs sans prÃ
     firstSide === "A" ? "B" : "A",
   );
   await expect(bGame.gameBoard.locator("canvas")).toBeVisible();
+  const revisionBeforeRecovery = await bGame.root.getAttribute("data-revision");
+  await bob.page.goto(`/play/${id}?terrain=simple`);
+  await expect(bob.page.getByTestId("lite-pitch")).toHaveCount(1);
+  await expect(bGame.root).toHaveAttribute(
+    "data-revision",
+    revisionBeforeRecovery!,
+  );
+  await expect(bGame.gameBoard.locator("canvas")).toHaveCount(0);
   await bob.page.reload();
   await bGame.waitUntilLoaded();
   await expect(bGame.root).toHaveAttribute("data-prematch-phase", "setup");
@@ -80,7 +88,9 @@ test("Versus asynchrone : match complet et reprise sur deux navigateurs sans prÃ
     if (coach !== (await root.getAttribute("data-my-team-side"))) {
       const other = current === aGame ? bGame : aGame;
       await current.page.goto("about:blank");
-      await other.page.goto(`/play/${id}`);
+      await other.page.goto(
+        `/play/${id}${other === bGame ? "?terrain=simple" : ""}`,
+      );
       await expect(other.root).toHaveAttribute("data-revision", rev!);
       await expect(other.root).toHaveAttribute("data-my-team-side", coach!);
       current = other;
@@ -120,16 +130,36 @@ test("Versus asynchrone : match complet et reprise sur deux navigateurs sans prÃ
       );
     } else {
       halves.add((await current.root.getAttribute("data-half"))!);
-      if (!moved) {
+      const submit = async (control: import("@playwright/test").Locator) => {
+        const [response] = await Promise.all([
+          page.waitForResponse(
+            (r) =>
+              r.request().method() === "POST" &&
+              new URL(r.url()).pathname.endsWith("/match/" + id + "/move"),
+            { timeout: 15000 },
+          ),
+          control.click({ timeout: 15000 }),
+        ]);
+        if (!response.ok()) throw new Error((await response.text()).slice(0, 300));
+      };
+      const mobilePlayers = page.locator(
+        '[data-testid="coach-player"][data-can-move="true"]',
+      );
+      await expect(
+        page.getByTestId("coach-end").or(mobilePlayers).first(),
+      ).toBeVisible({ timeout: 15000 });
+      if (!moved && (await mobilePlayers.count())) {
         await page
           .locator('[data-testid="coach-player"][data-can-move="true"]')
           .last()
           .click({ timeout: 15000 });
         await page.getByTestId("action-MOVE").first().click({ timeout: 10000 });
-        await click("Confirmer");
+        await submit(
+          page.getByRole("button", { name: "Confirmer", exact: true }),
+        );
         moved = true;
       } else {
-        await page.getByTestId("coach-end").click({ timeout: 15000 });
+        await submit(page.getByTestId("coach-end"));
       }
     }
     await expect(current.root).not.toHaveAttribute("data-revision", rev!, {

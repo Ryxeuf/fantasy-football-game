@@ -37,6 +37,7 @@ import {
   TurnStatusBanner,
   PreMatchSetupBanner,
 } from "./components/TopStatusBanners";
+import { decisionLabel } from "./utils/decision-label";
 import { normalizeState } from "./utils/normalize-state";
 import { CoachControls, formation } from "./components/CoachControls";
 import * as kickoffActions from "./utils/kickoff-actions";
@@ -152,6 +153,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
     setTimeout(() => setSetupError(null), 2500);
   }
 
+  const answering = useRef(false);
   const legal = useMemo<LegalAction[]>(() => {
     if (!state) return [];
     const extState = state as ExtendedGameState;
@@ -168,6 +170,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
       }
       return []; // Pas de moves sans sélection
     }
+    if ("asyncDecision" in state && state.asyncDecision) return [];
     return getLegalMoves(state);
   }, [state, selectedFromReserve]);
   const isMove = (m: LegalAction, pid: string): m is Extract<Move, { type: "MOVE" }> =>
@@ -412,6 +415,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
     );
   }
 
+  const simple = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("terrain") === "simple";
   const kickoff = state.preMatch?.phase === "kickoff-sequence";
   const decision = (state as ExtendedGameState & {asyncDecision?: {
     id:string; rule:string; coach:string;
@@ -429,28 +433,31 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
 
   return (
     <ToastProvider>
-    {decision && <div role="dialog" aria-label="Décision en cours" className="fixed inset-x-3 bottom-5 z-[9999] mx-auto max-w-lg rounded-xl border border-amber-400 bg-slate-950 p-5 text-white shadow-xl">
-      <p className="text-sm text-amber-300">Équipe {decision.coach} · {decision.coach === myTeamSide ? "À vous de choisir" : "En attente de l’autre coach"}</p>
+    {decision && <div role="dialog" aria-label="Décision en cours" className="fixed inset-x-3 bottom-5 z-[9999] mx-auto max-h-[60dvh] overflow-y-auto max-w-lg rounded-xl border border-amber-400 bg-slate-950 p-5 text-white shadow-xl">
+      <p className="text-sm text-amber-300">{decision.coach === "A" ? state.teamNames.teamA : state.teamNames.teamB} · {decision.coach === myTeamSide ? "À vous de choisir" : "En attente de l’autre coach"}</p>
       <h2 className="my-2 text-lg font-bold">{prompts[decision.rule] ?? decision.rule}</h2>
       {decision.coach === myTeamSide && <div className="flex flex-wrap gap-2">
         {decision.options.map(option => <button key={option.id} disabled={moveSubmitting}
           className="rounded-lg bg-amber-400 px-3 py-2 font-semibold text-slate-950 disabled:opacity-50"
           onClick={async () => {
+            if (answering.current) return;
+            answering.current = true;
+            try {
             const result = await submitMove({type:"ANSWER_DECISION", decisionId:decision.id, optionId:option.id} as unknown as Move);
             if (result?.success) {
               setState(normalizeState(result.gameState));
               setIsMyTurn(result.isMyTurn);
             }
+            } finally { answering.current = false; }
           }}>
-          {option.position ? `Case (${option.position.x}, ${option.position.y})` :
-           option.kind === "decline" ? "Refuser" : option.kind === "accept" && decision.options.length === 2 ? "Accepter" : option.playerId ?? option.id}
+          {decisionLabel(option,state)}
         </button>)}
       </div>}
       {moveError && <p role="alert">{moveError}</p>}
     </div>}
     <div ref={node => { if (node) node.toggleAttribute("inert", Boolean(decision)); }}>
     <TurnNotificationListener isMyTurn={isMyTurn} isActiveMatch={isActiveMatch} />
-    <SoundEffectsListener state={state} />
+    {!simple && <SoundEffectsListener state={state} />}
     <SoundToggleButton />
     {/* End-of-match results overlay + Halftime transition (S26.0x — extracted) */}
     <BlockingOverlays
@@ -475,7 +482,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
       data-my-team-side={myTeamSide}
       data-is-my-turn={isMyTurn ? "true" : "false"}
     >
-      <div className="hidden lg:block [&>div]:!relative">
+      {!simple && <div className="hidden lg:block [&>div]:!relative">
       <GameScoreboard
         state={state}
         leftTeamName={state.teamNames?.teamA}
@@ -489,8 +496,8 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
         turnTimerSeconds={turnTimerSeconds}
         {...(matchMode !== "async" && state?.half > 0 && (!isActiveMatch || isMyTurn) ? { onEndTurn: handleEndTurn } : {})}
       />
-      </div>
-      <header className="lg:hidden bg-slate-950 text-white rounded-b-xl px-3 py-2">
+      </div>}
+      <header className={(simple ? "" : "lg:hidden ")+"bg-slate-950 text-white rounded-b-xl px-3 py-2"}>
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 font-bold">
           <span className="truncate text-red-300">{state.teamNames?.teamA}</span>
           <span className="text-xl tabular-nums">{state.score.teamA} – {state.score.teamB}</span>
@@ -652,16 +659,16 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
 
           </div>
           {/* Match log + post-match SPP (S26.0w — extracted) */}
-          <MatchLogAndSpp
+          {!simple && <MatchLogAndSpp
             state={state as ExtendedGameState}
             teamNameA={teamNameA}
             teamNameB={teamNameB}
-          />
+          />}
         </div>
       </div>
       {/* Match overlays: dice popup, action picker, indicator, activation bar,
           choice popups, in-game chat (S26.0x — extracted) */}
-      <MatchOverlays
+      {!decision && <MatchOverlays
         state={state as ExtendedGameState}
         legal={legal}
         isMyTurn={isMyTurn}
@@ -680,7 +687,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
         setCurrentAction={setCurrentAction}
         setThrowTeamMateThrownId={setThrowTeamMateThrownId}
         createRNG={createRNG}
-      />
+      />}
     </div>
     </div>
     </ToastProvider>
