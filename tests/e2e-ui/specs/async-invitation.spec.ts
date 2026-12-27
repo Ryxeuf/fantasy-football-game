@@ -65,6 +65,23 @@ test("Versus asynchrone : match complet et reprise sur deux navigateurs sans pr√
     await view.page.emulateMedia({ reducedMotion: "reduce" });
   }
   await alice.page.setViewportSize({ width: 390, height: 844 });
+  // Chrome Android grants permission but requires persistent notifications.
+  for (const view of views) {
+    await view.page.addInitScript(() => {
+      Object.defineProperty(window, "Notification", {
+        configurable: true,
+        value: class {
+          static permission = "granted";
+          constructor() {
+            document.documentElement.dataset.notificationAttempt = "true";
+            throw new TypeError("Illegal constructor");
+          }
+        },
+      });
+    });
+  }
+  let checkReceiver = false;
+  let checkedHandoff = false;
   let current = bGame;
   let moved = false;
   const halves = new Set<string>();
@@ -81,6 +98,7 @@ test("Versus asynchrone : match complet et reprise sur deux navigateurs sans pr√
         await expect(view.root).toHaveAttribute("data-revision", rev!);
       }
       expect(halves.size).toBe(2);
+      expect(checkedHandoff).toBe(true);
       expect(moved).toBe(true);
       return;
     }
@@ -89,7 +107,7 @@ test("Versus asynchrone : match complet et reprise sur deux navigateurs sans pr√
       const other = current === aGame ? bGame : aGame;
       await current.page.goto("about:blank");
       await other.page.goto(
-        `/play/${id}${other === bGame ? "?terrain=simple" : ""}`,
+        `/play/${id}${other === bGame && !checkReceiver ? "?terrain=simple" : ""}`,
       );
       await expect(other.root).toHaveAttribute("data-revision", rev!);
       await expect(other.root).toHaveAttribute("data-my-team-side", coach!);
@@ -129,6 +147,20 @@ test("Versus asynchrone : match complet et reprise sur deux navigateurs sans pr√
             : "Lancer l‚Äô√©v√©nement",
       );
     } else {
+      if (checkReceiver) {
+        await expect(current.root).toHaveAttribute("data-is-my-turn", "true");
+        await expect(page.locator("html")).toHaveAttribute("data-notification-attempt", "true");
+        await expect(current.gameBoard.locator("canvas")).toBeVisible();
+        const times = current.root.locator("time[datetime]");
+        await expect(times.first()).toBeVisible();
+        const stamps = await times.evaluateAll(nodes =>
+          nodes.map(node => Date.parse(node.getAttribute("datetime")!)),
+        );
+        expect(new Set(stamps).size).toBeGreaterThan(1);
+        expect(stamps.every(t => t > Date.now() - 360_000)).toBe(true);
+        checkedHandoff = true;
+        checkReceiver = false;
+      }
       halves.add((await current.root.getAttribute("data-half"))!);
       const submit = async (control: import("@playwright/test").Locator) => {
         const [response] = await Promise.all([
@@ -162,9 +194,15 @@ test("Versus asynchrone : match complet et reprise sur deux navigateurs sans pr√
         await submit(page.getByTestId("coach-end"));
       }
     }
+    const endingKickoff = phase === "kickoff-sequence" && !checkedHandoff;
     await expect(current.root).not.toHaveAttribute("data-revision", rev!, {
       timeout: 15000,
     });
+    if (endingKickoff && (await current.preMatchPhase()) !== "kickoff-sequence") {
+      await expect(current.root).toHaveAttribute("data-is-my-turn", "false");
+      await expect(page.getByText(/En attente de l.adversaire/).first()).toBeVisible();
+      checkReceiver = true;
+    }
   }
   throw new Error("Match non termin√©");
 });

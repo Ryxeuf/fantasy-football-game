@@ -1,4 +1,4 @@
-import { rollSequence } from "../services/roll-sequence";
+import { logTimes, rollSequence } from "../services/roll-sequence";
 import { Router } from "express";
 import type { Response } from "express";
 import { prisma } from "../prisma";
@@ -237,10 +237,10 @@ router.get("/:id/sequence", authUser, async (req: AuthenticatedRequest, res: Res
   try {
     const match = await prisma.match.findFirst({
       where: { id: req.params.id, players: { some: { id: req.user!.id } } },
-      select: { seed: true, turns: { orderBy: [{number:"asc"}, {id:"asc"}], select: {id:true, payload:true} } },
+      select: { seed: true, turns: { orderBy: [{number:"asc"}, {id:"asc"}], select: {id:true, payload:true, createdAt:true} } },
     });
     if (!match) { sendError(res,"Partie inaccessible",404); return; }
-    sendSuccess(res,{steps:rollSequence(match.turns, match.seed)});
+    sendSuccess(res,{steps:rollSequence(match.turns, match.seed), logTimes:logTimes(match.turns)});
   } catch (error) {
     serverLog.error("Lecture des jets impossible", error);
     sendError(res,"Journal indisponible",500);

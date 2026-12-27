@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { makeRNG } from "@bb/game-engine";
-import { rollSequence } from "./roll-sequence";
+import { logTimes, rollSequence } from "./roll-sequence";
 const state = {
   players: [{ id: "p", team: "B", name: "Gus", number: 3 }],
   teamNames: { teamA: "A", teamB: "B" },
@@ -64,4 +64,15 @@ describe("séquences publiques", () => {
     expect(steps).toHaveLength(1);
     expect(steps[0]?.dice.map((d) => d.value)).toEqual([5, 2]);
   });
+});
+
+it("dates repeated entries by first appearance across persisted snapshots", () => {
+  const entry = { id: "same", timestamp: 0 };
+  const times = logTimes([
+    { createdAt: new Date(1000), payload: { gameState: JSON.stringify({ gameLog: [entry] }) } },
+    { createdAt: new Date(2000), payload: { gameState: { gameLog: [entry] } } },
+    { createdAt: new Date(3000), payload: { gameState: { gameLog: [entry, entry] } } },
+  ]);
+  expect(times.map(t => t.timestamp)).toEqual([1000, 3000]);
+  expect(entry.timestamp).toBe(0);
 });

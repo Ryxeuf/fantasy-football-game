@@ -146,10 +146,12 @@ function Scene({
 export function RollTheatre({
   matchId,
   side,
+  onLogTimes,
   state,
 }: {
   matchId: string;
   side: string | null;
+  onLogTimes?: (times: { id: string; timestamp: number }[]) => void;
   state: ExtendedGameState;
 }) {
   const [steps, setSteps] = useState<Step[]>([]);
@@ -172,9 +174,10 @@ export function RollTheatre({
   useEffect(() => {
     if (!side) return;
     let active = true;
-    apiRequest<{ steps: Step[] }>(`/match/${matchId}/sequence`)
+    apiRequest<{ steps: Step[]; logTimes?: { id: string; timestamp: number }[] }>(`/match/${matchId}/sequence`)
       .then((data) => {
         if (active) {
+          onLogTimes?.(data.logTimes ?? []);
           setSteps(data.steps);
           setLoadedRevision(revision ?? 0);
           setFailed(false);
@@ -193,6 +196,7 @@ export function RollTheatre({
     state.preMatch?.phase,
     state.preMatch?.kickoffStep,
     state.gameLog?.length,
+    onLogTimes,
     retry,
   ]);
   const index = steps.findIndex((s) => s.id === cursor) + 1;

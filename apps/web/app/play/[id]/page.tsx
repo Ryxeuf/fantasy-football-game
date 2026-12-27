@@ -78,6 +78,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
     setState, setMatchStatus, setMyTeamSide, setIsMyTurn,
   } = useGameState(matchId);
 
+  const [logTimes, setLogTimes] = useState<{ id: string; timestamp: number }[]>([]);
   const [showDicePopup, setShowDicePopup] = useState(false);
   const [currentAction, setCurrentAction] = useState<
     | "MOVE"
@@ -508,7 +509,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
           {matchMode !== "async" && state.half > 0 && isMyTurn && !state.preMatch && <button className="rounded bg-amber-400 px-3 py-2 font-bold text-slate-950" disabled={moveSubmitting} onClick={handleEndTurn}>Fin du tour</button>}
         </div>
       </header>
-      <RollTheatre matchId={matchId} side={myTeamSide} state={state as ExtendedGameState} />
+      <RollTheatre onLogTimes={setLogTimes} matchId={matchId} side={myTeamSide} state={state as ExtendedGameState} />
       {isActiveMatch && matchMode !== "async" && matchMode !== null && (
         <ForfeitWarning
           opponentDisconnected={opponentDisconnected}
@@ -659,7 +660,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
 
           </div>
           {/* Match log + post-match SPP (S26.0w — extracted) */}
-          {!simple && <MatchLogAndSpp
+          {!simple && <MatchLogAndSpp logTimes={logTimes}
             state={state as ExtendedGameState}
             teamNameA={teamNameA}
             teamNameB={teamNameB}

@@ -66,7 +66,11 @@ export function useTurnNotification({
   // Request browser notification permission on mount
   useEffect(() => {
     if ("Notification" in window && Notification.permission === "default") {
-      Notification.requestPermission();
+      try {
+        void Notification.requestPermission()?.catch(() => undefined);
+      } catch {
+        // Some embedded browsers expose the API but reject permission requests.
+      }
     }
   }, []);
 
@@ -87,10 +91,15 @@ export function useTurnNotification({
 
       // Browser notification
       if ("Notification" in window && Notification.permission === "granted") {
-        new Notification("Nuffle Arena", {
-          body: "C'est votre tour de jouer !",
-          icon: "/favicon.ico",
-        });
+        try {
+          new Notification("Nuffle Arena", {
+            body: "C'est votre tour de jouer !",
+            icon: "/favicon.ico",
+          });
+        } catch {
+          // Android Chrome can grant permission but forbid the constructor.
+          // Keep the in-app toast, title and sound available.
+        }
       }
 
       // Audio chime
