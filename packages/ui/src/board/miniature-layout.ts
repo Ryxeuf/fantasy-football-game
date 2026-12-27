@@ -1,3 +1,5 @@
+import { resolveTabletopMiniatureFrame } from "@bb/game-engine";
+
 /** Width-only sizing: mobile browser chrome must never change pitch scale. */
 export function getBoardCellSize(containerWidth: number, columns: number, preferred: number): number {
   return Math.max(1, Math.min(Math.floor(containerWidth / Math.max(1, columns)), preferred));
@@ -5,6 +7,8 @@ export function getBoardCellSize(containerWidth: number, columns: number, prefer
 
 /** Human roster positions are stored as French/English display names or slugs. */
 export function getHumanMiniatureFrame(position: string): string | undefined {
+  const exact = resolveTabletopMiniatureFrame("human", position);
+  if (exact) return exact;
   const role = position.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[_-]/g, " ");
   if (/halfling|star player|champion/.test(role)) return undefined;
   if (/\bogre\b/.test(role)) return "ogre";

@@ -9,11 +9,11 @@ describe("tabletop miniature layout", () => {
     expect(getBoardCellSize(900, 15, 40)).toBe(40);
     expect(getBoardCellSize(10, 15, 40)).toBe(1);
   });
-  it.each([["human_trois_quart","lineman"],["Human Lineman","lineman"],["Lanceur","thrower"],["Receveur","catcher"],["Blitzer","blitzer"],["Ogre","ogre"]])("maps %s to %s", (position, frame) => {
+  it.each([["human_trois_quart","lineman"],["Human Lineman","lineman"],["Lanceur","thrower"],["Receveur","catcher"],["Blitzer","blitzer"],["Ogre","ogre"],["human_halfling_hopeful","halfling_hopeful"],["human_aspirant_halfling","halfling_hopeful"],["Aspirant Halfling","halfling_hopeful"],["Halfling Hopeful","halfling_hopeful"]])("maps %s to %s", (position, frame) => {
     expect(getHumanMiniatureFrame(position)).toBe(frame);
   });
   it("keeps unavailable positions on the fallback path", () => {
-    expect(getHumanMiniatureFrame("Aspirant Halfling")).toBeUndefined();
+    expect(getHumanMiniatureFrame("Halfling Star Player")).toBeUndefined();
     expect(getHumanMiniatureFrame("unknown")).toBeUndefined();
   });
   it("distinguishes standing, legacy prone and actually stunned players", () => {
