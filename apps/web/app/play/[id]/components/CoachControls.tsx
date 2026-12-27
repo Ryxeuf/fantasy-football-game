@@ -1,4 +1,5 @@
 import {
+  canPlayerContinueMoving,
   placePlayerInSetup,
   countTackleZonesAt,
   type ExtendedGameState,
@@ -64,9 +65,12 @@ export function CoachControls({
   const players = state.players.filter(
     (p) => p.team === state.currentPlayer && p.pos.x >= 0,
   );
-  const player = players.find((p) => p.id === state.selectedPlayerId);
+  const player = players.find((p) => p.id === state.selectedPlayerId && !state.isTurnover && (!state.playerActions?.[p.id] || canPlayerContinueMoving(state, p.id)));
+  const declare = player && !state.playerActions?.[player.id] && player.skills?.includes("bone-head") &&
+    moves.some(m => m.type === "MOVE" && m.playerId === player.id);
   const available = moves.filter(
     (m) =>
+      !(declare && m.type === "MOVE") &&
       "playerId" in m &&
       m.playerId === player?.id &&
       Object.prototype.hasOwnProperty.call(labels, m.type),
@@ -148,6 +152,12 @@ export function CoachControls({
         ))}
       </div>
       <div className="flex max-h-32 flex-wrap gap-1 overflow-y-auto">
+        {declare && player && (
+          <button className={button} disabled={busy}
+            onClick={() => void play({ type: "DECLARE_MOVE", playerId: player.id })}>
+            Déplacement · Cerveau lent (2+)
+          </button>
+        )}
         {available.map((m, i) => (
           <button
             key={i}

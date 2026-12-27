@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import { setup, type ExtendedGameState, type Move } from "@bb/game-engine";
-import { actingCoach, resolveAsync } from "./async-resolution";
+import { setup, applyMove, getLegalMoves, type ExtendedGameState, type Move } from "@bb/game-engine";
+import { actingCoach, resolveAsync, finishTurnover } from "./async-resolution";
 
 describe("Reprise asynchrone Frénésie / Stabilité", () => {
   it.each(["season_2", "season_3"] as const)(
@@ -73,4 +73,43 @@ describe("Reprise asynchrone Frénésie / Stabilité", () => {
       expect(rng).toHaveBeenCalledTimes(2);
     },
   );
+});
+
+it("hands the turn to B after the attacking Halfling falls", () => {
+  const state = setup() as ExtendedGameState;
+  state.ball = { x: 4, y: 3 };
+  state.players = [state.players[0], state.players[2]].map((p, i) => ({
+    ...p, skills: [], st: 3, pos: { x: 10 + i, y: 7 },
+  }));
+  const rng = vi.fn(() => 0.01);
+  const result = resolveAsync(state, { type: "BLOCK", playerId: "A1", targetId: "B1" }, "A", rng, 1, 1, null);
+  const next = finishTurnover(result.state, rng);
+  expect(actingCoach(next)).toBe("B");
+  expect(next.isTurnover).toBe(false);
+  expect(next.selectedPlayerId).toBeFalsy();
+  expect(finishTurnover(next, rng)).toBe(next);
+});
+
+it.each([0.01, 0.6])("rolls Bone Head before movement exactly once (%s)", value => {
+  const state = setup();
+  const ogre = state.players[0];
+  ogre.skills = ["bone-head"];
+  const rng = vi.fn(() => value);
+  const declare = { type: "DECLARE_MOVE", playerId: ogre.id } as const;
+  const next = applyMove(state, declare, rng);
+  expect(rng).toHaveBeenCalledTimes(1);
+  expect(next.players[0].pos).toEqual(ogre.pos);
+  expect(next.currentPlayer).toBe("A");
+  expect(next.isTurnover).toBeFalsy();
+  const saved = JSON.parse(JSON.stringify(next));
+  expect(applyMove(saved, declare, rng)).toBe(saved);
+  const move = getLegalMoves(saved).find(m => m.type === "MOVE" && m.playerId === ogre.id);
+  if (value < 0.1) expect(move).toBeUndefined();
+  else {
+    expect(move).toBeDefined();
+    const moved = applyMove(saved, move!, rng);
+    expect(moved.gameLog.filter(l => l.message.includes("Cerveau Lent"))).toHaveLength(1);
+    expect(moved.players[0].pos).not.toEqual(ogre.pos);
+  }
+  expect(rng).toHaveBeenCalledTimes(1);
 });

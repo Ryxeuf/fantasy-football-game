@@ -209,7 +209,7 @@ export function handleRerollChoose(
     // meme fonction de seuil que le jet original (gfiTargetFromWeather).
     const weatherMods = getWeatherModifiers(newState.weatherCondition);
     const gfiTarget = 2 - weatherMods.gfiModifier;
-    const gfiRoll = Math.floor(rng() * 6) + 1;
+    const gfiRoll = rollDie(rng, 6, 'rush');
     const gfiSuccess = gfiRoll >= gfiTarget;
     const logEntry = createLogEntry(
       'dice',

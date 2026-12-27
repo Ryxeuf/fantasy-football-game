@@ -57,7 +57,7 @@ export function checkBoneHead(
   }
 
   // Roll D6: succeed on 2+
-  const roll = Math.floor(rng() * 6) + 1;
+  const roll = rollDie(rng, 6, 'bone-head', player.id);
   const success = roll >= 2;
 
   const rollLog = createLogEntry(
@@ -155,7 +155,7 @@ export function checkReallyStupid(
   const targetNumber = hasHelper ? 2 : 4;
 
   // Roll D6
-  const roll = Math.floor(rng() * 6) + 1;
+  const roll = rollDie(rng, 6, 'really-stupid', player.id);
   const success = roll >= targetNumber;
 
   const rollLog = createLogEntry(
@@ -226,7 +226,7 @@ export function checkWildAnimal(
   }
 
   // Roll D6
-  const roll = Math.floor(rng() * 6) + 1;
+  const roll = rollDie(rng, 6, 'wild-animal', player.id);
   // +2 modifier for Block or Blitz actions
   const isBlockOrBlitz = moveType === 'BLOCK' || moveType === 'BLITZ';
   const modifier = isBlockOrBlitz ? 2 : 0;
@@ -457,7 +457,7 @@ export function checkAnimalSavagery(
     return { passed: true, newState: state };
   }
 
-  const roll = Math.floor(rng() * 6) + 1;
+  const roll = rollDie(rng, 6, 'animal-savagery', player.id);
   const success = roll >= 2;
 
   const rollLog = createLogEntry(
@@ -511,7 +511,7 @@ export function checkAnimalSavagery(
   const target = standingTeammates[targetIndex];
 
   // Perform forced 1-die block against teammate
-  const blockRoll = Math.floor(rng() * 6) + 1;
+  const blockRoll = rollDie(rng, 6, 'block', player.id);
   const blockResult = blockResultFromRoll(blockRoll);
 
   const lashLog = createLogEntry(
@@ -609,7 +609,7 @@ export function checkBloodlust(
   // 2+/3+/4+). Aucun modificateur Block/Blitz n'existe dans la regle.
   // Avant le fix, on ajoutait +1 si BLOCK/BLITZ — modificateur invente
   // qui rendait Bloodlust trop facile pour les Vampires qui blitzent.
-  const roll = Math.floor(rng() * 6) + 1;
+  const roll = rollDie(rng, 6, 'bloodlust', player.id);
   // Natural 1 always fails (BB2020 standard).
   const success = roll !== 1 && roll >= targetNumber;
 
@@ -681,7 +681,7 @@ export function checkTakeRoot(
   }
 
   // Roll D6: succeed on 2+
-  const roll = Math.floor(rng() * 6) + 1;
+  const roll = rollDie(rng, 6, 'take-root', player.id);
   const success = roll >= 2;
 
   const rollLog = createLogEntry(
@@ -758,7 +758,7 @@ export function checkAlwaysHungry(
   }
 
   // Roll D6: succeed on 2+
-  const hungerRoll = Math.floor(rng() * 6) + 1;
+  const hungerRoll = rollDie(rng, 6, 'always-hungry', thrower.id);
   const success = hungerRoll >= 2;
 
   const rollLog = createLogEntry(
@@ -791,7 +791,7 @@ export function checkAlwaysHungry(
     gameLog: [...newState.gameLog, attemptLog],
   };
 
-  const eatRoll = Math.floor(rng() * 6) + 1;
+  const eatRoll = rollDie(rng, 6, 'always-hungry', thrower.id);
   const eaten = eatRoll === 1;
 
   const eatLog = createLogEntry(

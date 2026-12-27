@@ -1,5 +1,5 @@
 import { recordDice } from "./roll-sequence";
-import { actingCoach, resolveAsync } from "./async-resolution";
+import { actingCoach, finishTurnover, resolveAsync } from "./async-resolution";
 import { prisma } from "../prisma";
 import { applyMove, makeRNG, isMatchEnded } from "@bb/game-engine";
 import type { Move, ExtendedGameState } from "@bb/game-engine";
@@ -190,6 +190,7 @@ export async function processMove(
         } else {
           newState = applyMove(gameState, move, rng) as ExtendedGameState;
         }
+        if (match.mode === "async") newState = finishTurnover(newState, rng);
       } catch (e: unknown) {
         const message = e instanceof Error ? e.message : "Erreur moteur de jeu";
         return { success: false, error: message, code: "ENGINE_ERROR" };

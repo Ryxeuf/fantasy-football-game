@@ -1,3 +1,4 @@
+import { rollDie } from '../utils/dice';
 /**
  * Gestion de l'état du jeu pour Blood Bowl
  * Gère les tours, les mi-temps, les actions des joueurs et les compteurs
@@ -825,13 +826,13 @@ function calculateMatchResult(state: GameState, rng: RNG): {
     const loserKey = winner === 'A' ? 'teamB' : 'teamA';
 
     // Gagnant : D6, si >= dedicatedFans → +1
-    const winnerRoll = Math.floor(rng() * 6) + 1;
+    const winnerRoll = rollDie(rng, 6, 'fans-win');
     if (winnerRoll >= state.dedicatedFans[winnerKey]) {
       dedicatedFansChange[winnerKey] = 1;
     }
 
     // Perdant : D6, si < dedicatedFans → -1 (mais pas en dessous de 1)
-    const loserRoll = Math.floor(rng() * 6) + 1;
+    const loserRoll = rollDie(rng, 6, 'fans-loss');
     if (loserRoll < state.dedicatedFans[loserKey] && state.dedicatedFans[loserKey] > 1) {
       dedicatedFansChange[loserKey] = -1;
     }
@@ -872,7 +873,7 @@ function recoverKOPlayers(state: GameState, rng: RNG): GameState {
       const stillKOIds: string[] = [];
 
       for (const playerId of koZone.players) {
-        const roll = Math.floor(rng() * 6) + 1;
+        const roll = rollDie(rng, 6, 'recovery', playerId);
         if (roll >= recoveryThreshold) {
           recoveredIds.push(playerId);
         } else {

@@ -1,5 +1,6 @@
 import {
   applyMove,
+  getLegalMoves,
   startBlockInjuryResolution,
   startDodgeResolution,
   resumeBlockResolution,
@@ -104,4 +105,13 @@ export function resolveAsync(
     };
   }
   throw new Error("Résolution refusée : " + result.code);
+}
+
+// Commit the handoff in the same revision, after any outstanding decision.
+export function finishTurnover(state: ExtendedGameState, rng: Input[2]) {
+  if (!state.isTurnover || state.gamePhase === "ended" ||
+      ("asyncDecision" in state && state.asyncDecision)) return state;
+  const moves = getLegalMoves(state);
+  if (moves.length !== 1 || moves[0].type !== "END_TURN") return state;
+  return applyMove(state, { type: "END_TURN" }, rng) as ExtendedGameState;
 }

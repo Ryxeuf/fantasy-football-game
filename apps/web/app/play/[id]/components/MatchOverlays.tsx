@@ -103,7 +103,7 @@ export function MatchOverlays({
               setThrowTeamMateThrownId(null);
               setCurrentAction(a);
             }}
-            onClose={() => setCurrentAction("MOVE")}
+            onClose={() => setState(s => s ? { ...s, selectedPlayerId: null } : s)}
           />
         )}
       {currentAction === "THROW_TEAM_MATE" && state.selectedPlayerId && (

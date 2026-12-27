@@ -96,6 +96,7 @@ export function applyWeatherDriveEffects(
 
   // D3 joueurs aléatoires de chaque équipe en réserves
   const d3 = Math.floor(rng() * 3) + 1;
+  rng.observeDie?.(d3, 3, 'weather-reserves');
   const newState = { ...state, players: [...state.players] };
 
   for (const team of ['A', 'B'] as const) {

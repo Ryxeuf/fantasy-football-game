@@ -1,3 +1,4 @@
+import { rollDie } from '../utils/dice';
 /**
  * S27.8.6 — Sous-handlers de mouvement extraits de `actions.ts`.
  *
@@ -214,7 +215,7 @@ export function handleDodgeRoll(
     // Blizzard / Neige forte via `gfiTargetFromWeather`).
     if (isDodgeGFI) {
       const gfiTarget = gfiTargetFromWeather(state);
-      let gfiRoll = Math.floor(rng() * 6) + 1;
+      let gfiRoll = rollDie(rng, 6, 'rush', player.id);
       let gfiSuccess = gfiRoll >= gfiTarget;
 
       // Sure Feet auto-reroll (via skill registry)
@@ -226,7 +227,7 @@ export function handleDodgeRoll(
           player.team,
         );
         next.gameLog = [...next.gameLog, sfLog];
-        gfiRoll = Math.floor(rng() * 6) + 1;
+        gfiRoll = rollDie(rng, 6, 'rush', player.id);
         gfiSuccess = gfiRoll >= gfiTarget;
       }
 
@@ -343,7 +344,7 @@ export function handleNormalMove(
 
     // Jet de GFI : 2+ par défaut, 3+ en Blizzard / Neige forte.
     const gfiTarget = gfiTargetFromWeather(state);
-    let gfiRoll = Math.floor(rng() * 6) + 1;
+    let gfiRoll = rollDie(rng, 6, 'rush', player.id);
     let gfiSuccess = gfiRoll >= gfiTarget;
 
     // Sure Feet : relance automatique du GFI rate (via skill registry)
@@ -355,7 +356,7 @@ export function handleNormalMove(
         player.team,
       );
       next.gameLog = [...next.gameLog, rerollLog];
-      gfiRoll = Math.floor(rng() * 6) + 1;
+      gfiRoll = rollDie(rng, 6, 'rush', player.id);
       gfiSuccess = gfiRoll >= gfiTarget;
     }
 
