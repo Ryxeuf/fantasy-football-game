@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { highlights } from "./highlights";
+import { useMemo, useEffect, useState, useCallback } from "react";
 import { useParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { buildReplayFrames, type ReplayFrame, type ReplayTurnPayload } from "@bb/game-engine";
@@ -49,6 +50,10 @@ export default function ReplayPage() {
   const params = useParams();
   const matchId = params?.id as string;
 
+  return <MatchReplay key={matchId} matchId={matchId} />;
+}
+
+function MatchReplay({ matchId }: { matchId: string }) {
   const [replayData, setReplayData] = useState<ReplayResponse | null>(null);
   const [frames, setFrames] = useState<ReplayFrame[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -77,6 +82,7 @@ export default function ReplayPage() {
   }, [matchId]);
 
   const controls = useReplayControls(frames);
+  const markers = useMemo(() => highlights(frames), [frames]);
   const currentState = controls.currentFrame?.gameState ?? null;
 
   const handleSpeedChange = useCallback(
@@ -156,6 +162,23 @@ export default function ReplayPage() {
           </div>
         )}
 
+        <label className="mb-3 block text-sm font-bold">
+          Temps forts
+          <select className="mt-1 block min-h-11 w-full rounded-lg bg-gray-800 px-3"
+            value=""
+            onChange={(event) => {
+              if (!event.target.value) return;
+              controls.pause();
+              controls.goToFrame(Number(event.target.value));
+            }}>
+            <option value="" disabled>Aller à un tour, un score ou un turnover</option>
+            {markers.map((marker) => (
+              <option key={marker.index} value={marker.index}>
+                {marker.index + 1} · {marker.label}
+              </option>
+            ))}
+          </select>
+        </label>
         {/* Board */}
         <div className="mb-4">
           <GameBoardWithDugouts state={currentState} />
@@ -216,6 +239,7 @@ export default function ReplayPage() {
             {/* Progress bar */}
             <div className="flex-1 min-w-48">
               <input
+                aria-label="Position dans le replay"
                 type="range"
                 min={0}
                 max={controls.totalFrames - 1}
@@ -256,7 +280,7 @@ export default function ReplayPage() {
         </div>
 
         {/* Game Log */}
-        {currentState && currentState.gameLog.length > 0 && (
+        {currentState && currentState.gameLog?.length > 0 && (
           <GameLog logEntries={currentState.gameLog} maxEntries={20} />
         )}
       </div>
