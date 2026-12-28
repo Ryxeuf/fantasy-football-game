@@ -79,3 +79,17 @@ it("rolls back a failed event write with the entitlement", () => {
     expect(shop.history("a")).toHaveLength(1);
   } finally { db.close(); }
 });
+
+it("requires a fresh order after repricing and rejects a second active order", () => {
+  const { db, shop } = fixture();
+  try {
+    shop.order("a","first","blue",250,1);
+    expect(() => shop.order("a","second","blue",250,1)).toThrow("UNIQUE");
+    db.exec("UPDATE SandboxOffer SET version=2, cents=300 WHERE theme='blue'");
+    expect(() => shop.simulate("a","first","confirm")).toThrow("offer-changed");
+    expect(shop.simulate("a","first","refund")).toBe("cancelled");
+    expect(shop.order("a","second","blue",300,2)).toBe("pending");
+    expect(shop.simulate("a","second","confirm")).toBe("confirmed");
+    expect(shop.history("a").map((event) => event.cents)).toEqual([250,250,300,300]);
+  } finally { db.close(); }
+});
