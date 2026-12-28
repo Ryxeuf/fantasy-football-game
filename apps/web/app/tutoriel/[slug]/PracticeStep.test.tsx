@@ -30,3 +30,11 @@ it("keeps the first match link closed without the flag provider", () => {
   expect(view.container.querySelector("a")).toBeNull();
   view.unmount();
 });
+
+it("supports the English pickup drill without starting a game", () => {
+  const view = render(<PracticeStep id="pickup" fr={false} />);
+  const ui = within(view.container);
+  fireEvent.click(ui.getByText("Turnover"));
+  expect(ui.getByRole("status").textContent).toContain("ball bounces");
+  view.unmount();
+});
