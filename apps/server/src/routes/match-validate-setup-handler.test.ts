@@ -149,7 +149,7 @@ describe('placement de reprise avec moteur réel', () => {
       { number: 2, payload: { type: 'validate-setup', gameState: first } },
       { number: 30, payload: { type: 'gameplay-move', gameState: halftime } },
     ];
-    mockPrisma.match.findUnique.mockResolvedValue({ id: 'm1', status: 'active', turns });
+    mockPrisma.match.findUnique.mockResolvedValue({ id: 'm1', status: 'active', mode: 'async', turns });
     mockPrisma.teamSelection.findMany.mockResolvedValue([{ userId: 'user-1' }, { userId: 'user-2' }]);
     mockPrisma.$transaction.mockImplementation((fn) => fn(mockPrisma));
     mockPrisma.match.updateMany.mockResolvedValue({ count: 1 });
@@ -171,6 +171,10 @@ describe('placement de reprise avec moteur réel', () => {
     expect(res.payload).toMatchObject({
       success: true, gameState: { half: 2, turn: 1, commandRevision: 21,
         score: { teamA: 1, teamB: 0 }, preMatch: { currentCoach: 'B' } },
+    });
+    expect(mockPrisma.match.update).toHaveBeenCalledWith({
+      where: { id: 'm1' },
+      data: { currentTurnUserId: 'user-2', currentTurnDeadline: null, lastMoveAt: expect.any(Date) },
     });
     const persisted = mockPrisma.turn.create.mock.calls[0][0].data;
     expect(persisted.number).toBe(31);

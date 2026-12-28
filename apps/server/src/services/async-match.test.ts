@@ -260,6 +260,50 @@ describe("forceEndTurnOnDeadline", () => {
     ).rejects.toMatchObject({ code: "DEADLINE_NOT_EXPIRED" });
   });
 
+  it.each([
+    { preMatch: { phase: "setup" } },
+    { preMatch: { phase: "kickoff-sequence" } },
+    { asyncDecision: { coach: "B" } },
+  ])("neutralise une ancienne échéance pendant %j", async (pending) => {
+    mocked.match.findUnique.mockResolvedValue({
+      ...baseMatch, turns: [{ number: 1, payload: { gameState: { currentPlayer: "A", ...pending } } }],
+    });
+    await expect(forceEndTurnOnDeadline("m_1", now)).rejects.toMatchObject({ code: "TURN_PAUSED" });
+    expect(prisma.match.updateMany).toHaveBeenCalledWith({
+      where: { id: "m_1", status: "active", currentTurnDeadline: baseMatch.currentTurnDeadline },
+      data: { currentTurnDeadline: null },
+    });
+    expect(mockedApplyMove).not.toHaveBeenCalled();
+    expect(mocked.turn.create).not.toHaveBeenCalled();
+  });
+
+  it("préserve le nouveau délai si le coup d’envoi a fini avant le verrou", async () => {
+    mocked.match.findUnique.mockResolvedValue({
+      ...baseMatch, turns: [{ number: 1, payload: { gameState: {
+        currentPlayer: "A", preMatch: { phase: "kickoff-sequence" },
+      } } }],
+    });
+    vi.mocked(prisma.turn.findFirst).mockResolvedValueOnce({ number: 2 } as never);
+    await expect(forceEndTurnOnDeadline("m_1", now)).rejects.toMatchObject({ code: "TURN_PAUSED" });
+    expect(prisma.match.updateMany).toHaveBeenCalledTimes(1);
+    expect(prisma.match.updateMany).toHaveBeenCalledWith({
+      where: { id: "m_1", status: "active" }, data: { status: "active" },
+    });
+    expect(mocked.turn.create).not.toHaveBeenCalled();
+  });
+
+  it("suspend le délai si l’expiration déclenche la mi-temps", async () => {
+    mocked.match.findUnique.mockResolvedValue(baseMatch);
+    mockedApplyMove.mockReturnValue({
+      currentPlayer: "B", preMatch: { phase: "setup" },
+    } as never);
+    mockedIsMatchEnded.mockReturnValue(false);
+    mocked.teamSelection.findMany.mockResolvedValue([{ userId: "u_a" }, { userId: "u_b" }]);
+    const out = await forceEndTurnOnDeadline("m_1", now);
+    expect(out).toMatchObject({ nextUserId: "u_b", newDeadline: null, matchEnded: false });
+    expect(mocked.turn.create).toHaveBeenCalledTimes(1);
+  });
+
   it("apply END_TURN, persist Turn forced, update deadline + currentTurnUserId", async () => {
     mocked.match.findUnique.mockResolvedValue(baseMatch as never);
     mockedApplyMove.mockReturnValue({
