@@ -1,0 +1,90 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { routeMotion } from "./route-motion";
+
+const origin = { x: 1, y: 2 };
+const steps = [
+  { x: 2, y: 2 },
+  { x: 2, y: 3 },
+  { x: 3, y: 4 },
+];
+function play(path: Parameters<typeof routeMotion>[2] = steps) {
+  let now = 0;
+  let callback: FrameRequestCallback | undefined;
+  vi.spyOn(performance, "now").mockImplementation(() => now);
+  vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => {
+    callback = fn;
+    return 1;
+  });
+  vi.stubGlobal("cancelAnimationFrame", () => {
+    callback = undefined;
+  });
+  const done = vi.fn();
+  const motion = routeMotion("A", origin, path, done);
+  const advance = (duration: number) => {
+    for (let delay = duration; delay > 0; delay -= 5) {
+      now += Math.min(delay, 5);
+      const frame = callback;
+      callback = undefined;
+      frame?.(now);
+    }
+    return motion.getSnapshot();
+  };
+  return { advance, done, motion };
+}
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+it("part avant la réponse et ne coupe pas le virage même si la confirmation arrive tôt", () => {
+  const { motion, advance, done } = play();
+  const first = advance(80);
+  expect(first.x).toBeGreaterThan(1);
+  expect(first.x).toBeLessThan(2);
+  expect(first.y).toBe(2);
+  motion.finish(steps[2], 3);
+  expect(advance(105)).toMatchObject(steps[0]);
+  expect(advance(95).x).toBe(2);
+  expect(advance(90)).toMatchObject(steps[1]);
+  expect(advance(300)).toMatchObject(steps[2]);
+  expect(done).toHaveBeenCalledOnce();
+});
+
+it("attend le résultat sur la première case risquée puis reprend sans rejouer le départ", () => {
+  const { motion, advance, done } = play([
+    { ...steps[0], rolls: [{ kind: "Esquive", target: 3 }] },
+    ...steps.slice(1),
+  ]);
+  expect(advance(1200)).toMatchObject(steps[0]);
+  expect(done).not.toHaveBeenCalled();
+  motion.finish(steps[2]);
+  expect(advance(60).y).toBeGreaterThan(2);
+  expect(advance(600)).toMatchObject(steps[2]);
+});
+it("revient par le tracé au dernier pas validé après une interruption", () => {
+  const { motion, advance } = play();
+  advance(900);
+  motion.finish(steps[0], 1);
+  expect(advance(125).x).toBe(2);
+  expect(advance(200)).toMatchObject(steps[0]);
+});
+it("annule une anticipation refusée même à mi-chemin", () => {
+  const { motion, advance, done } = play();
+  const p = advance(90);
+  motion.finish();
+  expect(advance(20).x).toBeLessThan(p.x);
+  expect(advance(200)).toMatchObject(origin);
+  expect(done).toHaveBeenCalledOnce();
+});
+it("corrige depuis la position visible et arrête les mises à jour au démontage", () => {
+  const { motion, advance, done } = play();
+  const p = advance(70);
+  motion.finish({ x: 1, y: 1 });
+  expect(motion.getSnapshot()).toEqual(p);
+  expect(advance(300)).toMatchObject({ x: 1, y: 1 });
+  expect(done).toHaveBeenCalledOnce();
+  const other = play();
+  other.motion.cancel();
+  expect(other.advance(200)).toMatchObject(origin);
+  expect(other.done).not.toHaveBeenCalled();
+});

@@ -35,6 +35,7 @@ import { InducementsPhaseUI } from "./components/InducementsPhaseUI";
 import { KickoffSequencePanel } from "./components/KickoffSequencePanel";
 import { PreMatchPanel } from "./components/PreMatchPanel";
 import { RouteControls } from "./components/RouteControls";
+import { useRouteMotion } from "./hooks/useRouteMotion";
 import { useMovementPlanner } from "./hooks/useMovementPlanner";
 import { BoardSection } from "./components/BoardSection";
 import { MatchLogAndSpp } from "./components/MatchLogAndSpp";
@@ -114,9 +115,23 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
   const createRNG = () => makeRNG(`ui-seed-${Date.now()}-${Math.random()}`);
 
   // Move submission uses the single WebSocket from useGameState (no duplicate connection)
-  const { submitMove, submitting: singleSubmitting, error: moveError } = useGameMoves(matchId, {
+  const {motion, start} = useRouteMotion(matchId, snapshot);
+  const { submitMove: sendMove, submitting: singleSubmitting, error: moveError } = useGameMoves(matchId, {
     wsSubmitMove,
   });
+
+  const submitMove = useCallback<typeof sendMove>(async move => {
+    if (move.type !== "MOVE" || !snapshot) return sendMove(move);
+    const finish = start(snapshot,move.playerId,[move.to]);
+    try {
+      const result = await sendMove(move);
+      finish?.(result?.success ? result.gameState : undefined);
+      return result;
+    } catch (error) {
+      finish?.();
+      throw error;
+    }
+  },[snapshot,sendMove,start]);
 
   // In-game chat
   const { messages: chatMessages, sendMessage: sendChatMessage } = useGameChat({
@@ -231,14 +246,14 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
       .map((m) => m.to);
   }, [legal, state, selected, declareMove, currentAction, started, throwTeamMateThrownId]);
   const plan = useMovementPlanner(matchId, state, movesForSelected,
-    !!(isActiveMatch && isMyTurn && !singleSubmitting && selected &&
+    !!(isActiveMatch && isMyTurn && !singleSubmitting && !motion && selected &&
       (started ? state?.playerActions?.[selected.id] === "MOVE" : currentAction === "MOVE")),
     (next, mine) => {
       setState(normalizeState(next));
       setIsMyTurn(mine);
       if (next.gamePhase === "ended") setMatchStatus("ended");
-    });
-  const moveSubmitting = singleSubmitting || plan.busy;
+    }, start);
+  const moveSubmitting = singleSubmitting || plan.busy || !!motion;
 
 
   const blockTargets = useMemo(() => {
@@ -331,7 +346,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
 
     if (extState.preMatch?.phase === "kickoff-sequence") return;
 
-    if (plan.busy) return;
+    if (plan.busy || motion) return;
     if (plan.enabled && !state.players.some(p => p.pos.x === pos.x && p.pos.y === pos.y)) {
       plan.pick(pos);
       return;
@@ -578,7 +593,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
 
   return (
     <ToastProvider>
-    {decision && <div role="dialog" aria-label="Décision en cours" className="fixed inset-x-3 bottom-5 z-[9999] mx-auto max-h-[60dvh] overflow-y-auto max-w-lg rounded-xl border border-amber-400 bg-slate-950 p-5 text-white shadow-xl">
+    {decision && !motion && <div role="dialog" aria-label="Décision en cours" className="fixed inset-x-3 bottom-5 z-[9999] mx-auto max-h-[60dvh] overflow-y-auto max-w-lg rounded-xl border border-amber-400 bg-slate-950 p-5 text-white shadow-xl">
       <p className="text-sm text-amber-300">{decision.coach === "A" ? state.teamNames.teamA : state.teamNames.teamB} · {decision.coach === myTeamSide ? "À vous de choisir" : "En attente de l’autre coach"}</p>
       <h2 className="my-2 text-lg font-bold">{prompts[decision.rule] ?? decision.rule}</h2>
       {decision.coach === myTeamSide && <div className="flex flex-wrap gap-2">
@@ -779,6 +794,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
           <div className={state.preMatch?.phase === "setup" && myTeamSide === state.preMatch.currentCoach ? "hidden lg:block" : ""}>
           <RouteControls plan={plan} />
           <BoardSection
+            motion={motion}
             path={plan.route?.steps}
             portraits={portraits}
             state={state as ExtendedGameState}
@@ -791,7 +807,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
             draggedPlayerId={draggedPlayerId}
             selectedFromReserve={selectedFromReserve}
             onPlayerClick={(playerId) => {
-              if (plan.busy) return;
+              if (plan.busy || motion) return;
               if (!state) return;
               if (decision || pendingPush) {
                 const target = state.players.find(p => p.id === playerId);
@@ -847,7 +863,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
       </div>
       {/* Match overlays: dice popup, action picker, indicator, activation bar,
           choice popups, in-game chat (S26.0x — extracted) */}
-      {!decision && <MatchOverlays
+      {!decision && !motion && <MatchOverlays
         state={state as ExtendedGameState}
         legal={legal}
         isMyTurn={isMyTurn}

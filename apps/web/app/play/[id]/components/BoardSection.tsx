@@ -11,6 +11,8 @@
  * Extrait de `play/[id]/page.tsx` dans le cadre du refactor S26.0v.
  */
 
+import { useSyncExternalStore } from "react";
+import type { RouteMotion } from "../utils/route-motion";
 import { getSkillDescription } from "../../../me/teams/skills-data";
 import { useSkillsCacheReady } from "../../../me/teams/use-skills-cache";
 import { LitePitch, PitchBoundary } from "./LitePitch";
@@ -38,7 +40,11 @@ const GameBoardWithDugouts = dynamic(
   },
 );
 
+const idle = () => () => {};
+const noPosition = () => undefined;
+
 interface BoardSectionProps {
+  motion?: RouteMotion;
   path?: MovementRoute["steps"];
   portraits?: Record<string, string>;
   state: ExtendedGameState;
@@ -57,6 +63,7 @@ interface BoardSectionProps {
 
 export function BoardSection({
   path,
+  motion,
   state,
   portraits,
   onCellClick,
@@ -72,7 +79,8 @@ export function BoardSection({
   onCellSizeChange,
 }: BoardSectionProps) {
   useSkillsCacheReady("fr", state.ruleset);
-  const lite = <LitePitch path={path} state={state} portraits={portraits}
+  const moving = useSyncExternalStore(motion?.subscribe ?? idle, motion?.getSnapshot ?? noPosition, noPosition);
+  const lite = <LitePitch moving={moving} path={path} state={state} portraits={portraits}
     resolveSkill={slug => getSkillDescription(slug, "fr", state.ruleset)} selected={selectedFromReserve ?? state.selectedPlayerId ?? null}
     targets={selectedFromReserve && state.preMatch?.phase==="setup" ? state.preMatch.legalSetupPositions : [...movesForSelected,...blockTargets]}
     cell={onCellClick} player={onPlayerClick}/>;
@@ -85,6 +93,7 @@ export function BoardSection({
       {/* Board et sidebar */}
       <div className="w-full min-w-0 flex-1 flex justify-center">
         <GameBoardWithDugouts
+          moving={moving}
           overlay={path?.length ? <svg width="100%" height="100%" viewBox={`0 0 ${state.height*10} ${state.width*10}`}>
             <polyline fill="none" stroke="#fbbf24" strokeWidth="1.5" points={path.map(p => (p.y*10+5)+","+(p.x*10+5)).join(" ")} />
             {path.map((p,i)=><g key={i} transform={`translate(${p.y*10+5} ${p.x*10+5})`}>

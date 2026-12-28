@@ -204,7 +204,29 @@ test("Versus asynchrone : match complet et reprise sur deux navigateurs sans prÃ
           await route.getByRole("button", { name: "Annuler" }).click();
           await expect(current.root).toHaveAttribute("data-revision", rev!);
           await page.getByTestId("action-MOVE").first().click();
-          await submit(route.getByRole("button", { name: "Confirmer le trajet" }));
+          // Hold the request upstream of the server: the move must already be visible.
+          const endpoint = "**/match/" + id + "/move";
+          let release!: () => void;
+          const gate = new Promise<void>(resolve => { release = resolve; });
+          const intercept = async (request: import("@playwright/test").Route) => {
+            if (request.request().method() === "POST") await gate;
+            await request.continue();
+          };
+          await page.route(endpoint, intercept);
+          const sent = page.waitForRequest(r => r.method() === "POST" &&
+            new URL(r.url()).pathname.endsWith("/match/" + id + "/move"), {timeout: 10000});
+          const completed = submit(route.getByRole("button", { name: "Confirmer le trajet" }));
+          try {
+            const piece = page.locator("[data-moving-player]").first();
+            const { x, y } = (await sent).postDataJSON().move.to;
+            await expect(piece).toHaveAttribute("data-moving-cell", x + "," + y);
+            await expect(current.root).toHaveAttribute("data-revision", rev!);
+          } finally {
+            release();
+            await completed;
+            await page.unroute(endpoint, intercept);
+          }
+          await expect(page.locator("[data-moving-player]")).toHaveCount(0);
         } else {
           await submit(page.getByRole("button", { name: "Confirmer", exact: true }));
         }

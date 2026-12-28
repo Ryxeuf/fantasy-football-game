@@ -49,6 +49,7 @@ export interface AnimatedPositions {
 export function useAnimatedPositions(
   players: Player[],
   ball: Position | undefined,
+  movingId?: string,
 ): AnimatedPositions {
   const queueRef = React.useRef(createAnimationQueue());
   const prevSnapshotRef = React.useRef<Record<string, AnimPosition>>({});
@@ -62,7 +63,8 @@ export function useAnimatedPositions(
   React.useEffect(() => {
     const snapshot = buildSnapshot(players, ball);
     const prev = prevSnapshotRef.current;
-    const diffs = diffPositions(prev, snapshot);
+    // A predicted route already drives this player. Still advance the baseline on ACK.
+    const diffs = diffPositions(prev, snapshot).filter(d => d.id !== movingId);
     prevSnapshotRef.current = snapshot;
 
     if (diffs.length === 0) return;
@@ -97,7 +99,7 @@ export function useAnimatedPositions(
       };
       rafRef.current = requestAnimationFrame(loop);
     }
-  }, [players, ball]);
+  }, [players, ball, movingId]);
 
   // Cleanup on unmount
   React.useEffect(() => {
