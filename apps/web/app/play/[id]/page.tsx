@@ -116,6 +116,11 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
 
   // Move submission uses the single WebSocket from useGameState (no duplicate connection)
   const {motion, start} = useRouteMotion(matchId, snapshot);
+  // Keep the journal on the same timeline as the animated pitch.
+  const shownRolls = useRef(rolls);
+  useEffect(() => {
+    if (!motion) shownRolls.current = rolls;
+  }, [motion, rolls]);
   const { submitMove: sendMove, submitting: singleSubmitting, error: moveError } = useGameMoves(matchId, {
     wsSubmitMove,
   });
@@ -856,8 +861,8 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
 
           </div>
           {/* Match log + post-match SPP (S26.0w — extracted) */}
-          <MatchLogAndSpp rolls={rolls} logTimes={logTimes}
-            state={state as ExtendedGameState}
+          <MatchLogAndSpp rolls={motion ? shownRolls.current : rolls} logTimes={logTimes}
+            state={motion?.before ?? state as ExtendedGameState}
             teamNameA={teamNameA}
             teamNameB={teamNameB}
           />

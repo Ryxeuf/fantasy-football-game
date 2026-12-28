@@ -46,6 +46,7 @@ export function useRouteMotion(
           }
         },
         revision(state),
+        state,
       );
       current.current = animation;
       setMotion(animation);

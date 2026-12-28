@@ -52,6 +52,7 @@ export function useAnimatedPositions(
   movingId?: string,
 ): AnimatedPositions {
   const queueRef = React.useRef(createAnimationQueue());
+  const previousMover = React.useRef<string>();
   const prevSnapshotRef = React.useRef<Record<string, AnimPosition>>({});
   const rafRef = React.useRef<number>(0);
   const lastTimeRef = React.useRef<number>(0);
@@ -63,8 +64,9 @@ export function useAnimatedPositions(
   React.useEffect(() => {
     const snapshot = buildSnapshot(players, ball);
     const prev = prevSnapshotRef.current;
-    // A predicted route already drives this player. Still advance the baseline on ACK.
-    const diffs = diffPositions(prev, snapshot).filter(d => d.id !== movingId);
+    // The final snapshot arrives as the visual cursor is removed. Do not replay its move.
+    const diffs = diffPositions(prev, snapshot).filter(d => d.id !== movingId && d.id !== previousMover.current);
+    previousMover.current = movingId;
     prevSnapshotRef.current = snapshot;
 
     if (diffs.length === 0) return;
