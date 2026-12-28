@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  getGfiCap,
+  getWeatherModifiers,
+  hasFrenzy,
   movementRoutes,
   squareKey,
   type ExtendedGameState,
@@ -77,6 +80,13 @@ export function useMovementPlanner(
     return true;
   }
   const blitz = !!(enabled && player && state?.declaredBlitzId === player.id);
+  const frenzyHint = blitz && state && player && route && draft?.opponent && hasFrenzy(player)
+    ? route.steps.length + 1 < player.pm
+      ? "Frénésie · 1 PM de plus si un second blocage est nécessaire."
+      : (player.gfiUsed ?? 0) < getGfiCap(state, player)
+        ? `Frénésie · sprint ${2 - getWeatherModifiers(state.weatherCondition).gfiModifier}+ si un second blocage est nécessaire.`
+        : "Frénésie · aucun sprint disponible pour un second blocage."
+    : undefined;
   function approach(id: string) {
     if (!blitz || !player || !state || lock.current) return false;
     const target = state.players.find((p) => p.id === id);
@@ -160,6 +170,7 @@ export function useMovementPlanner(
     blitz,
     approach,
     opponent: route ? draft?.opponent : undefined,
+    frenzyHint,
     busy,
     error,
     mode,

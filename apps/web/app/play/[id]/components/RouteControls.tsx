@@ -50,6 +50,9 @@ export function RouteControls({
                   : "Blitz · Touche un adversaire distant pour préparer ton approche."}
               </p>
             )}
+            {plan.frenzyHint && (
+              <p className="text-center text-sm text-amber-200">{plan.frenzyHint}</p>
+            )}
             {!route || !summary ? (
               <p className="mt-1 text-center text-sm">
                 {plan.mode === "manual"
@@ -62,7 +65,7 @@ export function RouteControls({
                   {route.steps.length} pas · ≈ {summary.chance} % de réussite
                 </strong>
                 <p className="text-xs text-slate-300">
-                  Estimation sans relances ni réactions
+                  Trajet seul, hors blocage, relances et réactions
                 </p>
                 {summary.tests.length ? (
                   <details className="my-1 rounded bg-slate-800">
@@ -86,7 +89,7 @@ export function RouteControls({
                     </ol>
                   </details>
                 ) : (
-                  <p>Aucun jet prévu</p>
+                  <p>Aucun jet de déplacement prévu</p>
                 )}
                 <div className="mt-2 grid grid-cols-2 gap-1 sm:flex sm:justify-center">
                   <button className={button} onClick={plan.undo}>
