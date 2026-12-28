@@ -121,6 +121,14 @@ describe("GAME-01 — commandes asynchrones", () => {
     expect(mocks.settled).not.toHaveBeenCalled();
   });
 
+  it("conserve le règlement de ligue sur une fin de match humain", async () => {
+    Object.assign(saved, { leagueSeasonId: "season", aiOpponent: false });
+    mocks.apply.mockReturnValue({ ...state, gamePhase: "ended", players: [] });
+    expect((await processMove("m", "alice", move, command)).success).toBe(true);
+    expect(mocks.settled).toHaveBeenCalledTimes(1);
+    expect(mocks.ended).toHaveBeenCalledTimes(1);
+  });
+
   it("réserve la réponse au défenseur et recharge le journal sans retirer les dés", async () => {
     const decision = { id: "d", coach: "B", options: [{ id: "push" }] };
     const journal = [{ kind: "die", value: 4 }];
