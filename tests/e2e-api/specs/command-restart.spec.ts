@@ -19,15 +19,15 @@ it("returns the original async receipt in a new server process", () => {
   try {
     execFileSync("pnpm", ["exec", "prisma", "db", "push", "--schema",
       "prisma/sqlite/schema.prisma", "--skip-generate"], options);
-    const run = (phase: string) => {
+    const run = (phase: string, winner = "") => {
       const stdout = execFileSync(process.execPath, ["--import", "tsx",
-        "scripts/test-command-restart.mts", phase], options);
+        "scripts/test-command-restart.mts", phase, winner], options);
       const line = stdout.split("\n").find((s) => s.startsWith("RECEIPT="));
       if (!line) throw new Error("Missing command receipt");
       return JSON.parse(line.slice("RECEIPT=".length));
     };
     const first = run("first");
-    expect(run("retry")).toEqual(first);
+    expect(run("retry", first.winner)).toEqual(first);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -40,20 +40,33 @@ try {
       headers: { authorization: "Bearer " + auth, "content-type": "application/json" },
       body: JSON.stringify({ move: { type }, requestId, expectedRevision: 0 }),
     });
-  const response = await send("r1");
+  // Two distinct commands compete for the same revision. Either can win.
+  const ids = ["r1", "r2"];
+  let winner = process.argv[3];
+  let response: Response;
+  if (first) {
+    const attempts = await Promise.all(ids.map((id) => send(id)));
+    assert.deepEqual(attempts.map((r) => r.status).sort(), [200, 409]);
+    const accepted = attempts.findIndex((r) => r.status === 200);
+    winner = ids[accepted];
+    response = attempts[accepted];
+  } else {
+    assert(ids.includes(winner));
+    response = await send(winner);
+  }
   const result = await response.json();
   assert.equal(response.status, 200, JSON.stringify(result));
   assert.equal(result.data.gameState.commandRevision, 1);
   assert.equal(result.data.moveCount, 1);
   if (!first) {
-    assert.equal((await send("r1", "END_PLAYER_TURN")).status, 409);
-    assert.equal((await send("r2")).status, 409);
+    assert.equal((await send(winner, "END_PLAYER_TURN")).status, 409);
+    assert.equal((await send(winner === "r1" ? "r2" : "r1")).status, 409);
     const bob = jwt.sign({ sub: "bob" }, JWT_SECRET, { expiresIn: "1m" });
     // A request ID shared by two coaches must not expose Alice's receipt.
-    assert.equal((await send("r1", "END_TURN", bob)).status, 409);
+    assert.equal((await send(winner, "END_TURN", bob)).status, 409);
   }
   assert.equal(await prisma.turn.count({ where: { matchId: "fixture" } }), 2);
-  console.log("RECEIPT=" + JSON.stringify(result.data));
+  console.log("RECEIPT=" + JSON.stringify({ winner, data: result.data }));
 } finally {
   server.close();
   await prisma.$disconnect();
