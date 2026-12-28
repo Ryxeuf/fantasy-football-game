@@ -1,0 +1,3 @@
+- [x] 1.1 Vérifier disponibilité, prix et version dans la transaction.
+- [x] 1.2 Tester historique, équipement, doublons et remboursements sur SQLite.
+- [ ] 2.1 Vérifier CI et Playwright avant intégration.
