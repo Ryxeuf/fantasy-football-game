@@ -53,8 +53,11 @@ function isRevision(value: unknown): value is number {
 function isCommand(value: unknown): value is ResolutionStart['command'] {
   if (!isRecord(value) || !isId(value.playerId)) return false;
   return (
-    (value.type === 'MOVE' && isPosition(value.to)) ||
-    (value.type === 'BLOCK' && isId(value.targetId))
+    ((value.type === 'MOVE' || value.type === 'LEAP') && isPosition(value.to)) ||
+    ((value.type === 'BLOCK' || value.type === 'PASS') && isId(value.targetId)) ||
+    ((value.type === 'DECLARE_MOVE' || value.type === 'STAND_UP') &&
+      (value.blitz === undefined || typeof value.blitz === 'boolean') &&
+      (value.secureBall === undefined || typeof value.secureBall === 'boolean'))
   );
 }
 
@@ -358,3 +361,4 @@ export function resumeResolution(
     return run({ ...replay, journal }, runner);
   });
 }
+

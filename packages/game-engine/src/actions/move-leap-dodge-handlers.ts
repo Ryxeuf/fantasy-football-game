@@ -16,6 +16,7 @@
 
 import { GameState, Move, Player, Position, RNG } from '../core/types';
 import { cloneGameState } from '../core/clone-state';
+import { tryActionPro } from '../skills/action-pro';
 import { hasSkill } from '../skills/skill-effects';
 import { getDodgeSkillModifiers } from '../skills/skill-bridge';
 import {
@@ -80,9 +81,13 @@ export function handleLeap(
   const modifiers = getLeapModifier(player);
 
   // Jet d'Agilité pour le saut
-  const leapResult = performLeapRoll(player, rng, modifiers);
+  const first = performLeapRoll(player, rng, modifiers);
+  const attempt = first.success ? { state: newState, result: first } :
+    tryActionPro(newState, player, rng, 'leap', first, first.diceRoll, first.targetNumber,
+      () => performLeapRoll(player, rng, modifiers));
+  const leapResult = attempt.result;
 
-  let next = cloneGameState(newState);
+  let next = cloneGameState(attempt.state);
   next.lastDiceResult = leapResult;
 
   const leapLogEntry = createLogEntry(
@@ -318,3 +323,4 @@ export function handleDodge(
     return next;
   }
 }
+

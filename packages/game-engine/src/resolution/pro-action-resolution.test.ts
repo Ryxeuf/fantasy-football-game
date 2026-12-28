@@ -1,0 +1,164 @@
+import { describe, expect, it, vi } from 'vitest';
+import { setup } from '../core/game-state';
+import type { GameState } from '../core/types';
+import { startProActionResolution, resumeProActionResolution, type ProActionMove } from './pro-action-resolution';
+import type { ResolutionResult } from './contracts';
+
+function fixture(skills: string[]): GameState {
+  const state = setup();
+  state.ruleset = 'season_3';
+  state.ball = { x: 2, y: 2 };
+  state.players = [
+    { ...state.players[0], skills: ['pro', ...skills], pos: { x: 6, y: 5 }, ag: 3, pa: 3, pm: 6 },
+    { ...state.players[1], skills: [], pos: { x: 10, y: 5 }, ag: 3 },
+    { ...state.players[2], skills: [], pos: { x: 20, y: 10 } },
+  ];
+  return state;
+}
+function samples(...values: number[]) {
+  return vi.fn(() => {
+    const value = values.shift();
+    if (value === undefined) throw Error('Dé supplémentaire inattendu');
+    return value;
+  });
+}
+function start(origin: GameState, command: ProActionMove, rng: () => number) {
+  return startProActionResolution({ origin, command, commandId: 'pro-action', originRevision: 10, format: 'bb11' }, 'A', rng);
+}
+function waiting(result: ResolutionResult | { status: 'unsupported' }, rule = 'pro-reroll') {
+  if (result.status !== 'waiting') throw Error(result.status);
+  expect(result.decision).toMatchObject({ rule, coach: 'A' });
+  return result;
+}
+function resume(result: ReturnType<typeof waiting>, accept: boolean, rng: () => number, coach: 'A' | 'B' = 'A') {
+  return resumeProActionResolution(JSON.parse(JSON.stringify(result.replay)), coach, {
+    decisionId: result.decision.id, expectedRevision: result.revision, optionId: accept ? 'accept-reroll' : 'decline-reroll',
+  }, rng);
+}
+function completed(result: ResolutionResult) {
+  if (result.status !== 'completed') throw Error(result.status);
+  return result;
+}
+
+describe('Pro V3 sur activation', () => {
+  it.each(['bone-head', 'really-stupid', 'wild-animal', 'animal-savagery', 'take-root', 'bloodlust'])('%s attend le choix puis applique le jet relancé', skill => {
+    const origin = fixture([skill]);
+    const command = { type: 'MOVE', playerId: 'A1', to: { x: 7, y: 5 } } as const;
+    const pending = waiting(start(origin, command, samples(0)));
+    expect(pending.state.players[0].pos).toEqual(origin.players[0].pos);
+    expect(pending.state.players[0].usedRerollSkills).toBeUndefined();
+    const rng = samples(.4, .9);
+    expect(resume(pending, true, rng, 'B')).toMatchObject({ status: 'rejected', code: 'wrong-coach' });
+    expect(rng).not.toHaveBeenCalled();
+    const done = completed(resume(pending, true, rng));
+    expect(done.state.players[0]).toMatchObject({ pos: command.to, usedRerollSkills: ['pro'] });
+    expect(done.state.teamRerolls).toEqual(origin.teamRerolls);
+    expect(done.state.isTurnover).toBe(false);
+    expect(rng).toHaveBeenCalledTimes(2);
+  });
+
+  it('un Pro raté consume son usage mais ne lance pas un autre dé', () => {
+    const origin = fixture(['bone-head']);
+    const pending = waiting(start(origin, { type: 'DECLARE_MOVE', playerId: 'A1' }, samples(0)));
+    const done = completed(resume(pending, true, samples(.1)));
+    expect(done.state.players[0]).toMatchObject({ pm: 0, usedRerollSkills: ['pro'] });
+    expect(done.state.isTurnover).toBe(false);
+    expect(done.state.teamRerolls).toEqual(origin.teamRerolls);
+  });
+
+  it('utilisation lors de la déclaration sans déplacer le joueur', () => {
+    const origin = fixture(['bone-head']);
+    const pending = waiting(start(origin, { type: 'DECLARE_MOVE', playerId: 'A1' }, samples(0)));
+    const done = completed(resume(pending, true, samples(.4, .9)));
+    expect(done.state.playerActions?.A1).toBe('MOVE');
+    expect(done.state.players[0].pos).toEqual(origin.players[0].pos);
+    expect(done.state.players[0].usedRerollSkills).toEqual(['pro']);
+  });
+});
+
+it('Pro V3 sur un saut : une seule dépense de mouvement puis ramassage éventuel', () => {
+  const origin = fixture(['leap']);
+  const command = { type: 'LEAP', playerId: 'A1', to: { x: 8, y: 5 } } as const;
+  const pending = waiting(start(origin, command, samples(0)));
+  const done = completed(resume(pending, true, samples(.4, .9)));
+  expect(done.state.players[0]).toMatchObject({ pos: command.to, pm: 4, usedRerollSkills: ['pro'] });
+  const dice = done.journal.flatMap(entry => entry.kind === 'die' ? [entry.spec.purpose] : []);
+  expect(dice).toEqual(['leap', 'pro-check', 'leap']);
+});
+
+function passFixture(skills: string[] = []) {
+  const state = fixture(skills);
+  state.players[0].hasBall = true;
+  state.ball = state.players[0].pos;
+  return state;
+}
+const pass = { type: 'PASS', playerId: 'A1', targetId: 'A2' } as const;
+
+it('Pro V3 sur la passe : la possession reste visible, puis la réception est distincte', () => {
+  const origin = passFixture();
+  const pending = waiting(start(origin, pass, samples(0)));
+  expect(pending.state.players[0].hasBall).toBe(true);
+  const done = completed(resume(pending, true, samples(.4, .9, .9)));
+  expect(done.state.players[1].hasBall).toBe(true);
+  expect(done.state.players[0].usedRerollSkills).toEqual(['pro']);
+  expect(done.journal.flatMap(entry => entry.kind === 'die' ? [entry.spec.purpose] : [])).toEqual(['pass', 'pro-check', 'pass', 'catch']);
+});
+
+it('le coach peut refuser Passe puis utiliser Pro sur le même dé', () => {
+  const origin = passFixture(['pass']);
+  const pending = waiting(start(origin, pass, samples(.2)), 'pass-reroll');
+  const pro = waiting(resume(pending, false, samples()));
+  const done = completed(resume(pro, true, samples(.4, .9, .9)));
+  expect(done.state.players[1].hasBall).toBe(true);
+  expect(done.state.players[0].usedRerollSkills).toEqual(['pro']);
+});
+
+it('une relance Passe acceptée ne propose pas Pro sur son échec', () => {
+  const origin = passFixture(['pass']);
+  const pending = waiting(start(origin, pass, samples(.2)), 'pass-reroll');
+  const done = resume(pending, true, () => .2);
+  expect(done.status).toBe('completed');
+  if (done.status !== 'completed') throw Error(done.status);
+  expect(done.state.players[0].usedRerollSkills).toBeUndefined();
+  expect(done.journal.some(entry => entry.kind === 'decision' && entry.spec.rule === 'pro-reroll')).toBe(false);
+});
+
+it('l’activation dépense Pro avant le saut et la passe, et les receveurs ne peuvent pas l’utiliser', () => {
+  const origin = passFixture(['bone-head']);
+  origin.players[1].skills = ['pro'];
+  const pending = waiting(start(origin, pass, samples(0)));
+  const done = resume(pending, true, samples(.4, .9, .9, .9));
+  expect(done.status).toBe('completed');
+  if (done.status !== 'completed') throw Error(done.status);
+  expect(done.state.players[0].usedRerollSkills).toEqual(['pro']);
+  expect(done.state.players[1].usedRerollSkills).toBeUndefined();
+});
+
+it('ne modifie pas une partie V2 ni le flux de réaction Sur le ballon', () => {
+  const origin = passFixture();
+  origin.ruleset = 'season_2';
+  expect(start(origin, pass, samples())).toEqual({ status: 'unsupported' });
+  origin.ruleset = 'season_3';
+  origin.players[2].skills = ['on-the-ball'];
+  expect(start(origin, pass, samples())).toEqual({ status: 'unsupported' });
+});
+
+it('Sauvagerie Animale : un refus reprend seulement les conséquences du jet échoué', () => {
+  const origin = fixture(['animal-savagery']);
+  origin.players[1].pos = { x: 6, y: 6 };
+  const pending = waiting(start(origin, { type: 'MOVE', playerId: 'A1', to: { x: 7, y: 5 } }, samples(0)));
+  const done = completed(resume(pending, false, samples(.4)));
+  expect(done.state.players[0].usedRerollSkills).toBeUndefined();
+  expect(done.journal.flatMap(entry => entry.kind === 'die' ? [entry.spec.purpose] : [])).toEqual(['animal-savagery', 'animal-savagery-block']);
+});
+
+it('Pro consommé à l’activation ne peut pas être offert de nouveau au saut', () => {
+  const origin = fixture(['bone-head', 'leap']);
+  const command = { type: 'LEAP', playerId: 'A1', to: { x: 8, y: 5 } } as const;
+  const pending = waiting(start(origin, command, samples(0)));
+  const done = resume(pending, true, () => .9);
+  expect(done.status).toBe('completed');
+  if (done.status !== 'completed') throw Error(done.status);
+  expect(done.state.players[0].usedRerollSkills).toEqual(['pro']);
+  expect(done.journal.filter(entry => entry.kind === 'decision' && entry.spec.rule === 'pro-reroll')).toHaveLength(1);
+});

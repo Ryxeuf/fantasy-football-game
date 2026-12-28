@@ -567,11 +567,16 @@ export interface BlockDiceResult {
 
 // --- RNG déterministe (mulberry32) ---
 export type RNG = (() => number) & {
+  /** Optional decision callback owned by an interruptible action runner. */
+  chooseActionReroll?: (state: GameState, request: {
+    skill: 'pro' | 'pass'; playerId: string; purpose: string; diceRoll: number; targetNumber: number;
+  }) => boolean;
   /** Keep replay of pre-Pro movement decisions deterministic. */
   legacyMovementRerolls?: boolean;
   observeDie?: (value: number, faces: number, purpose: string, actor?: string) => void;
   /** Resolution-owned dice are recorded by purpose and skip legacy notification callbacks. */
   rollDie?: (faces: number, purpose: string, actor?: string) => number;
 };
+
 
 
