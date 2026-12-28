@@ -39,6 +39,8 @@ import type { BlockInjuryChoices } from './block-injury';
 type PushSkillChoice = { kind: 'stand-firm' } | { kind: 'sidestep'; square: Position };
 
 export interface BlockPushChoices {
+  rerollBlock?: (state: GameState, attacker: Player, blitz: boolean, faces: BlockResult[]) =>
+    { state: GameState; index: number; value: number } | undefined;
   reactions?: BlockReactionChoices;
   injuries?: BlockInjuryChoices;
   chooseSkill(

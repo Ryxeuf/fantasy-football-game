@@ -24,6 +24,19 @@ export function decisionLabel(
   },
   state: ExtendedGameState,
 ) {
+  const [skill, slot, result] = option.id.split("/");
+  if (skill === "keep-block") {
+    const faces = option.id.split("/").slice(1).map(id => {
+      const face = BLOCK_DIE_FACES.find(value => value === id);
+      return face ? blockResultNameFr(face) : id;
+    });
+    return "Conserver · " + faces.join(" / ");
+  }
+  if (skill === "pro" || skill === "brawler") {
+    const face = BLOCK_DIE_FACES.find(value => value === result);
+    const name = skill === "pro" ? "Pro (3+)" : "Bagarreur";
+    return name + " · dé " + (Number(slot) + 1) + " · " + (face ? blockResultNameFr(face) : result);
+  }
   if (option.position)
     return "Case " + (option.position.x + 1) + ", " + (option.position.y + 1);
   if (option.playerId) {

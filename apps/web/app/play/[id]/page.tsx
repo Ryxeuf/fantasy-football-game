@@ -583,6 +583,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
   }
   const prompts: Record<string,string> = {
     "dodge-reroll":"Utiliser Esquive sans dépenser de relance d’équipe ?",
+    "block-skill-reroll":"Relancer un dé ou conserver le jet ?",
     "team-reroll":"Utiliser une relance d’équipe ?", "block-die-choice":"Choisissez un dé de blocage",
     "push-direction":"Choisissez la case de recul", "chain-push-direction":"Choisissez la case du prochain recul",
     "follow-up":"Poursuivre après le blocage ?", "block-apothecary":"Utiliser l’apothicaire ?",

@@ -5,6 +5,7 @@ import {
   resumeBlockResolution,
   resumeLegacyBlockChoice,
   setup,
+  startBlockInjuryResolution,
   startBlockPushResolution,
   startBlockReactionResolution,
 } from '../index';
@@ -317,4 +318,48 @@ it('Farceur attend Prise sûre avant de reprendre Délestage', () => {
   const reaction = wait(answer(choice, 'accept-reroll', rng(0.9)), 'dump-off');
   expect(reaction.state.players[1].hasBall).toBe(true);
   expect(diePurposes(reaction.replay.journal)).toEqual(['trickster-pickup', 'trickster-pickup']);
+});
+
+describe('Relances de blocage V3', () => {
+  function launchSkills(skills: string[], strength = 4, blitz = false) {
+    const state = origin([]);
+    state.ruleset = 'season_3';
+    state.players[0] = { ...state.players[0], skills, st: strength };
+    if (blitz) state.declaredBlitzId = 'A1';
+    return startBlockInjuryResolution(request(state), 'A', rng(0.2, 0.2));
+  }
+
+  it('Pro sur le premier dé de deux faces identiques, réussite sur 3+', () => {
+    const choice = wait(launchSkills(['pro']), 'block-skill-reroll', 'A');
+    const next = wait(answer(choice, 'pro/0/BOTH_DOWN', rng(0.4, 0.75)), 'block-die-choice', 'A');
+    expect(next.state.pendingBlock?.options).toEqual(['POW', 'BOTH_DOWN']);
+    expect(answer(next, 'POW').status).toBe('waiting');
+    expect(next.state.players[0].usedRerollSkills).toContain('pro');
+    expect(diePurposes(next.replay.journal)).toEqual(['block', 'block', 'pro-check', 'block-reroll']);
+  });
+
+  it('Pro raté conserve les faces et interdit une autre relance de ce dé', () => {
+    const choice = wait(launchSkills(['pro', 'brawler']), 'block-skill-reroll', 'A');
+    const next = wait(answer(choice, 'pro/1/BOTH_DOWN', rng(0.2)), 'block-die-choice', 'A');
+    expect(next.state.pendingBlock?.options).toEqual(['BOTH_DOWN', 'BOTH_DOWN']);
+    expect(next.state.players[0].usedRerollSkills).toContain('pro');
+  });
+
+  it('Bagarreur ne change que le dé choisi et reste exclu du Blitz', () => {
+    const choice = wait(launchSkills(['brawler']), 'block-skill-reroll', 'A');
+    const next = wait(answer(choice, 'brawler/1/BOTH_DOWN', rng(0.75)), 'block-die-choice', 'A');
+    expect(next.state.pendingBlock?.options).toEqual(['BOTH_DOWN', 'POW']);
+    wait(launchSkills(['brawler'], 4, true), 'block-die-choice', 'A');
+  });
+
+  it('refus sans consommation avant le choix adverse', () => {
+    const choice = wait(launchSkills(['pro'], 2), 'block-skill-reroll', 'A');
+    const next = wait(answer(choice, 'keep-block/BOTH_DOWN/BOTH_DOWN'), 'block-die-choice', 'B');
+    expect(next.state.players[0].usedRerollSkills).toBeUndefined();
+  });
+
+  it('un seul dé peut aussi être relancé', () => {
+    const choice = wait(launchSkills(['brawler'], 3), 'block-skill-reroll', 'A');
+    expect(answer(choice, 'brawler/0/BOTH_DOWN', rng(0.4)).status).toBe('waiting');
+  });
 });
