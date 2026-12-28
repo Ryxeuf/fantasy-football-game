@@ -198,13 +198,13 @@ export function useMovementPlanner(
       paused.current = undefined;
       return;
     }
-    if (rerolled !== rev) return;
-    // A dodge can lead to another check on the very same square.
+    // Declining a skill can offer Pro, then a team reroll. Keep the
+    // checkpoint through these decisions without authorizing any move.
     if (state.pendingReroll?.playerId === saved.id) {
       saved.at = rev;
       return;
     }
-    if (seenRevision !== rev || busy || lock.current) return;
+    if (rerolled !== rev || seenRevision !== rev || busy || lock.current) return;
     paused.current = undefined;
     const first = saved.remaining[0];
     if (enabled && player?.id === saved.id && state.playerActions?.[saved.id] === "MOVE" &&
