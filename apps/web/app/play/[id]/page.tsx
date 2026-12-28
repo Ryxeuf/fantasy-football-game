@@ -591,7 +591,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
     </div>}
     <div ref={node => { if (node) node.toggleAttribute("inert", Boolean(decision && !pushSquares.length)); }}>
     <TurnNotificationListener isMyTurn={isMyTurn} isActiveMatch={isActiveMatch} />
-    {!simple && <SoundEffectsListener state={state} />}
+    <SoundEffectsListener key={matchId} state={state} />
     {/* End-of-match results overlay + Halftime transition (S26.0x — extracted) */}
     <BlockingOverlays
       state={state as ExtendedGameState}
@@ -645,7 +645,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
       <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-2 px-2 py-1">
         {!decision && <GameChat messages={chatMessages} sendMessage={sendChatMessage} currentUserId={currentUserId} />}
         <RollTheatre onPortraits={setPortraits} chooseDie={chooseDie} busy={moveSubmitting} onSteps={setRolls} onLogTimes={setLogTimes} matchId={matchId} side={myTeamSide} state={state as ExtendedGameState} />
-        <SoundToggleButton musicEnabled={state.musicEnabled !== false} />
+        <SoundToggleButton key={matchId} musicEnabled={state.musicEnabled !== false} />
       </div>
       {isActiveMatch && matchMode !== "async" && matchMode !== null && (
         <ForfeitWarning

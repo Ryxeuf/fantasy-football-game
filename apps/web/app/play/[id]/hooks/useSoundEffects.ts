@@ -78,12 +78,12 @@ export function useSoundEffects({ state, enabled = true }: UseSoundEffectsOption
   const initialized = useRef(false);
 
   useEffect(() => {
-    if (!state || !enabled) return;
+    if (!state) return;
 
     const currentLog = state.gameLog ?? [];
 
     // On first mount, just record current length without playing sounds
-    if (!initialized.current) {
+    if (!initialized.current || !enabled || document.hidden) {
       lastLog.current = currentLog;
       prevIsTurnover.current = !!state.isTurnover;
       initialized.current = true;
@@ -105,9 +105,10 @@ export function useSoundEffects({ state, enabled = true }: UseSoundEffectsOption
       if (state.soundPack === "stadium") sm.play(sound, "stadium");
       else sm.play(sound);
     };
-    if (newEntries.length > 0) {
+    const turnover = state.isTurnover && !prevIsTurnover.current;
+    if (newEntries.length > 0 || turnover) {
       // Play only the most impactful sound from the batch to avoid cacophony
-      let bestSound: SoundEffect | null = null;
+      let bestSound: SoundEffect | null = turnover ? "turnover" : null;
       const priority: Record<string, number> = {
         step: 1, pickup: 5, whistle: 2,
         touchdown: 10,
@@ -127,7 +128,7 @@ export function useSoundEffects({ state, enabled = true }: UseSoundEffectsOption
         "crowd-roar": 3,
       };
 
-      let bestPriority = -1;
+      let bestPriority = turnover ? priority.turnover : -1;
       for (const entry of newEntries) {
         const sound = mapLogEntryToSound(entry);
         if (sound && (priority[sound] ?? 0) > bestPriority) {
@@ -139,11 +140,6 @@ export function useSoundEffects({ state, enabled = true }: UseSoundEffectsOption
       if (bestSound) {
         play(bestSound);
       }
-    }
-
-    // Detect turnover transition
-    if (state.isTurnover && !prevIsTurnover.current && !newEntries.some(e=>e.type === "turnover")) {
-      play("turnover");
     }
 
     lastLog.current = currentLog;

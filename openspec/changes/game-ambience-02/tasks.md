@@ -1,0 +1,3 @@
+- [x] 1.1 Unifier les terrains et isoler les matchs.
+- [x] 1.2 Mettre en pause en arrière-plan et tester les mises à jour groupées.
+- [ ] 2.1 Vérifier CI et Playwright avant intégration.
