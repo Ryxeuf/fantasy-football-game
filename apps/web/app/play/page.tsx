@@ -153,6 +153,13 @@ export default function PlayPage() {
   // N.4 — Mode pratique contre IA
   const [practiceTeamId, setPracticeTeamId] = useState("");
   const [practiceDifficulty, setPracticeDifficulty] = useState<"easy" | "medium" | "hard">("medium");
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (aiTrainingEnabled && params.get("training") === "intro" && !params.has("join")) {
+      setSolo(true);
+      setPracticeDifficulty("easy");
+    }
+  }, [aiTrainingEnabled]);
   const [startingPractice, setStartingPractice] = useState(false);
 
   // WebSocket notification for matchmaking — instant notification when match found
