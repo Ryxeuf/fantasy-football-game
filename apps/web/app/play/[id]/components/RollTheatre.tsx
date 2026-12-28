@@ -38,6 +38,8 @@ export function Scene({
   index,
   total,
   next,
+  previous,
+  exitReplay,
 }: {
   chooseDie?: ChooseDie;
   busy?: boolean;
@@ -45,6 +47,8 @@ export function Scene({
   index: number;
   total: number;
   next: () => void;
+  previous?: () => void;
+  exitReplay?: () => void;
 }) {
   const choices = step.dice.map((_, i) => step.block ? chooseDie?.(step, i) : undefined);
   const choosing = choices.some(Boolean);
@@ -77,14 +81,14 @@ export function Scene({
   return (
     <dialog
       ref={dialog}
-      onCancel={(e) => e.preventDefault()}
+      onCancel={(e) => { e.preventDefault(); exitReplay?.(); }}
       aria-label={step.title}
       className="m-auto w-[min(92vw,26rem)] overflow-auto rounded-3xl border border-amber-400/50 bg-slate-950 p-0 text-center text-white shadow-2xl backdrop:bg-slate-950/75"
     >
       <style>{`@keyframes arena-tumble{0%{transform:translate(-45px,-24px) rotate(-330deg) scale(.6)}65%{transform:translate(6px,7px) rotate(25deg)}85%{transform:translateY(-5px) rotate(-8deg)}100%{transform:none}}@media(prefers-reduced-motion:no-preference){.arena-die{animation:arena-tumble .82s ease-out both}}`}</style>
       <div className="bg-gradient-to-b from-emerald-900 to-slate-950 p-6">
         <div className="text-xs font-bold uppercase tracking-widest text-amber-300">
-          Journal · {index + 1} / {total}
+          {exitReplay ? "Relecture" : "Journal"} · {index + 1} / {total}
         </div>
         <h2 className="mt-4 font-heading text-2xl font-bold">{step.title}</h2>
         <p className="break-words text-sm text-emerald-100">{step.actor}</p>
@@ -158,6 +162,15 @@ export function Scene({
         >
           {index + 1 === total ? "Retour au terrain" : "Étape suivante →"}
         </button>}
+        {exitReplay && (
+          <div className="mt-2 flex justify-between gap-2">
+            <button type="button" className="min-h-11 disabled:opacity-40"
+              disabled={!previous} onClick={previous}>← Précédent</button>
+            <button type="button" className="min-h-11" onClick={exitReplay}>
+              Quitter la relecture
+            </button>
+          </div>
+        )}
       </div>
     </dialog>
   );
@@ -183,6 +196,7 @@ export function RollTheatre({
   state: ExtendedGameState;
 }) {
   const [steps, setSteps] = useState<Step[]>([]);
+  const [replay, setReplay] = useState<number | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loadedRevision, setLoadedRevision] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
@@ -191,6 +205,7 @@ export function RollTheatre({
   const revision = (state as ExtendedGameState & { commandRevision?: number })
     .commandRevision;
   useEffect(() => {
+    setReplay(null);
     setSteps([]);
     setLoadedRevision(null);
     try {
@@ -233,17 +248,33 @@ export function RollTheatre({
   ]);
   const index = steps.findIndex((s) => s.id === cursor || (cursor && s.rollIds?.includes(cursor))) + 1;
   const step = steps[index];
+  useEffect(() => {
+    if (step) setReplay(null);
+  }, [step]);
   if (!side) return null;
   if (failed)
     return (
       <button onClick={() => setRetry((r) => r + 1)}>Recharger les jets</button>
     );
+  if (!step && replay !== null && steps[replay]) {
+    return (
+      <Scene
+        key={"review-" + steps[replay].id}
+        step={steps[replay]}
+        index={replay}
+        total={steps.length}
+        previous={replay > 0 ? () => setReplay(replay - 1) : undefined}
+        next={() => setReplay(replay + 1 < steps.length ? replay + 1 : null)}
+        exitReplay={() => setReplay(null)}
+      />
+    );
+  }
   if (!step)
     return steps.length ? (
       <button
         data-rolls-complete={loadedRevision}
         className="block mx-auto py-2 text-sm font-bold text-slate-700"
-        onClick={() => { setCursor(null); try { localStorage.removeItem(key); } catch {} }}
+        onClick={() => setReplay(0)}
       >
         Revoir les jets ({steps.length})
       </button>

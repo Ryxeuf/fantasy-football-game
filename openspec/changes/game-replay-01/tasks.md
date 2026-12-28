@@ -1,0 +1,3 @@
+- [x] 1.1 Séparer les curseurs.
+- [x] 1.2 Tester la navigation et la reprise.
+- [ ] 1.3 Vérifier CI et E2E.
