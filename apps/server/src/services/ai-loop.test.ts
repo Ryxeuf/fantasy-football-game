@@ -323,3 +323,29 @@ it("commits the AI receiver setup at halftime before handing off to the human", 
   expect(db.match.update.mock.calls[0][0].data.currentTurnUserId).toBe("u1");
   expect(computeAIMove).toHaveBeenCalledTimes(1);
 });
+
+// Uses the real rules for the final turnover, halftime and receiver formation.
+// Only persistence and the transport are simulated.
+it("hands a real halftime formation to the human kicker exactly once", async () => {
+  const engine = await vi.importActual<typeof import("@bb/game-engine")>("@bb/game-engine");
+  const initial = {
+    ...engine.setup(), turn: 8, half: 1, currentPlayer: "B" as const,
+    kickingTeam: "B" as const, halfKickingTeam: "B" as const, isTurnover: true,
+  };
+  const db = makePrismaMock({ turns: [{ number: 1, payload: { gameState: initial } }] });
+  const selected = engine.pickAIMove(initial, "B", { difficulty: "hard" });
+  expect(selected).toEqual({ type: "END_TURN" });
+  vi.mocked(computeAIMove).mockReturnValue({ move: selected, isAITurn: true });
+  vi.mocked(applyMove).mockImplementation(engine.applyMove);
+  vi.mocked(autoSetupAITeam).mockImplementation(engine.autoSetupAITeam);
+  vi.mocked(validatePlayerPlacement).mockImplementation(engine.validatePlayerPlacement);
+  const report = await runAILoop({ matchId: "m1", seedPrefix: "halftime" }, db);
+  expect(report).toMatchObject({ movesApplied: 1, abortReason: "turn-over" });
+  const latest = db.turn.create.mock.calls[1][0].data.payload.gameState;
+  expect(latest.half).toBe(2);
+  expect(latest.preMatch.currentCoach).toBe("A");
+  expect(latest.players.filter((p: any) => p.team === "B" && p.pos.x >= 0))
+    .toHaveLength(initial.players.filter((p) => p.team === "B").length);
+  expect(latest.players.filter((p: any) => p.team === "A" && p.pos.x >= 0)).toHaveLength(0);
+  expect(db.match.update.mock.calls[0][0].data.currentTurnUserId).toBe("u1");
+});
