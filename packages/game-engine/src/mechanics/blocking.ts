@@ -1375,7 +1375,7 @@ function handlePushBack(state: GameState, attacker: Player, target: Player, rng:
     // ne pas armer un nouveau pendingFrenzyBlock (sinon chaine infinie).
     const frenzyAlreadyConsumed =
       state.frenzySecondBlockTriggered?.includes(attacker.id) ?? false;
-    const frenzyActive = hasFrenzy(attacker) && !frenzyAlreadyConsumed;
+    const frenzyActive = hasFrenzy(attacker);
 
     state = applyChainPush(state, target.id, pushDirection, rng);
 
@@ -1388,6 +1388,7 @@ function handlePushBack(state: GameState, attacker: Player, target: Player, rng:
       state.players = state.players.map(p =>
         p.id === attacker.id ? { ...p, pos: target.pos } : p
       );
+      if (attacker.hasBall) state.ball = { ...target.pos };
       const frenzyFollowLog = createLogEntry(
         'action',
         `${attacker.name} suit ${target.name} (Frenzy — obligatoire, ignore Fend)`,
@@ -1396,7 +1397,7 @@ function handlePushBack(state: GameState, attacker: Player, target: Player, rng:
         { skill: 'frenzy' },
       );
       state.gameLog = [...state.gameLog, frenzyFollowLog];
-      state.pendingFrenzyBlock = {
+      if (!frenzyAlreadyConsumed) state.pendingFrenzyBlock = {
         attackerId: attacker.id,
         targetId: target.id,
       };

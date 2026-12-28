@@ -369,7 +369,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
       (p) => p.pos.x === pos.x && p.pos.y === pos.y,
     );
     if (player && plan.blitz && player.team !== state.currentPlayer &&
-        !blockTargets.some(p => p.x === pos.x && p.y === pos.y) && plan.approach(player.id)) return;
+        (plan.route || !blockTargets.some(p => p.x === pos.x && p.y === pos.y)) && plan.approach(player.id)) return;
     if (!started && state.selectedPlayerId && player &&
         (currentAction === "PASS" ||
          currentAction === "HANDOFF" || currentAction === "FOUL")) {

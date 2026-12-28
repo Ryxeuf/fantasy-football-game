@@ -38,6 +38,11 @@ export function movementRoutes(
   const rush = 2 - getWeatherModifiers(state.weatherCondition).gfiModifier;
   const ball = !state.players.some((p) => p.hasBall) ? state.ball : undefined;
   const pickup = (p: Position) => !!ball && samePos(ball, p);
+  // Within a single board snapshot, leaving a marked square has the same
+  // skill modifiers in all eight directions. Arrival penalties depend on
+  // the destination only. Never share these caches across game revisions.
+  const leaving = new Map<string, number | null>();
+  const arriving = new Map<string, number>();
   return searchRoutes(
     player.pos,
     manual ? Math.min(cap, (prefix?.steps.length ?? 0) + 1) : cap,
@@ -50,10 +55,22 @@ export function movementRoutes(
       )
         return null;
       const rolls: RouteRoll[] = [];
-      if (requiresDodgeRoll(state, from, to, player.team)) {
-        const mod =
-          calculateDodgeModifiers(state, from, to, player.team) +
-          getDodgeSkillModifiers(state, player, from);
+      const fromKey = squareKey(from);
+      let skill = leaving.get(fromKey);
+      if (skill === undefined) {
+        skill = requiresDodgeRoll(state, from, to, player.team)
+          ? getDodgeSkillModifiers(state, player, from)
+          : null;
+        leaving.set(fromKey, skill);
+      }
+      if (skill !== null) {
+        const toKey = squareKey(to);
+        let penalty = arriving.get(toKey);
+        if (penalty === undefined) {
+          penalty = calculateDodgeModifiers(state, from, to, player.team);
+          arriving.set(toKey, penalty);
+        }
+        const mod = penalty + skill;
         rolls.push({
           kind: "Esquive",
           target: calculateDodgeTarget(player, mod),
@@ -74,6 +91,6 @@ export function movementRoutes(
     (pos) =>
       pickup(pos) ||
       (!!player.hasBall && isInOpponentEndzone(state, { ...player, pos })),
-    manual ? prefix : undefined,
+    prefix,
   );
 }

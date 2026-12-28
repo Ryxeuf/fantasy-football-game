@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  getGfiCap,
+  getWeatherModifiers,
+  hasFrenzy,
   movementRoutes,
   squareKey,
   type ExtendedGameState,
@@ -55,13 +58,13 @@ export function useMovementPlanner(
     setDraft(undefined);
   }, [key]);
   const route = draft && draft.key === key ? draft.route : undefined;
-  const prefix = mode === "manual" ? route : undefined;
+  const prefix = route;
   const routes = useMemo(
     () =>
-      enabled && state && player
+      enabled && !busy && state && player
         ? movementRoutes(state, player, legal, mode, prefix)
         : new Map<string, MovementRoute>(),
-    [enabled, state, player, legal, mode, prefix],
+    [enabled, busy, state, player, legal, mode, prefix],
   );
   function cancel() {
     setDraft(undefined);
@@ -77,6 +80,13 @@ export function useMovementPlanner(
     return true;
   }
   const blitz = !!(enabled && player && state?.declaredBlitzId === player.id);
+  const frenzyHint = blitz && state && player && route && draft?.opponent && hasFrenzy(player)
+    ? route.steps.length + 1 < player.pm
+      ? "Frénésie · 1 PM de plus si un second blocage est nécessaire."
+      : (player.gfiUsed ?? 0) < getGfiCap(state, player)
+        ? `Frénésie · sprint ${2 - getWeatherModifiers(state.weatherCondition).gfiModifier}+ si un second blocage est nécessaire.`
+        : "Frénésie · aucun sprint disponible pour un second blocage."
+    : undefined;
   function approach(id: string) {
     if (!blitz || !player || !state || lock.current) return false;
     const target = state.players.find((p) => p.id === id);
@@ -85,8 +95,15 @@ export function useMovementPlanner(
       setError("Choisis un adversaire debout.");
       return true;
     }
-    const options = movementRoutes(state, player, legal, mode, prefix, true);
-    const path = blitzApproach(options.values(), target.pos, mode === "short");
+    // A square already chosen in contact is itself the approach.
+    const contact = prefix && prefix.steps.length < player.pm
+      ? blitzApproach([prefix], target.pos, mode === "short")
+      : undefined;
+    const path = contact ?? blitzApproach(
+      movementRoutes(state, player, legal, mode, prefix, true).values(),
+      target.pos,
+      mode === "short",
+    );
     if (!path) {
       setError(
         mode === "manual"
@@ -112,14 +129,14 @@ export function useMovementPlanner(
     try {
       const message = await runRoute(
         state,
-        player.id,
         route.steps,
-        (to, expectedRevision) =>
+        (steps, expectedRevision) =>
           submitMoveHttp(
             API_BASE,
             matchId,
-            { type: "MOVE", playerId: player.id, to },
+            { type: "MOVE", playerId: player.id, to: steps[0] },
             { requestId: crypto.randomUUID(), expectedRevision },
+            steps,
           ),
         accept,
         () => generation.current === session,
@@ -136,7 +153,6 @@ export function useMovementPlanner(
   function undo() {
     if (!route || route.steps.length < 2) return cancel();
     const steps = route.steps.slice(0, -1);
-    change("manual");
     setDraft({
       key,
       route: {
@@ -154,6 +170,7 @@ export function useMovementPlanner(
     blitz,
     approach,
     opponent: route ? draft?.opponent : undefined,
+    frenzyHint,
     busy,
     error,
     mode,
@@ -163,7 +180,7 @@ export function useMovementPlanner(
     undo,
     confirm,
     setMode: (m: Mode) => {
-      cancel();
+      setError("");
       change(m);
     },
     targets: Array.from(routes.values(), (r) => r.steps[r.steps.length - 1]),

@@ -22,6 +22,11 @@ import type { GameState, RNG } from '../core/types';
 import type { BlockPushChoices } from '../mechanics/blocking';
 // S27.8.15 — `setPlayerAction` consomme uniquement par `block-handler.ts`
 // (handleBlock). Plus d'import direct ici.
+import { getGfiCap, canUseTeamReroll } from '../core/game-state';
+import { getWeatherModifiers } from '../mechanics/weather-effects';
+import { canSkillReroll } from '../skills/skill-bridge';
+import { applyRollFailure } from './failure-helpers';
+import { rollDie } from '../utils/dice';
 import { isAdjacent } from '../mechanics/movement';
 import { executeDumpOff } from '../mechanics/dump-off';
 import {
@@ -51,7 +56,7 @@ export function resolveFrenzyBlock(
   if (!state.pendingFrenzyBlock) return state;
   // Ne pas resoudre tant qu'un choix de push ou follow-up est en attente
   if (state.pendingPushChoice || state.pendingFollowUpChoice) return state;
-  if (blockPushChoices && (state.pendingApothecary || state.pendingDumpOff)) return state;
+  if (state.pendingApothecary || state.pendingDumpOff || state.pendingReroll || state.pendingBlock) return state;
 
   const { attackerId, targetId } = state.pendingFrenzyBlock;
   const attacker = state.players.find((p) => p.id === attackerId);
@@ -70,10 +75,55 @@ export function resolveFrenzyBlock(
   };
 
   // Conditions pour le second bloc : attaquant et cible debout et adjacents
-  if (blockPushChoices && (state.gamePhase !== 'playing' || state.isTurnover)) return next;
+  if (state.gamePhase !== 'playing' || state.isTurnover || alreadyTriggered.includes(attackerId)) return next;
   if (!attacker || !target) return next;
   if (attacker.stunned || target.stunned) return next;
   if (!isAdjacent(attacker.pos, target.pos)) return next;
+
+  if (attacker.team === target.team || [attacker, target].some(p =>
+    p.pos.x < 0 || p.pos.y < 0 || (p.state && p.state !== 'active'))) return next;
+
+  if (state.playerActions?.[attackerId] === 'BLITZ' && !state.pendingFrenzyBlock.rushPaid) {
+    if (attacker.pm > 0) {
+      next.players = state.players.map(p => p.id === attackerId ? { ...p, pm: p.pm - 1 } : p);
+    } else {
+      const used = attacker.gfiUsed ?? 0;
+      if (used >= getGfiCap(state, attacker)) {
+        next.gameLog = [...state.gameLog, createLogEntry('info',
+          'Frénésie · second blocage impossible, aucun PM ni sprint disponible.',
+          attackerId, attacker.team, { skill: 'frenzy' })];
+        return next;
+      }
+      next.players = state.players.map(p => p.id === attackerId ? { ...p, gfiUsed: used + 1 } : p);
+      const targetNumber = 2 - getWeatherModifiers(state.weatherCondition).gfiModifier;
+      const attempt = (label: string) => {
+        const diceRoll = rollDie(rng, 6, 'rush', attackerId);
+        const success = diceRoll >= targetNumber;
+        next.lastDiceResult = { type: 'gfi', playerId: attackerId, diceRoll, targetNumber,
+          success, modifiers: 0, playerName: attacker.name };
+        next.gameLog = [...next.gameLog, createLogEntry('dice',
+          `Frénésie · ${label} : ${diceRoll} / ${targetNumber}+ ${success ? '✓' : '✗'}`,
+          attackerId, attacker.team, { diceRoll, targetNumber, success })];
+        return success;
+      };
+      let passed = attempt('sprint avant le second blocage');
+      const rerolled = !passed && canSkillReroll(attacker, 'on-gfi', state);
+      if (rerolled) passed = attempt('relance de sprint');
+      if (!passed) {
+        const playerIndex = state.players.indexOf(attacker);
+        if (!rerolled && canUseTeamReroll(state, attacker.team)) {
+          return {
+            ...next,
+            frenzySecondBlockTriggered: state.frenzySecondBlockTriggered,
+            pendingFrenzyBlock: { attackerId, targetId, rushPaid: true },
+            pendingReroll: { rollType: 'gfi', playerId: attackerId, team: attacker.team,
+              targetNumber, modifiers: 0, playerIndex },
+          };
+        }
+        return applyRollFailure(next, playerIndex, rng);
+      }
+    }
+  }
 
   const frenzyLog = createLogEntry(
     'action',
@@ -90,7 +140,7 @@ export function resolveFrenzyBlock(
     next,
     { type: 'BLOCK', playerId: attackerId, targetId },
     rng,
-    { blockPushChoices },
+    { blockPushChoices, frenzy: true },
   );
 }
 
@@ -292,7 +342,7 @@ export function handleDumpOffChoose(
 
   // Reprendre le blocage initial en ignorant le nouveau check dump-off
   if (pendingMove.type === 'BLOCK' && afterDumpOff.gamePhase === 'playing') {
-    return handleBlock(afterDumpOff, pendingMove, rng, { skipDumpOff: true });
+    return handleBlock(afterDumpOff, pendingMove, rng, { skipDumpOff: true, frenzy: state.pendingDumpOff.frenzy });
   }
   // BLITZ : pour l'instant, non intégré (un follow-up portera l'intégration
   // complète dans `handleBlitz`). Fallback : on renvoie l'état post-dump-off.

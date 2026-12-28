@@ -28,3 +28,17 @@ it("reserves the final regular point before a blitz block", () => {
   expect(routes.has("8,5")).toBe(false);
   expect(movementRoutes(state, player, first, "safe").has("8,5")).toBe(true);
 });
+
+it.each(["safe", "short", "manual"] as const)("keeps chosen steps in %s, including blitz contact", (mode) => {
+  const player = makePlayer({ pm: 6, pos: { x: 5, y: 5 } });
+  const state = baseState([player], { ball: { x: 15, y: 7 } });
+  const first = [{ x: 6, y: 6 }, { x: 6, y: 5 }];
+  const prefix = { steps: [6, 7, 8, 9].map(x => ({ x, y: 6, rolls: [] })), chance: 1 };
+  for (const blitz of [false, true]) {
+    const paths = movementRoutes(state, player, first, mode, prefix, blitz);
+    expect(paths.get("10,5")?.steps).toEqual([...prefix.steps, { x: 10, y: 5, rolls: [] }]);
+    expect(paths.has("8,6")).toBe(false);
+    if (blitz) expect(paths.has("11,5")).toBe(false);
+  }
+  expect(prefix.steps).toHaveLength(4);
+});

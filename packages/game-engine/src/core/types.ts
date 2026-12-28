@@ -206,6 +206,7 @@ export interface GameState {
   };
   // Choix de blocage en attente (règles officielles 1/2/3 dés)
   pendingBlock?: {
+    blitzCostPaid?: boolean;
     attackerId: string;
     targetId: string;
     options: BlockResult[]; // résultats tirés
@@ -220,6 +221,7 @@ export interface GameState {
   // tour de Dump-off. Après résolution, le blocage initial reprend via la
   // `pendingBlockMove` conservée ci-dessous.
   pendingDumpOff?: {
+    frenzy?: boolean;
     attackerId: string;         // joueur effectuant le blocage (adversaire)
     targetId: string;           // cible du blocage — passeur potentiel du Dump-off
     receiverOptions: string[];  // IDs des receveurs éligibles (Quick range)
@@ -415,6 +417,7 @@ export interface GameState {
   // Second bloc Frenzy en attente : après un PUSH_BACK, l'attaquant avec
   // Frenzy doit effectuer un second bloc une fois le follow-up résolu.
   pendingFrenzyBlock?: {
+    rushPaid?: boolean;
     attackerId: string;
     targetId: string;
   };
