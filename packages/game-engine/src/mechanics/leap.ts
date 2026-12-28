@@ -29,7 +29,7 @@
 import type { GameState, Player, Position, RNG, DiceResult } from '../core/types';
 import { hasSkill } from '../skills/skill-effects';
 import { inBounds, isPositionOccupied, samePos } from './movement';
-import { rollD6 } from '../utils/dice';
+import { rollD6, rollDie } from '../utils/dice';
 
 /**
  * Returns true if the player has the Leap skill or Pogo Stick trait.
@@ -62,7 +62,7 @@ export function performLeapRoll(
   rng: RNG,
   modifiers: number = 0,
 ): DiceResult {
-  const diceRoll = rollD6(rng);
+  const diceRoll = rng.rollDie ? rollDie(rng, 6, 'leap', player.id) : rollD6(rng);
   const targetNumber = calculateLeapTarget(player, modifiers);
   // A natural 1 always fails, a natural 6 always succeeds (BB3 AG tests).
   const success = diceRoll !== 1 && (diceRoll === 6 || diceRoll >= targetNumber);
@@ -107,3 +107,4 @@ export function getLegalLeapDestinations(
 
   return destinations;
 }
+

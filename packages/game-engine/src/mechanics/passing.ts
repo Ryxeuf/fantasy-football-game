@@ -10,6 +10,7 @@ import { rollDie } from '../utils/dice';
 import { samePos, isAdjacent, getAdjacentOpponents } from './movement';
 import { createLogEntry } from '../utils/logging';
 import { bounceBall, checkTouchdowns, isInOpponentEndzone, awardTouchdown } from './ball';
+import { canAttemptActionPro, tryActionPro } from '../skills/action-pro';
 import { hasSkill } from '../skills/skill-effects';
 import { collectModifiers } from '../skills/skill-registry';
 import { getDisturbingPresenceModifier } from './disturbing-presence';
@@ -334,7 +335,7 @@ export function executePass(
   rng: RNG,
   { causesTurnover = true }: { causesTurnover?: boolean } = {},
 ): GameState {
-  const newState = cloneGameState(state);
+  let newState = cloneGameState(state);
   const lossLogType = causesTurnover ? 'turnover' : 'action';
 
   // Retirer le ballon du passeur
@@ -413,7 +414,31 @@ export function executePass(
 
   // Jet de passe (avec relance `pass` skill si echec et skill present)
   const passModifiers = calculatePassModifiers(newState, passer, target.pos);
-  const passRollOutcome = performPassRollWithSkill(passer, rng, passModifiers);
+  let passRollOutcome: { result: DiceResult; rerolled: boolean };
+  if (causesTurnover && rng.chooseActionReroll && newState.ruleset !== 'season_2' &&
+      passer.team === newState.currentPlayer && hasSkill(passer, 'pro')) {
+    const first = performPassRoll(passer, rng, passModifiers);
+    passRollOutcome = { result: first, rerolled: false };
+    if (!first.success) {
+      // The pass has not been resolved yet. Show possession while the coach
+      // chooses, even though the executor has staged removal of the ball.
+      const displayState = { ...newState, players: newState.players.map(p =>
+        p.id === passer.id ? { ...p, hasBall: true } : p), ball: state.ball };
+      const native = first.diceRoll !== 1 && hasSkill(passer, 'pass') &&
+        rng.chooseActionReroll(displayState, { skill: 'pass', playerId: passer.id,
+          purpose: 'pass', diceRoll: first.diceRoll, targetNumber: first.targetNumber });
+      if (native) {
+        passRollOutcome = { result: performPassRoll(passer, rng, passModifiers), rerolled: true };
+      } else if (canAttemptActionPro(newState, passer, rng)) {
+        const pro = tryActionPro(newState, passer, rng, 'pass', first, first.diceRoll, first.targetNumber,
+          () => performPassRoll(passer, rng, passModifiers), displayState);
+        newState = pro.state;
+        passRollOutcome = { result: pro.result, rerolled: false };
+      }
+    }
+  } else {
+    passRollOutcome = performPassRollWithSkill(passer, rng, passModifiers);
+  }
   const passResult = passRollOutcome.result;
   if (passRollOutcome.rerolled) {
     const rerollLog = createLogEntry(
@@ -695,3 +720,4 @@ export function executeHandoff(
     return bounceBall(newState, rng);
   }
 }
+

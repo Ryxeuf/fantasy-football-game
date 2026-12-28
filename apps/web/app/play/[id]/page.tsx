@@ -600,6 +600,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
   }
   const prompts: Record<string,string> = {
     "pro-reroll":"Tenter Pro (3+) pour relancer ce dé ?",
+    "pass-reroll":"Utiliser Passe pour relancer ce dé ?",
     "sure-feet-reroll":"Utiliser Équilibre sans dépenser de relance d’équipe ?",
     "dodge-reroll":"Utiliser Esquive sans dépenser de relance d’équipe ?",
     "block-skill-reroll":"Relancer un dé ou conserver le jet ?",

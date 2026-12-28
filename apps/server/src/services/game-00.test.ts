@@ -18,6 +18,8 @@ const mocks = vi.hoisted(() => ({
   reroll: vi.fn(),
   start: vi.fn(),
   resume: vi.fn(),
+  proStart: vi.fn(),
+  proResume: vi.fn(),
 }));
 
 vi.mock("../prisma", () => ({
@@ -58,6 +60,10 @@ vi.mock("@bb/game-engine", () => ({
   makeRNG: vi.fn(),
   applyMove: mocks.apply,
   getLegalMoves: mocks.legal,
+  PRO_ACTION_VERSION: "pro-action-v1",
+  isProActionMove: (move: { type: string }) => ["DECLARE_MOVE", "STAND_UP", "MOVE", "LEAP", "PASS"].includes(move.type),
+  startProActionResolution: mocks.proStart,
+  resumeProActionResolution: mocks.proResume,
   startDodgeResolution: mocks.dodge,
   resumeDodgeResolution: mocks.reroll,
   startBlockInjuryResolution: mocks.start,
@@ -99,6 +105,7 @@ describe("GAME-01 — commandes asynchrones", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mocks.dodge.mockReturnValue({ status: "unsupported" });
+    mocks.proStart.mockReturnValue({ status: "unsupported" });
     saved = structuredClone(match);
     mocks.read.mockImplementation(async () => structuredClone(saved));
     mocks.insert.mockImplementation(async ({ data }) => saved.turns.push(data));
@@ -263,6 +270,27 @@ describe("GAME-01 — commandes asynchrones", () => {
       useReroll: false,
     });
     expect(mocks.dodge).toHaveBeenCalledTimes(1);
+    expect(mocks.apply).not.toHaveBeenCalled();
+  });
+
+  it("reprend une activation Pro sans basculer dans le moteur historique", async () => {
+    const activation = { type: "DECLARE_MOVE", playerId: "p" } as const;
+    const decision = { id: "pro", coach: "A", rule: "pro-reroll", options: [{ id: "accept-reroll" }] };
+    const replay = { engineVersion: "pro-action-v1", revision: 1, command: activation, journal: [{ kind: "die", value: 1 }] };
+    mocks.proStart.mockReturnValue({ status: "waiting", state, decision, replay });
+    mocks.proResume.mockReturnValue({ status: "completed", state, journal: replay.journal });
+    expect(await processMove("m", "alice", activation, command)).toMatchObject({
+      success: true, isMyTurn: true, gameState: { asyncDecision: decision },
+    });
+    saved = JSON.parse(JSON.stringify(saved));
+    const reply = { type: "ANSWER_DECISION", decisionId: "pro", optionId: "accept-reroll" } as unknown as typeof move;
+    expect(await processMove("m", "alice", reply, { requestId: "pro-answer", expectedRevision: 1 }))
+      .toMatchObject({ success: true });
+    expect(mocks.proStart).toHaveBeenCalledTimes(1);
+    expect(mocks.proResume).toHaveBeenCalledWith(replay, "A", {
+      decisionId: "pro", expectedRevision: 1, optionId: "accept-reroll",
+    }, undefined);
+    expect(mocks.dodge).not.toHaveBeenCalled();
     expect(mocks.apply).not.toHaveBeenCalled();
   });
 

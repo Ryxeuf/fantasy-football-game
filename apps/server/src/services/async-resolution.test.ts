@@ -162,3 +162,27 @@ it("Pro V3 : reprise serveur avec contrôle du coach et de la révision", () => 
   expect(rng).toHaveBeenCalledTimes(3);
   expect((done.state as any).asyncDecision).toBeUndefined();
 });
+
+
+it("Pro V3 : une activation en attente est reprise par le serveur sans rejouer le premier dé", () => {
+  const origin = setup() as ExtendedGameState;
+  origin.ruleset = "season_3";
+  origin.players[0].skills = ["pro", "bone-head"];
+  const rng = vi.fn().mockReturnValueOnce(0).mockReturnValueOnce(.4).mockReturnValueOnce(.9);
+  const started = resolveAsync(origin, { type: "DECLARE_MOVE", playerId: origin.players[0].id }, "A", rng, 1, 1, null);
+  const saved = JSON.parse(JSON.stringify(started));
+  expect(saved.state.asyncDecision.rule).toBe("pro-reroll");
+  const answer = { type: "ANSWER_DECISION", decisionId: saved.state.asyncDecision.id,
+    optionId: "accept-reroll" } as unknown as Move;
+  const revision = saved.metadata.resolutionReplay.revision;
+  const resume = (coach: "A" | "B", expected: number) =>
+    resolveAsync(saved.state, answer, coach, rng, revision, expected, saved.metadata.resolutionReplay);
+  expect(() => resume("B", revision)).toThrow();
+  expect(() => resume("A", revision - 1)).toThrow();
+  expect(rng).toHaveBeenCalledTimes(1);
+  const done = resume("A", revision);
+  expect(done.state.players[0].usedRerollSkills).toEqual(["pro"]);
+  expect(done.state.playerActions?.[origin.players[0].id]).toEqual("MOVE");
+  expect(rng).toHaveBeenCalledTimes(3);
+  expect((done.state as any).asyncDecision).toBeUndefined();
+});

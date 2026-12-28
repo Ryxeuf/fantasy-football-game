@@ -9,6 +9,7 @@
 
 import type { Player, GameState, RNG } from '../core/types';
 import { cloneGameState } from '../core/clone-state';
+import { rollActivationWithPro } from '../skills/action-pro';
 import { rollD6 } from '../utils/dice';
 import { createLogEntry } from '../utils/logging';
 import { hasSkill } from '../skills/skill-effects';
@@ -152,8 +153,11 @@ export function checkAnimosity(
   target: Player,
   rng: RNG,
 ): AnimosityResult {
-  const newState = cloneGameState(state);
-  const roll = rollD6(rng);
+  const attempted = rng.chooseActionReroll
+    ? rollActivationWithPro(state, passer, rng, 'animosity', 2)
+    : { state, roll: rollD6(rng) };
+  const newState = cloneGameState(attempted.state);
+  const roll = attempted.roll;
 
   const checkLog = createLogEntry(
     'dice',
@@ -178,3 +182,4 @@ export function checkAnimosity(
 
   return { passed: true, newState };
 }
+

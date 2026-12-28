@@ -363,3 +363,25 @@ describe('Relances de blocage V3', () => {
     expect(answer(choice, 'brawler/0/BOTH_DOWN', rng(0.4)).status).toBe('waiting');
   });
 });
+
+it('Pro utilisé sur Cerveau Lent ne peut pas être utilisé sur le blocage suivant', () => {
+  const state = origin([]);
+  state.ruleset = 'season_3';
+  state.players[0].st = 4;
+  state.players[0].skills = ['pro', 'bone-head'];
+  const pending = wait(startBlockInjuryResolution(request(state), 'A', rng(0)), 'pro-reroll', 'A');
+  const next = wait(answer(pending, 'accept-reroll', rng(.4, .9, .2, .2)), 'block-die-choice', 'A');
+  expect(next.state.players[0].usedRerollSkills).toEqual(['pro']);
+  expect(diePurposes(next.replay.journal)).toEqual(['bone-head', 'pro-check', 'bone-head', 'block', 'block']);
+});
+
+it('Pro sur Répulsion avant les dés du blocage', () => {
+  const state = origin(['foul-appearance']);
+  state.ruleset = 'season_3';
+  state.players[0].st = 4;
+  state.players[0].skills = ['pro'];
+  const pending = wait(startBlockInjuryResolution(request(state), 'A', rng(0)), 'pro-reroll', 'A');
+  const next = wait(answer(pending, 'accept-reroll', rng(.4, .9, .2, .2)), 'block-die-choice', 'A');
+  expect(next.state.players[0].usedRerollSkills).toEqual(['pro']);
+  expect(diePurposes(next.replay.journal)).toEqual(['foul-appearance', 'pro-check', 'foul-appearance', 'block', 'block']);
+});

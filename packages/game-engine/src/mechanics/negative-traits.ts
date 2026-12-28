@@ -4,6 +4,7 @@
  */
 
 import type { GameState, Player, RNG, Position, BlockResult, CasualtyOutcome, ActionType } from '../core/types';
+import { rollActivationWithPro } from '../skills/action-pro';
 import { hasSkill } from '../skills/skill-effects';
 import { hasPlayerActed, setPlayerAction } from '../core/game-state';
 import { createLogEntry } from '../utils/logging';
@@ -57,7 +58,9 @@ export function checkBoneHead(
   }
 
   // Roll D6: succeed on 2+
-  const roll = rollDie(rng, 6, 'bone-head', player.id);
+  const attempted = rollActivationWithPro(state, player, rng, 'bone-head', 2);
+  state = attempted.state;
+  const roll = attempted.roll;
   const success = roll >= 2;
 
   const rollLog = createLogEntry(
@@ -155,7 +158,9 @@ export function checkReallyStupid(
   const targetNumber = hasHelper ? 2 : 4;
 
   // Roll D6
-  const roll = rollDie(rng, 6, 'really-stupid', player.id);
+  const attempted = rollActivationWithPro(state, player, rng, 'really-stupid', targetNumber);
+  state = attempted.state;
+  const roll = attempted.roll;
   const success = roll >= targetNumber;
 
   const rollLog = createLogEntry(
@@ -226,10 +231,12 @@ export function checkWildAnimal(
   }
 
   // Roll D6
-  const roll = rollDie(rng, 6, 'wild-animal', player.id);
   // +2 modifier for Block or Blitz actions
   const isBlockOrBlitz = moveType === 'BLOCK' || moveType === 'BLITZ';
   const modifier = isBlockOrBlitz ? 2 : 0;
+  const attempted = rollActivationWithPro(state, player, rng, 'wild-animal', 4 - modifier);
+  state = attempted.state;
+  const roll = attempted.roll;
   const total = roll + modifier;
   const success = total >= 4;
 
@@ -457,7 +464,9 @@ export function checkAnimalSavagery(
     return { passed: true, newState: state };
   }
 
-  const roll = rollDie(rng, 6, 'animal-savagery', player.id);
+  const attempted = rollActivationWithPro(state, player, rng, 'animal-savagery', 2);
+  state = attempted.state;
+  const roll = attempted.roll;
   const success = roll >= 2;
 
   const rollLog = createLogEntry(
@@ -507,11 +516,13 @@ export function checkAnimalSavagery(
   }
 
   // Pick random adjacent teammate
-  const targetIndex = Math.floor(rng() * standingTeammates.length);
+  const targetIndex = rng.chooseActionReroll
+    ? (standingTeammates.length === 1 ? 0 : rollDie(rng, standingTeammates.length, 'animal-savagery-target', player.id) - 1)
+    : Math.floor(rng() * standingTeammates.length);
   const target = standingTeammates[targetIndex];
 
   // Perform forced 1-die block against teammate
-  const blockRoll = rollDie(rng, 6, 'block', player.id);
+  const blockRoll = rollDie(rng, 6, rng.chooseActionReroll ? 'animal-savagery-block' : 'block', player.id);
   const blockResult = blockResultFromRoll(blockRoll);
 
   const lashLog = createLogEntry(
@@ -609,7 +620,9 @@ export function checkBloodlust(
   // 2+/3+/4+). Aucun modificateur Block/Blitz n'existe dans la regle.
   // Avant le fix, on ajoutait +1 si BLOCK/BLITZ — modificateur invente
   // qui rendait Bloodlust trop facile pour les Vampires qui blitzent.
-  const roll = rollDie(rng, 6, 'bloodlust', player.id);
+  const attempted = rollActivationWithPro(state, player, rng, 'bloodlust', targetNumber);
+  state = attempted.state;
+  const roll = attempted.roll;
   // Natural 1 always fails (BB2020 standard).
   const success = roll !== 1 && roll >= targetNumber;
 
@@ -681,7 +694,9 @@ export function checkTakeRoot(
   }
 
   // Roll D6: succeed on 2+
-  const roll = rollDie(rng, 6, 'take-root', player.id);
+  const attempted = rollActivationWithPro(state, player, rng, 'take-root', 2);
+  state = attempted.state;
+  const roll = attempted.roll;
   const success = roll >= 2;
 
   const rollLog = createLogEntry(
@@ -963,7 +978,9 @@ export function checkFoulAppearance(
   }
 
   // Roll D6: succeed on 2+
-  const roll = rollDie(rng, 6, 'foul-appearance', attacker.id);
+  const attempted = rollActivationWithPro(state, attacker, rng, 'foul-appearance', 2);
+  state = attempted.state;
+  const roll = attempted.roll;
   const success = roll >= 2;
 
   const rollLog = createLogEntry(
@@ -1101,3 +1118,4 @@ export function logInstablePrevention(
     gameLog: [...state.gameLog, entry],
   };
 }
+

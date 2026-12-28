@@ -1,5 +1,9 @@
 import {
   applyMove,
+  PRO_ACTION_VERSION,
+  isProActionMove,
+  startProActionResolution,
+  resumeProActionResolution,
   getLegalMoves,
   startBlockInjuryResolution,
   startDodgeResolution,
@@ -45,6 +49,8 @@ export function resolveAsync(
         throw new Error("Décision périmée ou choix invalide.");
       }
       const token = { decisionId: pending.id, expectedRevision };
+      if (replay.engineVersion === PRO_ACTION_VERSION)
+        return resumeProActionResolution(replay, actor, { ...token, optionId: answer.optionId }, rng);
       if (replay.command.type === "MOVE") {
         return resumeDodgeResolution(
           replay,
@@ -70,6 +76,10 @@ export function resolveAsync(
       commandId: "action-" + revision,
       format: (state as any).format ?? "bb11",
     };
+    if (isProActionMove(move)) {
+      const result = startProActionResolution({ ...start, command: move }, actor, rng);
+      if (result.status !== "unsupported") return result;
+    }
     if (move.type === "BLOCK")
       return startBlockInjuryResolution(
         { ...start, command: move },
@@ -115,3 +125,4 @@ export function finishTurnover(state: ExtendedGameState, rng: Input[2]) {
   if (moves.length !== 1 || moves[0].type !== "END_TURN") return state;
   return applyMove(state, { type: "END_TURN" }, rng) as ExtendedGameState;
 }
+
