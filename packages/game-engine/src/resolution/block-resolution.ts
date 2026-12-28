@@ -113,16 +113,16 @@ function bindReactionChoices(
         return selected.position;
       }
     },
-    choosePickup(state, defender) {
+    choosePickup(state, defender, reroll = false) {
       context.state = state;
       return (
         decide({
-          rule: 'trickster-pickup',
+          rule: reroll ? 'sure-hands-reroll' : 'trickster-pickup',
           coach: defender.team,
           required: false,
           options: [
-            { id: 'trickster-pick-up', kind: 'accept' },
-            { id: 'decline-trickster-pickup', kind: 'decline' },
+            { id: reroll ? 'accept-reroll' : 'trickster-pick-up', kind: 'accept' },
+            { id: reroll ? 'decline-reroll' : 'decline-trickster-pickup', kind: 'decline' },
           ],
         }).kind === 'accept'
       );
@@ -487,3 +487,4 @@ export function resumeLegacyBlockChoice(
   }
   return resumeBlockResolution(saved, actor, { ...token, optionId }, rng);
 }
+

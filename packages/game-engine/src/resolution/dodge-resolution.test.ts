@@ -133,11 +133,14 @@ it('rejoue les dés de Poursuite avant la réponse de relance', () => {
 
 it('conserve la relance de compétence dans le format Sevens', () => {
   const origin = { ...fixture('season_3', ['dodge']), width: 20, height: 11 };
-  const result = startDodgeResolution(
+  const initial = startDodgeResolution(
     { origin, command, commandId: 'sevens', originRevision: 20, format: 'sevens' },
     'A',
-    samples(0.2, 0.75)
+    samples(0.2)
   );
+  const pending = waiting(initial);
+  expect(pending.decision.rule).toBe("dodge-reroll");
+  const result = resumeDodgeResolution(snapshot(pending.replay), "A", token(pending), use, samples(0.75));
   if (result.status !== 'completed') throw new Error(`Expected completion, got ${result.status}`);
   expect(dice(result.journal)).toEqual([
     ['dodge', 6, 2],
@@ -259,3 +262,4 @@ it('termine les rebonds bornés même lorsque le ballon reste entre deux joueurs
     snapshot(applyMove(pending.state, decline, samples(...tail)))
   );
 });
+

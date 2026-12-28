@@ -49,7 +49,7 @@ function dodgeRunner(rng: RNG): ResolutionRunner {
       if (pending?.rollType !== 'dodge') return;
       const option = context.decide({
         key: `dodge/${pending.playerId}/team-reroll`,
-        rule: 'team-reroll',
+        rule: pending.skill ? 'dodge-reroll' : 'team-reroll',
         coach: pending.team,
         required: false,
         options: [
@@ -112,3 +112,4 @@ export function resumeDodgeResolution(
     dodgeRunner(rng)
   );
 }
+

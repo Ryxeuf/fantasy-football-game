@@ -1,3 +1,4 @@
+import { availableSkill } from './skill-choice';
 import { rollDie } from '../utils/dice';
 /**
  * S27.8.6 — Sous-handlers de mouvement extraits de `actions.ts`.
@@ -178,7 +179,7 @@ export function handleDodgeRoll(
       finalDodgeSuccess = true;
     }
   }
-  if (!finalDodgeSuccess && canSkillReroll(player, 'on-dodge', state)) {
+  if (!finalDodgeSuccess && state.ruleset === 'season_2' && canSkillReroll(player, 'on-dodge', state)) {
     const rerollLog = createLogEntry(
       'dice',
       `Dodge : relance de l'esquive (${dodgeResult.diceRoll} raté)`,
@@ -219,7 +220,7 @@ export function handleDodgeRoll(
       let gfiSuccess = gfiRoll >= gfiTarget;
 
       // Sure Feet auto-reroll (via skill registry)
-      if (!gfiSuccess && canSkillReroll(player, 'on-gfi', state)) {
+      if (!gfiSuccess && state.ruleset === 'season_2' && canSkillReroll(player, 'on-gfi', state)) {
         const sfLog = createLogEntry(
           'dice',
           `Sure Feet : relance du GFI (${gfiRoll} raté)`,
@@ -253,9 +254,9 @@ export function handleDodgeRoll(
 
       if (!gfiSuccess) {
         // Offrir relance d'equipe si disponible
-        if (canUseTeamReroll(next, player.team)) {
+        if (availableSkill(state, player, 'sure-feet') || canUseTeamReroll(next, player.team)) {
           next.pendingReroll = {
-            rollType: 'gfi',
+            rollType: 'gfi', skill: availableSkill(state, player, 'sure-feet'),
             playerId: player.id,
             team: player.team,
             targetNumber: gfiTarget,
@@ -285,8 +286,10 @@ export function handleDodgeRoll(
   }
 
   // Echec d'esquive : offrir relance d'equipe si disponible
-  if (canUseTeamReroll(next, player.team)) {
+  const skill = availableSkill(state, player, 'dodge', from);
+  if (skill || canUseTeamReroll(next, player.team)) {
     next.pendingReroll = {
+      skill, rushAfterDodge: isDodgeGFI && state.ruleset !== 'season_2',
       rollType: 'dodge',
       playerId: player.id,
       team: player.team,
@@ -348,7 +351,7 @@ export function handleNormalMove(
     let gfiSuccess = gfiRoll >= gfiTarget;
 
     // Sure Feet : relance automatique du GFI rate (via skill registry)
-    if (!gfiSuccess && canSkillReroll(player, 'on-gfi', state)) {
+    if (!gfiSuccess && state.ruleset === 'season_2' && canSkillReroll(player, 'on-gfi', state)) {
       const rerollLog = createLogEntry(
         'dice',
         `Sure Feet : relance du GFI (${gfiRoll} raté)`,
@@ -385,9 +388,9 @@ export function handleNormalMove(
 
     if (!gfiSuccess) {
       // GFI echoue : offrir relance d'equipe si disponible
-      if (canUseTeamReroll(next, player.team)) {
+      if (availableSkill(state, player, 'sure-feet') || canUseTeamReroll(next, player.team)) {
         next.pendingReroll = {
-          rollType: 'gfi',
+          rollType: 'gfi', skill: availableSkill(state, player, 'sure-feet'),
           playerId: player.id,
           team: player.team,
           targetNumber: gfiTarget,
@@ -460,3 +463,4 @@ export function handleNormalMove(
 
   return next;
 }
+

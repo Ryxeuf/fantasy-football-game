@@ -19,7 +19,7 @@ export interface BlockReactionChoices {
     receivers: Player[]
   ): string | null;
   choosePlacement(state: GameState, defender: Player, squares: Position[]): Position | undefined;
-  choosePickup(state: GameState, defender: Player): boolean;
+  choosePickup(state: GameState, defender: Player, reroll?: boolean): boolean;
   deferredScorer(): string | undefined;
 }
 
@@ -74,7 +74,9 @@ function applyTrickster(
   const modifiers =
     calculatePickupModifiers(state, position, placed.team) + getPickupSkillModifiers(state, placed);
   let result = performPickupRoll(placed, rng, modifiers, 'trickster-pickup');
-  if (!result.success && canSkillReroll(placed, 'on-pickup', state)) {
+  if (!result.success && (state.ruleset === 'season_2'
+    ? canSkillReroll(placed, 'on-pickup', state)
+    : hasSkill(placed, 'sure-hands') && choices.choosePickup({ ...state, lastDiceResult: result }, placed, true))) {
     result = performPickupRoll(placed, rng, modifiers, 'trickster-pickup');
   }
   const pickupLog = createLogEntry(
@@ -142,3 +144,4 @@ export function resolveBlockReactions(
   }
   return state;
 }
+

@@ -582,12 +582,14 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
     }
   }
   const prompts: Record<string,string> = {
+    "dodge-reroll":"Utiliser Esquive sans dépenser de relance d’équipe ?",
     "team-reroll":"Utiliser une relance d’équipe ?", "block-die-choice":"Choisissez un dé de blocage",
     "push-direction":"Choisissez la case de recul", "chain-push-direction":"Choisissez la case du prochain recul",
     "follow-up":"Poursuivre après le blocage ?", "block-apothecary":"Utiliser l’apothicaire ?",
     "crowd-apothecary":"Utiliser l’apothicaire ?", "push-fend":"Utiliser Parade ?",
     "dump-off":"Choisissez un receveur ou refusez la passe", "trickster":"Choisissez une case de déplacement",
     "push-skill":"Choisissez une compétence", "block-reaction-order":"Choisissez la première réaction",
+    "sure-hands-reroll":"Utiliser Prise sûre pour relancer le ramassage ?",
     "trickster-pickup":"Ramasser le ballon ?",
   };
 
