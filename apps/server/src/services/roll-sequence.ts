@@ -314,3 +314,54 @@ export function logTimes(turns: readonly { createdAt: Date; payload: unknown }[]
   }
   return times;
 }
+
+// Read only a contiguous chain of reroll decisions following a route receipt.
+// Never expose an opponent's intent, a replay token or an uncommitted outcome.
+export function restoredRoute(turns: readonly { payload: unknown }[], userId: string) {
+  type Row = {
+    type?: string;
+    userId?: string;
+    expectedRevision?: number;
+    route?: { x: number; y: number }[];
+    move?: { type: string; playerId?: string; optionId?: string; useReroll?: boolean };
+    gameState?: import("@bb/game-engine").ExtendedGameState & { commandRevision: number };
+  };
+  let expected = 0;
+  let end: Row["gameState"];
+  for (let i = turns.length - 1; i >= 0; i--) {
+    const row = turns[i].payload as Row | null;
+    if (!row?.gameState) continue;
+    const s = row.gameState;
+    const m = row.move;
+    if (!m || row.type !== "gameplay-move" || row.userId !== userId ||
+        s.gamePhase !== "playing" || s.preMatch || s.isTurnover ||
+        !Number.isSafeInteger(s.commandRevision)) return;
+    if (!end) {
+      if (!(m.type === "REROLL_CHOOSE" && m.useReroll ||
+            m.type === "ANSWER_DECISION" && m.optionId === "accept-reroll") ||
+          !s.lastDiceResult?.success ||
+          Object.entries(s).some(([k,v]) => (k === "asyncDecision" || k.startsWith("pending")) && v)) return;
+      end = s;
+      expected = s.commandRevision - 1;
+      continue;
+    }
+    const id = end.lastDiceResult!.playerId;
+    if (s.commandRevision !== expected || s.pendingReroll?.playerId !== id ||
+        s.currentPlayer !== end.currentPlayer || s.turn !== end.turn || s.half !== end.half) return;
+    if (m.type === "MOVE") {
+      const path = row.route;
+      if (m.playerId !== id || !Array.isArray(path) || path.length > 16 ||
+          !Number.isSafeInteger(row.expectedRevision) ||
+          path.some(p => !Number.isInteger(p?.x) || !Number.isInteger(p?.y))) return;
+      const count = s.commandRevision - row.expectedRevision!;
+      const player = end.players?.find(p => p.id === id);
+      if (count < 1 || count >= path.length || !player || player.stunned ||
+          player.team !== end.currentPlayer || end.playerActions?.[id] !== "MOVE" ||
+          player.pos.x !== path[count - 1].x || player.pos.y !== path[count - 1].y) return;
+      return { revision: end.commandRevision, playerId: id,
+        steps: path.slice(count).map(({ x, y }) => ({ x, y })) };
+    }
+    if (m.type !== "ANSWER_DECISION" && m.type !== "REROLL_CHOOSE") return;
+    expected--;
+  }
+}

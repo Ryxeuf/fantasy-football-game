@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { makeRNG } from "@bb/game-engine";
-import { logTimes, rollSequence } from "./roll-sequence";
+import { logTimes, rollSequence, restoredRoute } from "./roll-sequence";
 const state = {
   players: [{ id: "p", team: "B", name: "Gus", number: 3 }],
   teamNames: { teamA: "A", teamB: "B" },
@@ -146,4 +146,29 @@ it("rattache chaque jet au pas qui l'a déclenché dans un trajet groupé", () =
     recordedDice: [{purpose:"dodge",faces:6,value:4},{purpose:"pickup",faces:6,value:2}],
   }));
   expect(rollSequence(turns).map(step=>step.movementRevision)).toEqual([8,8,10,10]);
+});
+
+it("recovers only the owner's unplayed cells through consecutive decisions", () => {
+  const pos = { x: 4, y: 3 };
+  const path = [{ x: 3, y: 3 }, pos, { x: 5, y: 2 }, { x: 6, y: 3 }];
+  const common = { type: "gameplay-move", userId: "coach" };
+  const base = { gamePhase: "playing", currentPlayer: "A", turn: 1, half: 1,
+    players: [{ id: "p", team: "A", pos }], playerActions: { p: "MOVE" } };
+  const waiting = { ...base, pendingReroll: { playerId: "p" } };
+  const receipt = turn("a", { ...common, expectedRevision: 4, route: path,
+    move: { type: "MOVE", playerId: "p" }, gameState: { ...waiting, commandRevision: 6 } });
+  const pro = turn("b", { ...common, move: { type: "REROLL_CHOOSE", useReroll: false },
+    gameState: { ...waiting, commandRevision: 7 } });
+  const answer = (changes = {}) => turn("c", { ...common,
+    move: { type: "ANSWER_DECISION", optionId: "accept-reroll" },
+    gameState: { ...base, commandRevision: 8, lastDiceResult: { playerId: "p", success: true }, ...changes } });
+  const rows = [receipt, pro, answer()];
+  expect(restoredRoute(rows, "coach")).toEqual({ revision: 8, playerId: "p", steps: path.slice(2) });
+  expect(restoredRoute(rows, "other")).toBeUndefined();
+  expect(restoredRoute([receipt, answer()], "coach")).toBeUndefined();
+  expect(restoredRoute([receipt, pro], "coach")).toBeUndefined();
+  for (const change of [{ turn: 2 }, { isTurnover: true }, { lastDiceResult: { success: false } },
+    { pendingReroll: {} }, { currentPlayer: "B" }, { players: [] }]) {
+    expect(restoredRoute([receipt, pro, answer(change)], "coach")).toBeUndefined();
+  }
 });

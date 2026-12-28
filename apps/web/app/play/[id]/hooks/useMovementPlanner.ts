@@ -18,6 +18,13 @@ import { submitMoveHttp } from "./submitMoveHttp";
 
 import type { useRouteMotion } from "./useRouteMotion";
 
+export type RestoredRoute = {
+  matchId: string;
+  revision: number;
+  playerId: string;
+  steps: Position[];
+};
+
 type Mode = "safe" | "short" | "manual";
 export function useMovementPlanner(
   matchId: string,
@@ -28,6 +35,7 @@ export function useMovementPlanner(
   startMotion?: ReturnType<typeof useRouteMotion>["start"],
   rerolled?: number,
   seenRevision?: number,
+  restored?: RestoredRoute,
 ) {
   const flag = useFeatureFlagOrOff(MOVEMENT_PLANNER_FLAG);
   const player = state?.players.find((p) => p.id === state.selectedPlayerId);
@@ -47,10 +55,12 @@ export function useMovementPlanner(
     key: string;
     route: MovementRoute;
     opponent?: string;
+    recovered?: boolean;
   }>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
+  const consumed = useRef("");
   const paused = useRef<{
     at: number;
     id: string;
@@ -65,6 +75,7 @@ export function useMovementPlanner(
     setError("");
     setDraft(undefined);
     return () => {
+      consumed.current = "";
       paused.current = undefined;
       generation.current++;
     };
@@ -211,8 +222,30 @@ export function useMovementPlanner(
         state.lastDiceResult?.success && state.lastDiceResult.playerId === saved.id &&
         !Object.entries(state).some(([k,v]) => (k === "asyncDecision" || k.startsWith("pending")) && v) &&
         legal.some(p => p.x === first.x && p.y === first.y)) {
+      consumed.current = key;
       void send(saved.remaining);
     }
+  });
+  useEffect(() => {
+    if (!restored || !enabled || !player || !state || busy || lock.current ||
+        restored.matchId !== matchId || restored.playerId !== player.id ||
+        restored.revision !== revision(state) || seenRevision !== restored.revision ||
+        state.playerActions?.[player.id] !== "MOVE" || consumed.current === key) return;
+    consumed.current = key;
+    if (route) return;
+    // Validate every saved edge in order. Never substitute a different path.
+    let rebuilt: MovementRoute | undefined;
+    for (const cell of restored.steps) {
+      rebuilt = movementRoutes(state, player, legal, "manual", rebuilt).get(squareKey(cell));
+      if (!rebuilt) {
+        setError("Le trajet enregistré n’est plus disponible. Choisis un nouveau chemin.");
+        return;
+      }
+    }
+    if (!rebuilt) return;
+    // Only the device which just answered the decision may auto-continue.
+    if (rerolled === restored.revision) void send(rebuilt.steps);
+    else setDraft({ key, route: rebuilt, recovered: true });
   });
   function undo() {
     if (!route || route.steps.length < 2) return cancel();
@@ -230,6 +263,7 @@ export function useMovementPlanner(
   }
   return {
     enabled,
+    recovered: !!(route && draft?.recovered),
     showBlockPreview: !!flag,
     blitz,
     approach,
