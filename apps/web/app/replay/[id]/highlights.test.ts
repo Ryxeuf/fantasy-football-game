@@ -26,3 +26,12 @@ it("accepts an empty match and a pre-game snapshot without a log", () => {
     { index: 0, label: "Avant-match" },
   ]);
 });
+
+it("keeps a score change within the same turn and a later turnover", () => {
+  expect(highlights([frame(), frame("A", false, 1), frame("A", true, 1)]))
+    .toEqual([
+      { index: 0, label: "MT1 · Tour 1 · A" },
+      { index: 1, label: "Score 1–0" },
+      { index: 2, label: "Turnover" },
+    ]);
+});
