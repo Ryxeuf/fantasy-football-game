@@ -46,16 +46,16 @@ describe("Service IA — computeAIMove (N.4)", () => {
     // move peut etre null si aucun coup legal, mais isAITurn doit etre true.
   });
 
-  it("isAITurnToAct retourne false quand preMatch n'est pas idle/setup", () => {
+  it("isAITurnToAct retourne false quand preMatch n'est pas idle", () => {
     const state = makeStubState({ currentPlayer: "B" });
     (state as any).preMatch = { phase: "fans" };
     expect(isAITurnToAct(state, "B")).toBe(false);
   });
 
-  it("isAITurnToAct retourne true quand preMatch.phase est setup et c'est le tour IA", () => {
+  it("isAITurnToAct retourne false quand preMatch.phase est setup et c'est le tour IA", () => {
     const state = makeStubState({ currentPlayer: "B" });
     (state as any).preMatch = { phase: "setup" };
-    expect(isAITurnToAct(state, "B")).toBe(true);
+    expect(isAITurnToAct(state, "B")).toBe(false);
   });
 
   it("respecte la seed pour la reproductibilite du choix de coup", () => {
@@ -71,4 +71,10 @@ describe("Service IA — computeAIMove (N.4)", () => {
     expect(a.isAITurn).toBe(b.isAITurn);
     expect(a.move).toEqual(b.move);
   });
+});
+
+it("leaves a suspended decision untouched", () => {
+  const state = { ...makeStubState(), asyncDecision: { coach: "B" } };
+  expect(computeAIMove({ state, aiTeam: "A", difficulty: "hard" }))
+    .toEqual({ move: null, isAITurn: false });
 });

@@ -1588,3 +1588,21 @@ describe("Route: POST /match/:id/move (S25.5m)", () => {
     });
   });
 });
+
+it("rejects practice creation before the handler when ai_training is off", async () => {
+  const flags = await import("../services/featureFlags");
+  const check = vi.spyOn(flags, "isEnabled").mockResolvedValue(false);
+  try {
+    const { default: router } = await import("./match");
+    const route = router.stack.find((layer: any) => layer.route?.path === "/practice")?.route;
+    const middleware = route?.stack[1].handle;
+    const next = vi.fn();
+    const res = { status: vi.fn().mockReturnThis(), json: vi.fn() };
+    await (middleware as any)({ user: { id: "coach", roles: [] } }, res, next);
+    expect(check).toHaveBeenCalledWith("ai_training", "coach", { roles: [] });
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(next).not.toHaveBeenCalled();
+  } finally {
+    check.mockRestore();
+  }
+});

@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { getLegalMoves } from '../actions/actions';
 import { setup } from '../core/game-state';
 import { makeRNG } from '../utils/rng';
 import type { GameState, Move, Player, RNG } from '../core/types';
@@ -270,4 +271,23 @@ describe('IA difficulty: qualite relative (hard > easy en moyenne)', () => {
     // Sur 40 tirages, hard doit proposer plus d'actions concretes que easy
     expect(hardPositive).toBeGreaterThan(easyPositive);
   });
+});
+
+describe('choix de départ reproductibles sur le moteur réel', () => {
+  for (const difficulty of AI_DIFFICULTY_LEVELS) {
+    it(difficulty + ' choisit une option légale sans modifier le plateau', () => {
+      for (const state of [blockAdvantageState(), carrierAdvancedState()]) {
+        const before = JSON.stringify(state);
+        const legal = getLegalMoves(state);
+        expect(legal.length).toBeGreaterThan(0);
+        const decide = () => pickAIMove(state, 'A', {
+          difficulty, rng: makeRNG('solo-opening-' + difficulty),
+        });
+        const move = decide();
+        expect(legal).toContainEqual(move);
+        expect(decide()).toEqual(move);
+        expect(JSON.stringify(state)).toBe(before);
+      }
+    });
+  }
 });

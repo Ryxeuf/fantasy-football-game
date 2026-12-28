@@ -38,8 +38,8 @@ export interface ComputeAIMoveResult {
 export function isAITurnToAct(state: GameState, aiTeam: TeamId): boolean {
   if (!state) return false;
   // Extended game states (pre-match, post-match) stockent la phase ailleurs.
-  const preMatchPhase = (state as any)?.preMatch?.phase;
-  if (preMatchPhase && preMatchPhase !== "idle" && preMatchPhase !== "setup") {
+  const phase = state as GameState & { preMatch?: { phase?: string }; asyncDecision?: unknown };
+  if (phase.asyncDecision || (phase.preMatch?.phase && phase.preMatch.phase !== "idle")) {
     return false;
   }
   return state.currentPlayer === aiTeam;
