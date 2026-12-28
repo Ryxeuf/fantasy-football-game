@@ -77,10 +77,10 @@ export function ReserveStrip({
               <div role="group" aria-label="Titulaire à remplacer"
                 className="flex gap-2 overflow-x-auto py-1">
                 {starters.map((p) => (
-                  <button type="button" key={p.id} disabled={setupSubmitting}
+                  <button type="button" key={p.id} disabled={setupSubmitting || p.isCaptain === true}
                     className="min-h-11 shrink-0 rounded-lg border border-amber-300 px-3 text-sm"
                     onClick={() => onReplace?.(reserve.id, p.id)}>
-                    Sortir #{p.number} {p.name}
+                    {p.isCaptain ? "Capitaine obligatoire" : "Sortir"} #{p.number} {p.name}
                   </button>
                 ))}
               </div>

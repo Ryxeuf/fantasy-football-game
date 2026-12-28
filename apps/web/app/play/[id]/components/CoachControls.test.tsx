@@ -256,3 +256,13 @@ it("offers the selected reserve a starter slot and locks it while saving", () =>
   expect(onReplace).toHaveBeenCalledTimes(1);
   view.unmount();
 });
+
+it("keeps an active captain even outside the first eleven", () => {
+  const state = fixture("A", 13);
+  state.players[12].isCaptain = true;
+  const draft = formation(state, "A", true)!;
+  expect(draft.preMatch.placedPlayers).toContain("12");
+  expect(replaceStarter(draft, "A", "11", "12")).toBeNull();
+  state.players[12].state = "knocked_out";
+  expect(formation(state, "A", true)!.preMatch.placedPlayers).not.toContain("12");
+});

@@ -12,7 +12,7 @@ export function replaceStarter(
     (p) => p.team === side && (!p.state || p.state === "active"),
   );
   const starter = eligible.find((p) => p.id === outgoing && p.pos.x >= 0);
-  if (!starter || !pre.placedPlayers.includes(outgoing)) return null;
+  if (!starter || starter.isCaptain || !pre.placedPlayers.includes(outgoing)) return null;
   if (!eligible.some((p) => p.id === incoming && p.pos.x < 0)) return null;
   if (pre.placedPlayers.includes(incoming)) return null;
 
