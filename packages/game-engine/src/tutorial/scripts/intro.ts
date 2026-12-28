@@ -77,8 +77,8 @@ export const MON_PREMIER_MATCH: TutorialScript = {
       action: 'block-player',
       highlights: [{ kind: 'dice', target: 'block-dice' }],
       imageKey: 'tutorial/block',
-      tipFr: 'Les des de blocage ne sont pas des D6 : chaque face represente un resultat specifique.',
-      tipEn: 'Block dice are not D6: each face represents a specific outcome.',
+      tipFr: 'Les dés de blocage ont six faces avec des symboles. Lis les résultats avant de choisir.',
+      tipEn: 'Block dice have six faces with symbols. Read the results before choosing.',
     },
     {
       id: 'pickup',

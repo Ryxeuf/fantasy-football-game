@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { fireEvent, render, within } from "@testing-library/react";
-import { PracticeStep } from "./PracticeStep";
+import { PracticeStep, TrainingLink } from "./PracticeStep";
 
 it("allows retrying a block and explains the stronger side", () => {
   const view = render(<PracticeStep id="block" fr />);
@@ -22,5 +22,11 @@ it("requires selection, then movement, then ending the turn", () => {
   fireEvent.click(ui.getByText("Fin du tour"));
   fireEvent.click(ui.getByText("Rejouer"));
   expect(ui.getByLabelText("Case 3").hasAttribute("disabled")).toBe(true);
+  view.unmount();
+});
+
+it("keeps the first match link closed without the flag provider", () => {
+  const view = render(<TrainingLink fr />);
+  expect(view.container.querySelector("a")).toBeNull();
   view.unmount();
 });
