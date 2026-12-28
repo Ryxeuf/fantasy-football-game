@@ -34,6 +34,31 @@ try {
     }
   }
   const token = jwt.sign({ sub: "alice" }, JWT_SECRET, { expiresIn: "1m" });
+  // A five-square path must survive a lost HTTP response and a fresh process.
+  if (first) {
+    await prisma.match.create({ data: {
+      id: "route", mode: "async", seed: "repeatable", status: "active",
+      turns: { create: { number: 1, payload: { gameState: setup() } } },
+    } });
+    for (const [index, userId] of ["alice", "bob"].entries()) {
+      await prisma.teamSelection.create({ data: {
+        matchId: "route", userId, createdAt: new Date(index * 1000),
+      } });
+    }
+  }
+  const steps = [1, 2, 3, 4, 5].map(i => ({ x: 11, y: 7 - i }));
+  const batch = await fetch("http://127.0.0.1:" + address.port + "/route/route", {
+    method: "POST",
+    headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+    body: JSON.stringify({ playerId: "A1", steps, requestId: "five", expectedRevision: 0 }),
+  });
+  const reply = await batch.json();
+  assert.equal(batch.status, 200, JSON.stringify(reply));
+  assert.equal(reply.data.gameState.commandRevision, 5);
+  assert.equal(reply.data.moveCount, 5);
+  assert.deepEqual(reply.data.gameState.players.find((p: { id: string }) => p.id === "A1").pos, steps[4]);
+  const history = await prisma.turn.findMany({ where: { matchId: "route" }, orderBy: { number: "asc" } });
+  assert.deepEqual(history.slice(1).map((t: any) => t.payload.move.to), steps);
   const send = (requestId: string, type = "END_TURN", auth = token) =>
     fetch("http://127.0.0.1:" + address.port + "/fixture/move", {
       method: "POST",
@@ -66,7 +91,7 @@ try {
     assert.equal((await send(winner, "END_TURN", bob)).status, 409);
   }
   assert.equal(await prisma.turn.count({ where: { matchId: "fixture" } }), 2);
-  console.log("RECEIPT=" + JSON.stringify({ winner, data: result.data }));
+  console.log("RECEIPT=" + JSON.stringify({ winner, data: result.data, route: reply.data }));
 } finally {
   server.close();
   await prisma.$disconnect();

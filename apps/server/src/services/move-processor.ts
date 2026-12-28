@@ -2,8 +2,8 @@ import { matchAmbiance } from "./match-ambiance";
 import { recordDice } from "./roll-sequence";
 import { actingCoach, finishTurnover, resolveAsync } from "./async-resolution";
 import { prisma } from "../prisma";
-import { applyMove, makeRNG, isMatchEnded } from "@bb/game-engine";
-import type { Move, ExtendedGameState } from "@bb/game-engine";
+import { getLegalMoves, applyMove, makeRNG, isMatchEnded } from "@bb/game-engine";
+import type { Move, Position, ExtendedGameState } from "@bb/game-engine";
 import { getUserTeamSide } from "./turn-ownership";
 import { persistMatchSPP, loadLeagueSPPContext } from "./spp-tracking";
 import { persistPlayerDeaths } from "./player-death";
@@ -25,6 +25,18 @@ import {
 } from "./match-command";
 import { computeDeadline } from "./async-match";
 import { serverLog } from "../utils/server-log";
+
+function mayContinueRoute(
+  before: ExtendedGameState, next: ExtendedGameState, id: string, to: Position,
+) {
+  const player = next.players.find(p => p.id === id);
+  return next.currentPlayer === before.currentPlayer && next.turn === before.turn &&
+    next.half === before.half && !next.isTurnover && next.gamePhase === "playing" &&
+    !next.preMatch && !Object.entries(next).some(([k, v]) =>
+      (k === "asyncDecision" || k.startsWith("pending")) && v) &&
+    player && !player.stunned && player.pos.x === to.x && player.pos.y === to.y &&
+    next.playerActions?.[id] === "MOVE" && !isMatchEnded(next);
+}
 
 export interface MoveResult {
   success: true;
@@ -57,8 +69,13 @@ export async function processMove(
   userId: string,
   move: Move,
   command: CommandMetadata = {},
+  route?: Position[],
 ): Promise<MoveResult | MoveError> {
   const { requestId, expectedRevision } = command;
+  if (route && (!requestId || expectedRevision === undefined || move.type !== "MOVE" ||
+      route.length < 2 || route.length > 16 || !isDeepStrictEqual(move.to, route[0]))) {
+    return { success: false, code: "INVALID_COMMAND", error: "Trajet invalide." };
+  }
   if (
     (requestId !== undefined || expectedRevision !== undefined) &&
     (typeof requestId !== "string" ||
@@ -110,7 +127,8 @@ export async function processMove(
         if (receipt) {
           if (
             receipt.expectedRevision !== expectedRevision ||
-            !isDeepStrictEqual(receipt.move, move)
+            !isDeepStrictEqual(receipt.route, route) ||
+            !isDeepStrictEqual(receipt.route ? receipt.originalMove : receipt.move, move)
           ) {
             return {
               success: false,
@@ -181,55 +199,79 @@ export async function processMove(
       const prevPlayer = gameState.currentPlayer;
 
       // Deterministic RNG seeded by move count
-      const moveCount = match.turns.filter(
+      const initialCount = match.turns.filter(
         (t: any) => t.payload?.type === "gameplay-move",
       ).length;
-      const rng = makeRNG(`${match.seed}-move-${moveCount}`);
-
-      const recordedDice = recordDice(rng);
-      // Apply the move
-      let metadata: object = {};
-      let newState: ExtendedGameState;
-      try {
-        if (match.mode === "async" && !match.aiOpponent && !gameState.preMatch) {
-          const resolved = resolveAsync(gameState, move, userTeamSide, rng, revision,
-            expectedRevision, (lastTurnWithState as any).payload.resolutionReplay);
-          newState = resolved.state;
-          metadata = resolved.metadata;
-        } else {
-          newState = applyMove(gameState, move, rng) as ExtendedGameState;
-        }
-        if (match.mode === "async") newState = finishTurnover(newState, rng);
-      } catch (e: unknown) {
-        const message = e instanceof Error ? e.message : "Erreur moteur de jeu";
-        return { success: false, error: message, code: "ENGINE_ERROR" };
-      }
-
-      newState = {
-        ...newState,
-        ...matchAmbiance(match.turns),
-        commandRevision: revision + 1,
-      } as ExtendedGameState;
-      // Persist the new state as a Turn
+      const ambiance = matchAmbiance(match.turns);
       const turnNumber = (match.turns.at(-1)?.number ?? 0) + 1;
-      await tx.turn.create({
-        data: {
+      const rows = [];
+      let newState: ExtendedGameState = gameState;
+      let step: Move = move;
+      for (let index = 0; index < (route?.length ?? 1); index++) {
+        const revision = revisionOf(gameState);
+        if (route && move.type === "MOVE") {
+          const to = route[index];
+          if (!getLegalMoves(gameState).some(m => m.type === "MOVE" &&
+              m.playerId === move.playerId && m.to.x === to.x && m.to.y === to.y)) {
+            if (index) break;
+            return { success: false, code: "ENGINE_ERROR", error: "Trajet illégal." };
+          }
+          step = { type: "MOVE", playerId: move.playerId, to };
+        }
+        const rng = makeRNG(`${match.seed}-move-${initialCount + index}`);
+
+        const recordedDice = recordDice(rng);
+        // Apply the move
+        let metadata: object = {};
+
+        try {
+          if (match.mode === "async" && !match.aiOpponent && !gameState.preMatch) {
+            const resolved = resolveAsync(gameState, step, userTeamSide, rng, revision,
+              index ? revision : expectedRevision, index ? undefined : (lastTurnWithState as any).payload.resolutionReplay);
+            newState = resolved.state;
+            metadata = resolved.metadata;
+          } else {
+            newState = applyMove(gameState, step, rng) as ExtendedGameState;
+          }
+          if (match.mode === "async") newState = finishTurnover(newState, rng);
+        } catch (e: unknown) {
+          const message = e instanceof Error ? e.message : "Erreur moteur de jeu";
+          if (!index) return { success: false, error: message, code: "ENGINE_ERROR" };
+          throw e;
+        }
+
+        newState = {
+          ...newState,
+          ...ambiance,
+          commandRevision: revision + 1,
+        } as ExtendedGameState;
+        rows.push({
           matchId,
-          number: turnNumber,
+          number: turnNumber + index,
           payload: {
             type: "gameplay-move",
-            ...(requestId
-              ? { requestId, expectedRevision, moveCount: moveCount + 1 }
-              : {}),
             userId,
-            move,
+            move: step,
             ...metadata,
-            ...(recordedDice.length ? {recordedDice} : {}),
+            ...(recordedDice.length ? { recordedDice } : {}),
             gameState: newState,
             timestamp: new Date().toISOString(),
           },
-        },
+        });
+        if (!route || index === route.length - 1 || step.type !== "MOVE" ||
+            !mayContinueRoute(gameState, newState, step.playerId, step.to)) break;
+        gameState = newState;
+      }
+      // Only the last committed square carries the receipt for the entire intent.
+      const last = rows[rows.length - 1];
+      if (requestId) Object.assign(last.payload, {
+        requestId, expectedRevision, moveCount: initialCount + rows.length,
+        ...(route ? { route, originalMove: move } : {}),
       });
+      const moveCount = initialCount + rows.length - 1;
+      step = last.payload.move;
+      if (route) await tx.turn.createMany({ data: rows });
+      else await tx.turn.create({ data: last });
 
       // Determine next player
       const nextTeamSide = actingCoach(newState);
@@ -265,7 +307,7 @@ export async function processMove(
         afterCommit({
           matchId,
           userId,
-          move,
+          move: step,
           match,
           newState,
           matchEnded,

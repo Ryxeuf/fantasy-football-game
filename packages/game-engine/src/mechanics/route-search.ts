@@ -24,6 +24,7 @@ export function searchRoutes(
 ) {
   const best = new Map<string, Route>();
   const origin = prefix.steps[prefix.steps.length - 1] ?? start;
+  const fixed = new Set([squareKey(start), ...prefix.steps.map(squareKey)]);
   let frontier = new Map([[squareKey(origin), prefix]]);
   for (let d = prefix.steps.length + 1; d <= limit && frontier.size; d++) {
     const next = new Map<string, Route>();
@@ -35,11 +36,7 @@ export function searchRoutes(
           if (!dx && !dy) continue;
           const to = { x: from.x + dx, y: from.y + dy };
           const key = squareKey(to);
-          if (
-            key === squareKey(start) ||
-            prefix.steps.some((p) => squareKey(p) === key)
-          )
-            continue;
+          if (fixed.has(key)) continue;
           const prev = best.get(key);
           if (
             prev &&

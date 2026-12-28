@@ -1,5 +1,5 @@
 import { requireFeatureFlag } from "../middleware/requireFeatureFlag";
-import { AI_TRAINING_FLAG } from "../services/featureFlags";
+import { AI_TRAINING_FLAG, MOVEMENT_PLANNER_FLAG } from "../services/featureFlags";
 import { logTimes, rollSequence } from "../services/roll-sequence";
 import { Router } from "express";
 import type { Response } from "express";
@@ -16,6 +16,7 @@ import {
   joinMatchSchema,
   acceptMatchSchema,
   moveSchema,
+  routeSchema,
   createMatchSchema,
   validateSetupSchema,
   placeKickoffBallSchema,
@@ -180,6 +181,26 @@ export async function handleSubmitMove(
 }
 
 router.post("/:id/move", authUser, validate(moveSchema), handleSubmitMove);
+
+router.post("/:id/route", authUser, requireFeatureFlag(MOVEMENT_PLANNER_FLAG),
+  validate(routeSchema), async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const { playerId, steps, requestId, expectedRevision } = req.body;
+      const result = await processMove(req.params.id, req.user!.id,
+        { type: "MOVE", playerId, to: steps[0] },
+        { requestId, expectedRevision }, steps);
+      if (!result.success) {
+        sendError(res, result.error, MOVE_ERROR_STATUS[result.code] ?? 500);
+        return;
+      }
+      sendSuccess(res, {
+        gameState: result.gameState, isMyTurn: result.isMyTurn, moveCount: result.moveCount,
+      });
+    } catch (error) {
+      serverLog.error("Erreur de trajet", error);
+      sendError(res, "Trajet interrompu. Vérifie le plateau.", 500);
+    }
+  });
 
 // Sprint R lot R.E.1 — vue async d'un match : deadline + isYourTurn +
 // countdown. Marche aussi pour realtime (retourne hoursRemaining=null).

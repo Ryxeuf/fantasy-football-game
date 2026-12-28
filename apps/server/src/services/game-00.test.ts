@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   insert: vi.fn(),
   broadcast: vi.fn(),
   apply: vi.fn(),
+  legal: vi.fn(),
+  batch: vi.fn(),
   dodge: vi.fn(),
   reroll: vi.fn(),
   start: vi.fn(),
@@ -43,7 +45,7 @@ vi.mock("../prisma", () => ({
       findUnique: mocks.read,
       update: mocks.update,
     },
-    turn: { create: mocks.insert },
+    turn: { create: mocks.insert, createMany: mocks.batch },
     teamSelection: {
       findMany: async ({ select }: any) => {
         if (select?.teamId) mocks.settled();
@@ -55,6 +57,7 @@ vi.mock("../prisma", () => ({
 vi.mock("@bb/game-engine", () => ({
   makeRNG: vi.fn(),
   applyMove: mocks.apply,
+  getLegalMoves: mocks.legal,
   startDodgeResolution: mocks.dodge,
   resumeDodgeResolution: mocks.reroll,
   startBlockInjuryResolution: mocks.start,
@@ -143,6 +146,32 @@ describe("GAME-01 — commandes asynchrones", () => {
     expect((await processMove("m", "alice", move, command)).success).toBe(true);
     expect(mocks.settled).toHaveBeenCalledTimes(1);
     expect(mocks.ended).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([false, true])("valide un trajet en une transaction et rejoue son reçu (interruption %s)", async (stop) => {
+    const path = [2, 3, 4, 5, 6].map(x => ({ x, y: 1 }));
+    mocks.batch.mockImplementation(async ({ data }) => saved.turns.push(...data));
+    mocks.legal.mockReturnValue(path.map(to => ({ ...move, to })));
+    mocks.apply.mockImplementation((_state, step) => ({
+      ...state, turn: 1, half: 1, players: [{ id: "p", pos: step.to }],
+      playerActions: { p: "MOVE" },
+      ...(stop && step.to.x === 3 ? { pendingReroll: { playerId: "p" } } : {}),
+    }));
+    Object.assign(saved.turns[0].payload.gameState, { turn: 1, half: 1 });
+    const result = await processMove("m", "alice", move, command, path);
+    const count = stop ? 2 : 5;
+    expect(result).toMatchObject({ success: true, moveCount: count, gameState: { commandRevision: count } });
+    expect(mocks.read).toHaveBeenCalledTimes(1);
+    expect(mocks.batch).toHaveBeenCalledTimes(1);
+    expect(mocks.update).toHaveBeenCalledTimes(1);
+    expect(mocks.broadcast).toHaveBeenCalledTimes(1);
+    expect(saved.turns.slice(1).map((t: any) => t.payload.move.to)).toEqual(path.slice(0, count));
+    saved = JSON.parse(JSON.stringify(saved));
+    expect(await processMove("m", "alice", move, command, path)).toEqual(result);
+    expect(await processMove("m", "alice", move, command, path.slice(0, 3)))
+      .toMatchObject({ code: "REQUEST_CONFLICT" });
+    expect(mocks.apply).toHaveBeenCalledTimes(count);
+    expect(mocks.batch).toHaveBeenCalledTimes(1);
   });
 
   it("réserve la réponse au défenseur et recharge le journal sans retirer les dés", async () => {

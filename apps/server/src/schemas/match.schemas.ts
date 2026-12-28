@@ -8,6 +8,16 @@ export const acceptMatchSchema = z.object({
   matchId: z.string().min(1, "matchId requis"),
 });
 
+export const routeSchema = z.object({
+  requestId: z.string().trim().min(1).max(128),
+  expectedRevision: z.number().int().nonnegative(),
+  playerId: z.string().min(1).max(128),
+  steps: z.array(z.object({
+    x: z.number().int().nonnegative(),
+    y: z.number().int().nonnegative(),
+  }).strict()).min(2).max(16),
+}).strict();
+
 export const moveSchema = z.object({
   requestId: z.string().min(1).max(128).optional(),
   expectedRevision: z.number().int().nonnegative().optional(),

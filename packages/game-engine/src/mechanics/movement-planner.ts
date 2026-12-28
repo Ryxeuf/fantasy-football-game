@@ -74,6 +74,6 @@ export function movementRoutes(
     (pos) =>
       pickup(pos) ||
       (!!player.hasBall && isInOpponentEndzone(state, { ...player, pos })),
-    manual ? prefix : undefined,
+    prefix,
   );
 }

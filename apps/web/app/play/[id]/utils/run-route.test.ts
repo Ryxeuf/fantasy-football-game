@@ -21,15 +21,13 @@ const ack = (pos: (typeof steps)[number], n: number) => ({
     commandRevision: n + 1,
   },
 });
-it("waits for each committed revision", async () => {
-  const send = vi.fn(async (p: (typeof steps)[number], n: number) => ack(p, n));
+it("sends the entire route once without client odds or dice", async () => {
+  const send = vi.fn(async () => ack(steps[1], 1));
   const accept = vi.fn();
-  await runRoute(initial, "a", steps, send, accept, () => true);
-  expect(send.mock.calls).toEqual([
-    [steps[0], 0],
-    [steps[1], 1],
-  ]);
-  expect(accept).toHaveBeenCalledTimes(2);
+  await runRoute(initial, steps.map(p => ({ ...p, rolls: [] })), send, accept, () => true);
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(send).toHaveBeenCalledWith(steps, 0);
+  expect(accept).toHaveBeenCalledTimes(1);
 });
 it.each([
   { pendingReroll: {} },
@@ -44,12 +42,14 @@ it.each([
     ...first,
     gameState: { ...first.gameState, ...change },
   }));
-  await runRoute(initial, "a", steps, send, vi.fn(), () => true);
+  const accept = vi.fn();
+  await runRoute(initial, steps, send, accept, () => true);
+  expect(accept).toHaveBeenCalledTimes("commandRevision" in change ? 0 : 1);
   expect(send).toHaveBeenCalledTimes(1);
 });
 it("never resends after an uncertain response", async () => {
   const send = vi.fn(async () => ({ success: false, error: "timeout" }));
-  expect(await runRoute(initial, "a", steps, send, vi.fn(), () => true)).toBe(
+  expect(await runRoute(initial, steps, send, vi.fn(), () => true)).toBe(
     "timeout",
   );
   expect(send).toHaveBeenCalledTimes(1);
@@ -62,7 +62,7 @@ it("ignores an acknowledgement after leaving the match", async () => {
     active = false;
     return ack(steps[0], 0);
   });
-  await runRoute(initial, "a", steps, send, accept, () => active);
+  await runRoute(initial, steps, send, accept, () => active);
   expect(send).toHaveBeenCalledTimes(1);
   expect(accept).not.toHaveBeenCalled();
 });

@@ -4,12 +4,12 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, it } from "vitest";
 
-it("returns the original async receipt in a new server process", () => {
+it("restores a five-square route and a concurrent async receipt after restart", () => {
   const dir = mkdtempSync(join(tmpdir(), "arena-restart-"));
   const options = {
     cwd: resolve("../../apps/server"),
     env: {
-      ...process.env, NODE_ENV: "test", TEST_SQLITE: "1",
+      ...process.env, FEATURE_FLAGS_FORCE_ENABLED: "true", NODE_ENV: "test", TEST_SQLITE: "1",
       TEST_DATABASE_URL: "file:" + join(dir, "match.db").replaceAll("\\", "/"),
       DATABASE_URL: "file:disabled", JWT_SECRET: "restart-test-jwt-secret-only-for-fixtures",
       MATCH_SECRET: "restart-test-match-secret-only-for-fixtures",
