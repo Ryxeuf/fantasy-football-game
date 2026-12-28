@@ -26,6 +26,7 @@ import {
   computeBlockTargets,
 } from "./hooks/useBlockPopups";
 import { FormationGrid } from "./components/FormationGrid";
+import { replaceStarter } from "./utils/replace-starter";
 import { ReserveStrip } from "./components/ReserveStrip";
 import { RollTheatre, type Step } from "./components/RollTheatre";
 import PreMatchSummary from "../../components/PreMatchSummary";
@@ -760,6 +761,13 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
           </div>}
           <ReserveStrip state={state as ExtendedGameState} myTeamSide={myTeamSide}
             selectedFromReserve={selectedFromReserve} setSelectedFromReserve={setSelectedFromReserve}
+            onReplace={(incoming, outgoing) => {
+              if (setupSubmitting || !myTeamSide) return;
+              const draft = replaceStarter(state, myTeamSide, incoming, outgoing);
+              if (!draft) return showSetupError("Remplacement indisponible.");
+              setSelectedFromReserve(null);
+              setState(draft);
+            }}
             setupSubmitting={setupSubmitting} />
           {state.preMatch?.phase === "setup" && myTeamSide === state.preMatch.currentCoach && (
             <div className="lg:hidden">

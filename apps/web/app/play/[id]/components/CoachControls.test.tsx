@@ -1,3 +1,5 @@
+import { ReserveStrip } from "./ReserveStrip";
+import { replaceStarter } from "../utils/replace-starter";
 import { describe, it, expect, vi } from "vitest";
 import { render, fireEvent, within } from "@testing-library/react";
 import {
@@ -29,6 +31,7 @@ function fixture(side: "A" | "B", count: number) {
       team: side,
       number: i + 1,
       name: "Coach " + i,
+      position: "Lineman",
       pos: { x: -1, y: -1 },
       state: "active",
       pm: 6,
@@ -210,4 +213,56 @@ it("choisit puis change d’action avant le premier jet de Cerveau lent", () => 
   fireEvent.click(panel.getByTestId("pick-BLOCK"));
   expect(onPick.mock.calls).toEqual([["MOVE"], ["BLOCK"]]);
   expect(onStart).not.toHaveBeenCalled();
+});
+
+for (const side of ["A", "B"] as const) {
+  it("keeps a reserve in the starting eleven after changing formation " + side, () => {
+    const initial = formation(fixture(side, 13), side, false)!;
+    const swapped = replaceStarter(initial, side, "12", "0")!;
+    expect(swapped.players[12].pos).toEqual(initial.players[0].pos);
+    expect(swapped.players[0].pos.x).toBe(-1);
+    expect(initial.players[12].pos.x).toBe(-1);
+    expect(new Set(swapped.preMatch.placedPlayers).size).toBe(11);
+    const deep = formation(swapped, side, true)!;
+    expect(deep.preMatch.placedPlayers).toContain("12");
+    expect(deep.preMatch.placedPlayers).not.toContain("0");
+    expect(replaceStarter(swapped, side, "0", "12")!.players[0].pos)
+      .toEqual(initial.players[0].pos);
+  });
+}
+it("rejects a KO, an opponent, a starter and the wrong coach", () => {
+  const state = formation(fixture("A", 13), "A", false)!;
+  state.players[11].state = "knocked_out";
+  state.players[12].team = "B";
+  for (const id of ["11", "12", "1"]) {
+    expect(replaceStarter(state, "A", id, "0")).toBeNull();
+  }
+  expect(replaceStarter(state, "B", "12", "0")).toBeNull();
+});
+
+it("offers the selected reserve a starter slot and locks it while saving", () => {
+  const state = formation(fixture("A", 12), "A", false)!;
+  const onReplace = vi.fn();
+  const props = {
+    state, myTeamSide: "A" as const, selectedFromReserve: "11",
+    setSelectedFromReserve: vi.fn(), onReplace,
+  };
+  const view = render(<ReserveStrip {...props} setupSubmitting={false} />);
+  const button = () => within(view.container).getByRole("button", { name: "Sortir #1 Coach 0" });
+  fireEvent.click(button());
+  expect(onReplace).toHaveBeenCalledWith("11", "0");
+  view.rerender(<ReserveStrip {...props} setupSubmitting />);
+  fireEvent.click(button());
+  expect(onReplace).toHaveBeenCalledTimes(1);
+  view.unmount();
+});
+
+it("keeps an active captain even outside the first eleven", () => {
+  const state = fixture("A", 13);
+  state.players[12].isCaptain = true;
+  const draft = formation(state, "A", true)!;
+  expect(draft.preMatch.placedPlayers).toContain("12");
+  expect(replaceStarter(draft, "A", "11", "12")).toBeNull();
+  state.players[12].state = "knocked_out";
+  expect(formation(state, "A", true)!.preMatch.placedPlayers).not.toContain("12");
 });

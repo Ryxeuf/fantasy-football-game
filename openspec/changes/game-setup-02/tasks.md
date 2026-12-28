@@ -1,0 +1,4 @@
+- [x] 1.1 Conserver le onze lors du changement de formation.
+- [x] 1.2 Proposer les remplacements sur les deux tailles d’écran.
+- [x] 1.3 Couvrir les deux camps et les refus.
+- [ ] 2.1 Vérifier CI et Playwright avant intégration.
