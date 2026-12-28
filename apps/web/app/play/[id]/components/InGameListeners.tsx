@@ -46,6 +46,13 @@ export function SoundToggleButton({ musicEnabled = true }: { musicEnabled?: bool
   const [playing,setPlaying] = useState(false);
   const [error,setError] = useState(false);
   useEffect(() => {
+    const pauseHidden = () => {
+      if (document.hidden && track.current && !track.current.paused) track.current.pause();
+    };
+    document.addEventListener("visibilitychange", pauseHidden);
+    return () => document.removeEventListener("visibilitychange", pauseHidden);
+  }, []);
+  useEffect(() => {
     const unlock = () => { if (!getSoundManager().isMuted()) getSoundManager().unlock(); };
     window.addEventListener("pointerdown",unlock);
     return () => window.removeEventListener("pointerdown",unlock);

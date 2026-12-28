@@ -251,3 +251,36 @@ it("joue les pas et le ramassage, sans rejouer les anciennes actions après sync
   rerender({state:makeMinimalState({gameLog:[step,pickup,step],soundPack:"off"})});
   expect(mockPlay).toHaveBeenCalledTimes(2);
 });
+
+it("keeps background updates silent without catching up on return", () => {
+  mockPlay.mockClear();
+  const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+  try {
+    const step = makeLogEntry({ type: "action", message: "Mouvement vers (4, 3)" });
+    const { rerender } = renderHook((state) => useSoundEffects({ state }), {
+      initialProps: makeMinimalState(),
+    });
+    hidden.mockReturnValue(true);
+    rerender(makeMinimalState({ gameLog: [step] }));
+    hidden.mockReturnValue(false);
+    rerender(makeMinimalState({ gameLog: [step] }));
+    expect(mockPlay).not.toHaveBeenCalled();
+    rerender(makeMinimalState({ gameLog: [step, { ...step, id: "next" }] }));
+    expect(mockPlay).toHaveBeenCalledTimes(1);
+  } finally {
+    hidden.mockRestore();
+  }
+});
+
+it("plays one stadium turnover instead of a step and a turnover", () => {
+  mockPlay.mockClear();
+  const { rerender } = renderHook((state) => useSoundEffects({ state }), {
+    initialProps: makeMinimalState(),
+  });
+  rerender(makeMinimalState({
+    soundPack: "stadium", isTurnover: true,
+    gameLog: [makeLogEntry({ type: "action", message: "Mouvement vers (4, 3)" })],
+  }));
+  expect(mockPlay).toHaveBeenCalledTimes(1);
+  expect(mockPlay).toHaveBeenCalledWith("turnover", "stadium");
+});
