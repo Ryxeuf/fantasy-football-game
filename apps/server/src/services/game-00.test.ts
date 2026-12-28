@@ -4,6 +4,8 @@ import { markTurnDeadline } from "./async-match";
 
 const mocks = vi.hoisted(() => ({
   settled: vi.fn(),
+  queued: vi.fn(),
+  elo: vi.fn(),
   ended: vi.fn(),
   read: vi.fn(),
   update: vi.fn(),
@@ -35,6 +37,7 @@ vi.mock("../prisma", () => ({
         unlock();
       }
     },
+    matchQueue: { findFirst: mocks.queued },
     match: {
       updateMany: async () => ({ count: 1 }),
       findUnique: mocks.read,
@@ -66,7 +69,7 @@ vi.mock("./turn-timer-orchestrator", () => ({
 vi.mock("./spp-tracking", () => ({}));
 vi.mock("./player-death", () => ({}));
 vi.mock("./permanent-injuries", () => ({}));
-vi.mock("./elo-update", () => ({}));
+vi.mock("./elo-update", () => ({ updateEloAfterMatch: mocks.elo }));
 vi.mock("./push-notifications", () => ({}));
 vi.mock("./connected-users", () => ({ isUserConnectedToMatch: () => true }));
 vi.mock("./ai-loop", () => ({}));
@@ -104,6 +107,7 @@ describe("GAME-01 — commandes asynchrones", () => {
     { mode: "realtime", aiOpponent: false },
     { mode: "realtime", aiOpponent: true },
     { mode: "async", aiOpponent: true },
+    { mode: "async", aiOpponent: false, leagueSeasonId: "season", leaguePairingId: "pair" },
   ])("clôture sans post-match permanent %o", async (options) => {
     Object.assign(saved, options);
     mocks.apply.mockReturnValue({
@@ -118,6 +122,18 @@ describe("GAME-01 — commandes asynchrones", () => {
     }));
     expect(mocks.insert).toHaveBeenCalledTimes(1);
     expect(mocks.ended).toHaveBeenCalledTimes(1);
+    expect(mocks.settled).not.toHaveBeenCalled();
+    expect(mocks.elo).not.toHaveBeenCalled();
+  });
+
+  it("préserve seulement l’Elo du matchmaking identifié en base", async () => {
+    Object.assign(saved, { mode: "realtime", aiOpponent: false });
+    mocks.queued.mockResolvedValue({ id: "entry" });
+    mocks.apply.mockReturnValue({
+      ...state, gamePhase: "ended", players: [], score: { teamA: 2, teamB: 1 },
+    });
+    expect((await processMove("m", "alice", move, command)).success).toBe(true);
+    expect(mocks.elo).toHaveBeenCalledWith(expect.anything(), "alice", "bob", 2, 1, "m");
     expect(mocks.settled).not.toHaveBeenCalled();
   });
 
