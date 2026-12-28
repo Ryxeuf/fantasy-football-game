@@ -102,7 +102,7 @@ export function RouteControls({
                     className="col-span-2 min-h-11 touch-manipulation rounded-lg bg-emerald-400 px-2 py-2 font-bold text-slate-950"
                     onClick={plan.confirm}
                   >
-                    Confirmer le trajet
+                    {plan.recovered ? "Reprendre le trajet" : "Confirmer le trajet"}
                   </button>
                 </div>
               </div>

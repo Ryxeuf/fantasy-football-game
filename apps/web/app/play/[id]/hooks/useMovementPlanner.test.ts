@@ -117,3 +117,43 @@ it.each(["success", "pro", "team", "failure", "decline", "stale", "turn", "block
     }
   },
 );
+
+it.each([true, false])("restores an exact route once on a fresh planner (local answer %s)", async local => {
+  const snapshot = { ...setup(), commandRevision: 8 } as ExtendedGameState;
+  const player = snapshot.players[0];
+  snapshot.players = [{ ...player, pos: { x: 4, y: 3 }, pm: 5 }];
+  snapshot.playerActions = { [player.id]: "MOVE" };
+  snapshot.selectedPlayerId = player.id;
+  snapshot.ball = undefined;
+  const steps = [{ x: 5, y: 2 }, { x: 6, y: 3 }];
+  const restored = { matchId: "m", revision: 8, playerId: player.id, steps };
+  const post = vi.fn(async (_url: string, _init: RequestInit) => ({
+    ok: true, json: async () => ({ success: true, gameState: { ...snapshot, commandRevision: 10 }, isMyTurn: true }),
+  }));
+  localStorage.setItem("auth_token", "fixture");
+  vi.stubGlobal("fetch", post);
+  vi.stubGlobal("crypto", { randomUUID: () => "resume" });
+  const view = renderHook(({seen, rev}) => useMovementPlanner("m", snapshot, [steps[0]], true,
+    vi.fn(), undefined, local ? 8 : undefined, seen, { ...restored, revision: rev }),
+    { initialProps: { seen: 7, rev: 8 } });
+  try {
+    expect(view.result.current.route).toBeUndefined();
+    view.rerender({ seen: 8, rev: 7 });
+    expect(view.result.current.route).toBeUndefined();
+    expect(post).not.toHaveBeenCalled();
+    await act(async () => { view.rerender({ seen: 8, rev: 8 }); });
+    if (!local) {
+      expect(view.result.current.recovered).toBe(true);
+      expect(post).not.toHaveBeenCalled();
+      await act(async () => { await view.result.current.confirm(); });
+    }
+    view.rerender({ seen: 8, rev: 8 });
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(post.mock.calls[0][1].body))).toMatchObject({ steps, expectedRevision: 8 });
+    expect(view.result.current.route).toBeUndefined();
+  } finally {
+    view.unmount();
+    vi.unstubAllGlobals();
+    localStorage.removeItem("auth_token");
+  }
+});

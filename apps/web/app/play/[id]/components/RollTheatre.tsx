@@ -1,4 +1,5 @@
 "use client";
+import type { RestoredRoute } from "../hooks/useMovementPlanner";
 import type { RouteMotion } from "../utils/route-motion";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
@@ -189,6 +190,7 @@ export function RollTheatre({
   onLogTimes,
   onSteps,
   onComplete,
+  onRestore,
   onPortraits,
   state,
 }: {
@@ -198,6 +200,7 @@ export function RollTheatre({
   busy?: boolean;
   side: string | null;
   onPortraits?: (images: Record<string, string>) => void;
+  onRestore?: (route?: RestoredRoute) => void;
   onComplete?: (revision: number) => void;
   onSteps?: (steps: Step[]) => void;
   onLogTimes?: (times: { id: string; timestamp: number }[]) => void;
@@ -225,12 +228,13 @@ export function RollTheatre({
   useEffect(() => {
     if (!side) return;
     let active = true;
-    apiRequest<{ portraits?: Record<string, string>; steps: Step[]; logTimes?: { id: string; timestamp: number }[] }>(`/match/${matchId}/sequence`)
+    apiRequest<{ restoredRoute?: Omit<RestoredRoute, "matchId">; portraits?: Record<string, string>; steps: Step[]; logTimes?: { id: string; timestamp: number }[] }>(`/match/${matchId}/sequence`)
       .then((data) => {
         if (active) {
           onLogTimes?.(data.logTimes ?? []);
           onPortraits?.(data.portraits ?? {});
           onSteps?.(data.steps);
+          onRestore?.(data.restoredRoute ? { ...data.restoredRoute, matchId } : undefined);
           setSteps(data.steps);
           setLoadedRevision(revision ?? 0);
           setFailed(false);
@@ -251,6 +255,7 @@ export function RollTheatre({
     state.gameLog?.length,
     onLogTimes,
     onSteps,
+    onRestore,
     onPortraits,
     retry,
   ]);

@@ -1,6 +1,6 @@
 import { requireFeatureFlag } from "../middleware/requireFeatureFlag";
 import { AI_TRAINING_FLAG, MOVEMENT_PLANNER_FLAG } from "../services/featureFlags";
-import { logTimes, rollSequence } from "../services/roll-sequence";
+import { logTimes, rollSequence, restoredRoute } from "../services/roll-sequence";
 import { Router } from "express";
 import type { Response } from "express";
 import { prisma } from "../prisma";
@@ -280,7 +280,7 @@ router.get("/:id/sequence", authUser, async (req: AuthenticatedRequest, res: Res
     const portraits = Object.fromEntries(teams.slice(0, 2).flatMap((selection, i) =>
       (selection.teamRef?.players ?? []).map(player =>
         [(i === 0 ? "A" : "B") + player.number + ":" + player.position, player.imageUrl])));
-    sendSuccess(res,{portraits, steps:rollSequence(match.turns, match.seed), logTimes:logTimes(match.turns)});
+    sendSuccess(res,{portraits, restoredRoute: restoredRoute(match.turns, req.user!.id), steps:rollSequence(match.turns, match.seed), logTimes:logTimes(match.turns)});
   } catch (error) {
     serverLog.error("Lecture des jets impossible", error);
     sendError(res,"Journal indisponible",500);
