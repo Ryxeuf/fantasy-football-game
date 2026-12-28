@@ -16,9 +16,12 @@
 
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 
 import type { ScrubMarker } from "./replay-scrub-markers";
+
+// Install before the controls are painted, including the first frame after loading.
+const useShortcutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 const SEEK_STEP_MS = 5_000;
 
@@ -95,7 +98,7 @@ export function useReplayShortcuts(opts: UseReplayShortcutsOptions): void {
     target,
   } = opts;
 
-  useEffect(() => {
+  useShortcutEffect(() => {
     if (!enabled) return undefined;
     const root = target ?? (typeof window !== "undefined" ? window : null);
     if (!root) return undefined;
