@@ -50,12 +50,13 @@ it.each(["safe", "short", "manual"] as const)("keeps all five squares when targe
   }
 });
 
-it.each(["success", "failure", "decline", "stale", "turn", "blocked"])(
+it.each(["success", "pro", "team", "failure", "decline", "stale", "turn", "blocked"])(
   "resumes only the exact unseen suffix after pickup reroll (%s)", async scenario => {
     const state = setup() as ExtendedGameState;
     const id = state.players[0].id;
     const path = [{ x: 6, y: 7 }, { x: 7, y: 6 }, { x: 8, y: 7 }];
-    state.players = [{ ...state.players[0], skills: [], pm: 6, pos: { x: 5, y: 7 } }];
+    const fallback = scenario === "pro" || scenario === "team";
+    state.players = [{ ...state.players[0], skills: fallback ? ["sure-hands", "pro"] : [], pm: 6, pos: { x: 5, y: 7 } }];
     state.selectedPlayerId = id;
     state.currentPlayer = state.players[0].team;
     state.playerActions = { [id]: "MOVE" };
@@ -63,10 +64,22 @@ it.each(["success", "failure", "decline", "stale", "turn", "blocked"])(
     state.teamRerolls = { teamA: 2, teamB: 2 };
     const paused = { ...applyMove(state, { type: "MOVE", playerId: id, to: path[0] }, () => 0), commandRevision: 1 };
     expect(paused.pendingReroll?.playerId).toBe(id);
+    const decisions = [];
+    let current = paused;
+    if (fallback) {
+      for (const skill of scenario === "team" ? ["pro", undefined] : ["pro"]) {
+        current = {
+          ...applyMove(current, { type: "REROLL_CHOOSE", useReroll: false }, () => { throw Error("unexpected roll"); }),
+          commandRevision: current.commandRevision + 1,
+        };
+        expect(current.pendingReroll?.skill).toBe(skill);
+        decisions.push(current);
+      }
+    }
     const resolved = {
-      ...applyMove(paused, { type: "REROLL_CHOOSE", useReroll: scenario !== "decline" },
+      ...applyMove(current, { type: "REROLL_CHOOSE", useReroll: scenario !== "decline" },
         () => scenario === "failure" ? 0 : 0.9),
-      commandRevision: scenario === "stale" ? 3 : 2,
+      commandRevision: scenario === "stale" ? 3 : current.commandRevision + 1,
     };
     if (scenario === "turn") resolved.turn++;
     const post = vi.fn(async (_url: string, _init: RequestInit) => ({
@@ -84,15 +97,19 @@ it.each(["success", "failure", "decline", "stale", "turn", "blocked"])(
       for (const pos of path) act(() => { view.result.current.pick(pos); });
       await act(async () => { await view.result.current.confirm(); });
       expect(post).toHaveBeenCalledTimes(1);
+      for (const decision of decisions) {
+        view.rerender({ snapshot: decision as ExtendedGameState, answered: 0, seen: decision.commandRevision, first: path[1] });
+        expect(post).toHaveBeenCalledTimes(1);
+      }
       const props = { snapshot: resolved as ExtendedGameState, answered: scenario === "decline" ? 0 : resolved.commandRevision,
         first: scenario === "blocked" ? path[2] : path[1], seen: 1 };
       view.rerender(props);
       expect(post).toHaveBeenCalledTimes(1);
       await act(async () => { view.rerender({ ...props, seen: resolved.commandRevision }); });
       view.rerender({ ...props, seen: resolved.commandRevision });
-      expect(post).toHaveBeenCalledTimes(scenario === "success" ? 2 : 1);
-      if (scenario === "success") expect(JSON.parse(String(post.mock.calls[1][1].body)))
-        .toMatchObject({ playerId: id, expectedRevision: 2, steps: path.slice(1) });
+      expect(post).toHaveBeenCalledTimes(scenario === "success" || fallback ? 2 : 1);
+      if (scenario === "success" || fallback) expect(JSON.parse(String(post.mock.calls[1][1].body)))
+        .toMatchObject({ playerId: id, expectedRevision: resolved.commandRevision, steps: path.slice(1) });
     } finally {
       view.unmount();
       vi.unstubAllGlobals();
