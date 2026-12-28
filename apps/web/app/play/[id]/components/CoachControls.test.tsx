@@ -1,3 +1,4 @@
+import { ReserveStrip } from "./ReserveStrip";
 import { replaceStarter } from "../utils/replace-starter";
 import { describe, it, expect, vi } from "vitest";
 import { render, fireEvent, within } from "@testing-library/react";
@@ -30,6 +31,7 @@ function fixture(side: "A" | "B", count: number) {
       team: side,
       number: i + 1,
       name: "Coach " + i,
+      position: "Lineman",
       pos: { x: -1, y: -1 },
       state: "active",
       pm: 6,
@@ -236,4 +238,21 @@ it("rejects a KO, an opponent, a starter and the wrong coach", () => {
     expect(replaceStarter(state, "A", id, "0")).toBeNull();
   }
   expect(replaceStarter(state, "B", "12", "0")).toBeNull();
+});
+
+it("offers the selected reserve a starter slot and locks it while saving", () => {
+  const state = formation(fixture("A", 12), "A", false)!;
+  const onReplace = vi.fn();
+  const props = {
+    state, myTeamSide: "A" as const, selectedFromReserve: "11",
+    setSelectedFromReserve: vi.fn(), onReplace,
+  };
+  const view = render(<ReserveStrip {...props} setupSubmitting={false} />);
+  const button = () => within(view.container).getByRole("button", { name: "Sortir #1 Coach 0" });
+  fireEvent.click(button());
+  expect(onReplace).toHaveBeenCalledWith("11", "0");
+  view.rerender(<ReserveStrip {...props} setupSubmitting />);
+  fireEvent.click(button());
+  expect(onReplace).toHaveBeenCalledTimes(1);
+  view.unmount();
 });
