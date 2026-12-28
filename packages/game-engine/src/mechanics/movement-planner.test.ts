@@ -42,3 +42,15 @@ it.each(["safe", "short", "manual"] as const)("keeps chosen steps in %s, includi
   }
   expect(prefix.steps).toHaveLength(4);
 });
+
+it("extends an explicit pickup waypoint except when securing the ball", () => {
+  const player = makePlayer({ pm: 5, pos: { x: 5, y: 5 } });
+  const ball = { x: 6, y: 5 };
+  const state = baseState([player], { ball });
+  const first = movementRoutes(state, player, [ball], "short");
+  expect(first.has("7,5")).toBe(false);
+  const pickup = first.get("6,5")!;
+  const route = movementRoutes(state, player, [ball], "manual", pickup).get("7,5");
+  expect(route?.steps.flatMap(s => s.rolls.map(r => r.kind))).toEqual(["Ramassage"]);
+  expect(movementRoutes({ ...state, secureBallPlayerId: player.id }, player, [ball], "manual", pickup).size).toBe(0);
+});

@@ -64,7 +64,8 @@ it("attend le serveur puis présente chaque jet sur la bonne case avant de repar
     x, y: 0, rolls: [{ kind: "Esquive" as const, target: 3 }],
   }));
   const motion = routeMotion("A", { x: 0, y: 0 }, path, done, 10);
-  const view = render(<RollTheatre matchId="walk" side="A" motion={motion}
+  const complete = vi.fn();
+  const view = render(<RollTheatre matchId="walk" onComplete={complete} side="A" motion={motion}
     state={{ commandRevision: 12 } as unknown as import("@bb/game-engine").ExtendedGameState} />);
   const ui = within(view.container);
   try {
@@ -77,10 +78,13 @@ it("attend le serveur puis présente chaque jet sur la bonne case avant de repar
       await vi.waitFor(() => expect(button.disabled).toBe(false));
       expect(motion.getSnapshot().x).toBe(x);
       expect(done).not.toHaveBeenCalled();
+      expect(complete).not.toHaveBeenCalled();
       fireEvent.click(button);
       expect(ui.queryByText("last")).toBeNull();
     }
     await vi.waitFor(() => expect(done).toHaveBeenCalledTimes(1));
+    expect(complete).toHaveBeenCalledTimes(1);
+    expect(complete).toHaveBeenCalledWith(12);
   } finally {
     motion.cancel();
     view.unmount();
