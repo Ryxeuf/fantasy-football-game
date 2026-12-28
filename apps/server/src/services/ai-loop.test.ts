@@ -13,6 +13,8 @@ vi.mock("@bb/game-engine", async () => {
   return {
 
     applyMove: vi.fn(),
+    autoSetupAITeam: vi.fn(),
+    validatePlayerPlacement: vi.fn(),
     isMatchEnded: vi.fn().mockReturnValue(false),
     makeRNG: () => () => 0.5,
   };
@@ -30,7 +32,7 @@ vi.mock("./game-broadcast", () => ({
   broadcastMatchEnd: vi.fn(),
 }));
 
-import { applyMove, isMatchEnded } from "@bb/game-engine";
+import { applyMove, isMatchEnded, autoSetupAITeam, validatePlayerPlacement } from "@bb/game-engine";
 import { computeAIMove, isAITurnToAct } from "./ai-turn";
 import { runAILoop, MAX_MOVES_PER_TURN } from "./ai-loop";
 
@@ -300,4 +302,24 @@ describe("runAILoop — guardrails constants", () => {
   it("exports MAX_MOVES_PER_TURN = 64", () => {
     expect(MAX_MOVES_PER_TURN).toBe(64);
   });
+});
+
+it("commits the AI receiver setup at halftime before handing off to the human", async () => {
+  const db = makePrismaMock({});
+  const preMatch = { phase: "setup", currentCoach: "B", receivingTeam: "B" };
+  const halftime = baseState({ preMatch, half: 2, gamePhase: "halftime" });
+  vi.mocked(computeAIMove).mockReturnValue({ move: { type: "END_TURN" }, isAITurn: true });
+  vi.mocked(applyMove).mockReturnValue(halftime);
+  vi.mocked(autoSetupAITeam).mockReturnValue(halftime);
+  vi.mocked(validatePlayerPlacement).mockReturnValue({
+    ...halftime, preMatch: { ...preMatch, currentCoach: "A" },
+  });
+  const result = await runAILoop({ matchId: "m1" }, db);
+  expect(result.abortReason).toBe("turn-over");
+  expect(db.turn.create).toHaveBeenCalledTimes(2);
+  expect(db.turn.create.mock.calls[1][0].data).toMatchObject({
+    number: 3, payload: { type: "validate-setup", gameState: { commandRevision: 2 } },
+  });
+  expect(db.match.update.mock.calls[0][0].data.currentTurnUserId).toBe("u1");
+  expect(computeAIMove).toHaveBeenCalledTimes(1);
 });

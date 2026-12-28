@@ -14,6 +14,8 @@ import { recordDice, type RecordedDie } from "./roll-sequence";
 
 import {
   applyMove,
+  autoSetupAITeam,
+  validatePlayerPlacement,
   makeRNG,
   isMatchEnded,
   type ExtendedGameState,
@@ -217,11 +219,28 @@ async function executeAILoop(
 
     nextState = { ...nextState, commandRevision: expectedRevision + 1 } as ExtendedGameState;
     const matchEnded = isMatchEnded(nextState);
+    // When the AI ends a half as kicker, it receives first on the next
+    // drive. No human HTTP move will trigger the normal setup helper.
+    const pre = nextState.preMatch;
+    let placed: ExtendedGameState | undefined;
+    if (!matchEnded && pre?.phase === "setup" &&
+        pre.currentCoach === aiTeam && pre.receivingTeam === aiTeam) {
+      const draft = validatePlayerPlacement(autoSetupAITeam(nextState, aiTeam));
+      if (draft.preMatch.phase !== "setup" || draft.preMatch.currentCoach === aiTeam) {
+        return report("engine-error", start, now, movesApplied);
+      }
+      placed = { ...draft, commandRevision: expectedRevision + 2 } as ExtendedGameState;
+    }
+    const finalState = placed ?? nextState;
+    const owner = finalState.preMatch?.currentCoach ?? finalState.currentPlayer;
     const committed = await db.$transaction(async (tx) => {
       if (!(await lockActiveMatch(tx, matchId))) return false;
       const latest = await loadLatestGameState(tx, matchId);
       if (!latest || revisionOf(latest) !== expectedRevision || latest.currentPlayer !== aiTeam || !isAITurnToAct(latest, aiTeam)) return false;
       await persistAITurn(tx, matchId, aiUserId, chosen, nextState, recordedDice);
+      if (placed) {
+        await persistAITurn(tx, matchId, aiUserId, null, placed, []);
+      }
       const selections = await tx.teamSelection.findMany({
         where: { matchId }, orderBy: { createdAt: "asc" }, select: { userId: true },
       });
@@ -230,7 +249,7 @@ async function executeAILoop(
         where: { id: matchId },
         data: {
           ...(matchEnded ? { status: "ended" } : {}),
-          currentTurnUserId: matchEnded ? null : selections[nextState.currentPlayer === "A" ? 0 : 1]?.userId ?? null,
+          currentTurnUserId: matchEnded ? null : selections[owner === "A" ? 0 : 1]?.userId ?? null,
           lastMoveAt: now,
           ...(match.mode === "async" ? {
             currentTurnDeadline: matchEnded ? null : computeDeadline(now, match.turnDeadlineHours),
@@ -241,11 +260,15 @@ async function executeAILoop(
     });
     if (!committed) return report("turn-over", start, now, movesApplied);
     broadcastGameState(matchId, nextState, chosen, aiUserId);
-    state = nextState;
+    if (placed) broadcastGameState(matchId, placed, { type: "validate-setup" }, aiUserId);
+    state = finalState;
     movesApplied += 1;
     if (matchEnded) {
       broadcastMatchEnd(matchId, nextState);
       return report("match-ended", start, now, movesApplied);
+    }
+    if (finalState.preMatch?.phase === "setup") {
+      return report("turn-over", start, now, movesApplied);
     }
     if (nextState.currentPlayer !== aiTeam) return report("turn-over", start, now, movesApplied);
 
@@ -289,7 +312,7 @@ async function persistAITurn(
   db: PrismaLike,
   matchId: string,
   aiUserId: string,
-  move: Move,
+  move: Move | null,
   gameState: ExtendedGameState,
   recordedDice: RecordedDie[],
 ): Promise<void> {
@@ -304,9 +327,8 @@ async function persistAITurn(
       matchId,
       number: nextNumber,
       payload: {
-        type: "gameplay-move",
+        ...(move ? { type: "gameplay-move", move } : { type: "validate-setup" }),
         userId: aiUserId,
-        move,
         gameState,
         ...(recordedDice.length ? {recordedDice} : {}),
         ai: true,
