@@ -9,7 +9,8 @@ import { canDumpOff, getDumpOffReceivers } from '../mechanics/dump-off';
 import { hasFrenzy } from '../mechanics/frenzy';
 import { needsActivationRoll } from '../mechanics/negative-traits';
 import { hasSkill } from '../skills/skill-effects';
-import { blockResultFromRoll } from '../utils/dice';
+import { createLogEntry } from '../utils/logging';
+import { rollDie, blockResultFromRoll } from '../utils/dice';
 import { validateMove } from '../utils/referee';
 import { resumeResolution, startResolution } from './command-runner';
 import {
@@ -32,7 +33,9 @@ const BLOCK_RESOLUTION_VERSION = 'block-v1';
 const PUSH_RESOLUTION_VERSION = 'block-v2';
 const REACTION_RESOLUTION_VERSION = 'block-v3';
 const INJURY_RESOLUTION_VERSION = 'block-v4';
+const SKILL_VERSION = 'block-v5';
 type BlockVersion =
+  | typeof SKILL_VERSION
   | typeof BLOCK_RESOLUTION_VERSION
   | typeof PUSH_RESOLUTION_VERSION
   | typeof REACTION_RESOLUTION_VERSION
@@ -250,10 +253,13 @@ function blockRunner(rng: RNG, engineVersion: BlockVersion): ResolutionRunner {
           key: interactivePush ? `block/${spec.rule}/${decisionIndex++}` : 'block/die-choice',
         });
       const injuryTrace =
-        engineVersion === INJURY_RESOLUTION_VERSION
+        (engineVersion === INJURY_RESOLUTION_VERSION || engineVersion === SKILL_VERSION)
           ? createBlockInjuryTrace(context, decide)
           : undefined;
+      let replacement = -1;
       const dice = createReplayDice(context, [command.playerId, command.targetId], die => {
+        if (die.purpose === 'block-reroll' && replacement >= 0)
+          rolled[replacement] = { id: die.id, result: blockResultFromRoll(die.value) };
         if (die.purpose === 'block')
           rolled.push({ id: die.id, result: blockResultFromRoll(die.value) });
         injuryTrace?.recordDie(die);
@@ -262,6 +268,38 @@ function blockRunner(rng: RNG, engineVersion: BlockVersion): ResolutionRunner {
       if (choices && (engineVersion === REACTION_RESOLUTION_VERSION || injuryTrace)) {
         choices.reactions = bindReactionChoices(context, decide);
         choices.injuries = injuryTrace?.choices;
+      }
+      if (choices && engineVersion === SKILL_VERSION) {
+        choices.rerollBlock = (state, attacker, blitz, faces) => {
+          const pro = hasSkill(attacker, 'pro') && !attacker.usedRerollSkills?.includes('pro');
+          const brawler = !blitz && hasSkill(attacker, 'brawler');
+          const options: DecisionOption[] = [];
+          faces.forEach((face, i) => {
+            if (pro) options.push({ id: 'pro/' + i + '/' + face, kind: 'accept' });
+            if (brawler && face === 'BOTH_DOWN')
+              options.push({ id: 'brawler/' + i + '/' + face, kind: 'accept' });
+          });
+          if (!options.length) return;
+          context.state = state;
+          options.push({ id: 'keep-block/' + faces.join('/'), kind: 'decline' });
+          const answer = decide({ rule: 'block-skill-reroll', coach: attacker.team, required: false, options });
+          if (answer.kind === 'decline') return;
+          const [skill, slot] = answer.id.split('/');
+          const index = Number(slot);
+          const check = skill === 'pro' ? rollDie(dice, 6, 'pro-check', attacker.id) : undefined;
+          if (check !== undefined) {
+            state = { ...state, players: state.players.map(p => p.id === attacker.id
+              ? { ...p, usedRerollSkills: [...(p.usedRerollSkills ?? []), 'pro'] } : p) };
+          }
+          replacement = rolled.length - faces.length + index;
+          const value = check === undefined || check >= 3 ? rollDie(dice, 6, 'block-reroll', attacker.id) : 0;
+          replacement = -1;
+          const label = check === undefined ? 'Bagarreur' : 'Pro (' + check + '/3+)';
+          const message = label + ' · dé ' + (index + 1) + ' · ' + faces[index] +
+            (value ? ' → ' + blockResultFromRoll(value) : ' · échec');
+          return { index, value, state: { ...state, gameLog: [...state.gameLog,
+            createLogEntry('dice', message, attacker.id, attacker.team, { skill })] } };
+        };
       }
       context.state = applyMove(context.state, command, dice, choices);
       while (context.state.pendingBlock) {
@@ -378,7 +416,10 @@ export function startBlockInjuryResolution(
   actor: TeamId,
   rng: RNG
 ): BlockResolutionResult {
-  return startBlock(start, actor, rng, INJURY_RESOLUTION_VERSION);
+  const player = start.origin.players.find(p => p.id === start.command.playerId);
+  const optional = start.origin.ruleset !== 'season_2' && player &&
+    (hasSkill(player, 'pro') || hasSkill(player, 'brawler'));
+  return startBlock(start, actor, rng, optional ? SKILL_VERSION : INJURY_RESOLUTION_VERSION);
 }
 
 function startBlock(
@@ -424,7 +465,7 @@ export function resumeBlockResolution(
   const version =
     savedVersion === PUSH_RESOLUTION_VERSION ||
     savedVersion === REACTION_RESOLUTION_VERSION ||
-    savedVersion === INJURY_RESOLUTION_VERSION
+    savedVersion === SKILL_VERSION || savedVersion === INJURY_RESOLUTION_VERSION
       ? savedVersion
       : BLOCK_RESOLUTION_VERSION;
   return resumeResolution(saved, actor, answer, blockRunner(rng, version));
@@ -470,13 +511,13 @@ export function resumeLegacyBlockChoice(
   if (move.type === 'DUMP_OFF_CHOOSE') {
     if (
       (saved.engineVersion !== REACTION_RESOLUTION_VERSION &&
-        saved.engineVersion !== INJURY_RESOLUTION_VERSION) ||
+        saved.engineVersion !== SKILL_VERSION && saved.engineVersion !== INJURY_RESOLUTION_VERSION) ||
       move.passerId !== saved.command.targetId
     ) {
       return { status: 'rejected', code: 'invalid-option' };
     }
   } else if (move.type === 'APOTHECARY_CHOOSE') {
-    if (saved.engineVersion !== INJURY_RESOLUTION_VERSION) {
+    if (saved.engineVersion !== SKILL_VERSION && saved.engineVersion !== INJURY_RESOLUTION_VERSION) {
       return { status: 'rejected', code: 'invalid-option' };
     }
   } else if (move.playerId !== saved.command.playerId || move.targetId !== saved.command.targetId) {
@@ -487,4 +528,3 @@ export function resumeLegacyBlockChoice(
   }
   return resumeBlockResolution(saved, actor, { ...token, optionId }, rng);
 }
-

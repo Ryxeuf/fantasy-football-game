@@ -243,11 +243,16 @@ export function handleBlock(
   // Preserve existing replay keys in the interruptible runner.
   const purpose = options.frenzy && !rng.rollDie ? 'frenzy-block' : 'block';
   const title = options.frenzy ? 'Frénésie · second blocage' : 'Blocage';
+  const reroll = options.blockPushChoices?.rerollBlock;
+  const blitz = Boolean(isBlitzDuringMove || state.declaredBlitzId === attacker.id);
   // Si un seul de, resoudre immediatement
   if (diceCount === 1) {
     // Single RNG call: derive both diceRoll and blockResult from same
     // value
-    const diceRoll = rollDie(rng, 6, purpose, attacker.id);
+    const original = rollDie(rng, 6, purpose, attacker.id);
+    const change = reroll?.(newState, attacker, blitz, [blockResultFromRoll(original)]);
+    if (change) newState = change.state;
+    const diceRoll = change?.value || original;
     const blockResult = blockResultFromRoll(diceRoll);
     const blockDiceResult = {
       type: 'block' as const,
@@ -281,6 +286,12 @@ export function handleBlock(
       attacker.id,
       purpose,
     );
+
+    const change = reroll?.(newState, attacker, blitz, options);
+    if (change) {
+      newState = change.state;
+      if (change.value) options[change.index] = blockResultFromRoll(change.value);
+    }
 
     // Log des des lances (on logge les resultats faute des valeurs
     // brutes)
