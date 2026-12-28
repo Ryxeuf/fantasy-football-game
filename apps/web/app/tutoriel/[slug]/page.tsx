@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { PracticeStep, TrainingLink } from "./PracticeStep";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -251,8 +252,12 @@ export default function TutorielRunnerPage() {
         )}
       </section>
 
+      {script.slug === "mon-premier-match" && !complete && (
+        <PracticeStep key={step.id} id={step.id} fr={language === "fr"} />
+      )}
       {complete && (
         <>
+          <TrainingLink fr={language === "fr"} />
           <section
             data-testid="tutorial-badge-card"
             className="mt-6 bg-gradient-to-br from-amber-50 to-yellow-100 border border-amber-300 rounded-lg p-6 shadow-md"

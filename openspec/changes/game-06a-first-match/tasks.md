@@ -1,0 +1,3 @@
+- [x] 1.1 Réviser les indications bilingues et ajouter les exercices.
+- [x] 1.2 Relier la fin du tutoriel au choix du niveau facile sans création automatique.
+- [ ] 2.1 Vérifier CI et Playwright avant intégration.

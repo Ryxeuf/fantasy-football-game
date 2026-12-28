@@ -47,9 +47,9 @@ export const MON_PREMIER_MATCH: TutorialScript = {
       titleFr: 'Le tour de jeu',
       titleEn: 'The turn',
       bodyFr:
-        "A chaque tour, vous pouvez bouger chacun de vos joueurs une fois et realiser une seule action speciale (blitz, passe, faute). Un jet rate provoque un turnover : votre tour s'arrete immediatement.",
+        "Activez vos joueurs un par un. Le Blitz et la passe ont chacun leur propre limite par tour. Une esquive ratée sans relance entraîne une chute et un turnover. Tous les jets ratés ne mettent pas fin au tour.",
       bodyEn:
-        'Each turn you may move each of your players once and perform a single special action (blitz, pass, foul). A failed roll triggers a turnover: your turn ends immediately.',
+        "Activate your players one at a time. Blitz and Pass each have their own limit per turn. A failed dodge without a re-roll causes a fall and a turnover. Not every failed roll ends the turn.",
       action: 'info',
       tipFr: 'Astuce : commencez par les actions les plus sures pour eviter un turnover precoce.',
       tipEn: 'Tip: start with the safest actions to avoid an early turnover.',
@@ -71,9 +71,9 @@ export const MON_PREMIER_MATCH: TutorialScript = {
       titleFr: 'Bloquer un adversaire',
       titleEn: 'Block an opponent',
       bodyFr:
-        "Un joueur debout peut bloquer un adversaire debout en case adjacente. Le nombre de des (1 a 3) depend des forces et des assistances. Le joueur le plus faible choisit parmi les des si vous etes moins fort.",
+        "Comparez les forces en comptant les soutiens. À forces égales, lancez un dé. Avec plusieurs dés, le coach du joueur le plus fort choisit le résultat.",
       bodyEn:
-        'A standing player can block an adjacent standing opponent. The number of dice (1 to 3) depends on strengths and assists. The weaker player picks the die if you are outmatched.',
+        "Compare strength including assists. Equal strength gives one die. With multiple dice the stronger side chooses the result.",
       action: 'block-player',
       highlights: [{ kind: 'dice', target: 'block-dice' }],
       imageKey: 'tutorial/block',
@@ -121,9 +121,9 @@ export const MON_PREMIER_MATCH: TutorialScript = {
       titleFr: 'Terminer son tour',
       titleEn: 'End your turn',
       bodyFr:
-        "Cliquez sur 'Fin de tour' pour passer la main. L'adversaire joue alors son tour. Une partie dure deux mi-temps de huit tours chacune (ou six en mode allege).",
+        "Choisissez « Fin du tour » pour passer la main. Le nombre de tours par mi-temps dépend du format choisi.",
       bodyEn:
-        "Click 'End turn' to hand the game over. Your opponent then plays their turn. A match lasts two halves of eight turns each (six in simplified mode).",
+        "Choose End turn to hand over play. The number of turns per half depends on the match format.",
       action: 'end-turn',
       highlights: [{ kind: 'hud', target: 'end-turn-button' }],
       imageKey: 'tutorial/end-turn',
@@ -133,9 +133,9 @@ export const MON_PREMIER_MATCH: TutorialScript = {
       titleFr: 'Prochaines etapes',
       titleEn: 'Next steps',
       bodyFr:
-        "Vous connaissez l'essentiel ! Continuez avec le mode regles allegees pour pratiquer sans competences, puis affrontez l'IA avant un match en ligne classe.",
+        "Préparez vos titulaires et vérifiez le format choisi. Si l’entraînement est disponible, commencez au niveau facile.",
       bodyEn:
-        'You know the essentials! Continue with the simplified rules mode to practice without skills, then challenge the AI before a ranked online match.',
+        'Check your starting lineup and match format. If training is available, start on Easy.',
       action: 'info',
     },
   ],
