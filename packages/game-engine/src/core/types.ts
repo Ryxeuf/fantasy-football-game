@@ -299,7 +299,9 @@ export interface GameState {
   teamRerolls: { teamA: number; teamB: number };
   rerollUsedThisTurn: boolean;
   pendingReroll?: {
-    skill?: 'dodge' | 'sure-feet' | 'sure-hands';
+    skill?: 'dodge' | 'sure-feet' | 'sure-hands' | 'pro';
+    /** Refusing the native skill may offer Pro on the original, unrerolled die. */
+    proFallback?: true;
     rushAfterDodge?: boolean;
     rollType: 'dodge' | 'pickup' | 'gfi';
     playerId: string;
@@ -565,8 +567,11 @@ export interface BlockDiceResult {
 
 // --- RNG déterministe (mulberry32) ---
 export type RNG = (() => number) & {
+  /** Keep replay of pre-Pro movement decisions deterministic. */
+  legacyMovementRerolls?: boolean;
   observeDie?: (value: number, faces: number, purpose: string, actor?: string) => void;
   /** Resolution-owned dice are recorded by purpose and skip legacy notification callbacks. */
   rollDie?: (faces: number, purpose: string, actor?: string) => number;
 };
+
 

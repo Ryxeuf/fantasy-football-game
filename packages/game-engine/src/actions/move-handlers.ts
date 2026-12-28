@@ -1,4 +1,4 @@
-import { availableSkill } from './skill-choice';
+import { movementRerollOffer } from './skill-choice';
 import { rollDie } from '../utils/dice';
 /**
  * S27.8.6 — Sous-handlers de mouvement extraits de `actions.ts`.
@@ -254,9 +254,10 @@ export function handleDodgeRoll(
 
       if (!gfiSuccess) {
         // Offrir relance d'equipe si disponible
-        if (availableSkill(state, player, 'sure-feet') || canUseTeamReroll(next, player.team)) {
+        const reroll = movementRerollOffer(next, next.players[idx], rng, 'sure-feet');
+        if (reroll.skill || canUseTeamReroll(next, player.team)) {
           next.pendingReroll = {
-            rollType: 'gfi', skill: availableSkill(state, player, 'sure-feet'),
+            rollType: 'gfi', ...reroll,
             playerId: player.id,
             team: player.team,
             targetNumber: gfiTarget,
@@ -286,10 +287,10 @@ export function handleDodgeRoll(
   }
 
   // Echec d'esquive : offrir relance d'equipe si disponible
-  const skill = availableSkill(state, player, 'dodge', from);
-  if (skill || canUseTeamReroll(next, player.team)) {
+  const reroll = movementRerollOffer(state, player, rng, 'dodge', from);
+  if (reroll.skill || canUseTeamReroll(next, player.team)) {
     next.pendingReroll = {
-      skill, rushAfterDodge: isDodgeGFI && state.ruleset !== 'season_2',
+      ...reroll, rushAfterDodge: isDodgeGFI && state.ruleset !== 'season_2',
       rollType: 'dodge',
       playerId: player.id,
       team: player.team,
@@ -388,9 +389,10 @@ export function handleNormalMove(
 
     if (!gfiSuccess) {
       // GFI echoue : offrir relance d'equipe si disponible
-      if (availableSkill(state, player, 'sure-feet') || canUseTeamReroll(next, player.team)) {
+      const reroll = movementRerollOffer(next, next.players[idx], rng, 'sure-feet');
+      if (reroll.skill || canUseTeamReroll(next, player.team)) {
         next.pendingReroll = {
-          rollType: 'gfi', skill: availableSkill(state, player, 'sure-feet'),
+          rollType: 'gfi', ...reroll,
           playerId: player.id,
           team: player.team,
           targetNumber: gfiTarget,
@@ -463,4 +465,5 @@ export function handleNormalMove(
 
   return next;
 }
+
 

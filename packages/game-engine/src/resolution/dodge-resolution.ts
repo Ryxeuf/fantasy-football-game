@@ -1,7 +1,8 @@
 import { applyMove } from '../actions/actions';
 import type { Move, RNG, TeamId } from '../core/types';
-import { requiresDodgeRoll } from '../mechanics/movement';
+import { requiresDodgeRoll, samePos } from '../mechanics/movement';
 import { needsActivationRoll } from '../mechanics/negative-traits';
+import { hasSkill } from '../skills/skill-effects';
 import { validateMove } from '../utils/referee';
 import { resumeResolution, startResolution } from './command-runner';
 import { createReplayDice } from './replay-dice';
@@ -16,6 +17,7 @@ import {
 
 // Bump this version when the reconstructed state, dice or decisions can change.
 const DODGE_RESOLUTION_VERSION = 'dodge-v1';
+const PRO_MOVEMENT_VERSION = 'dodge-v2';
 const ACCEPT = 'accept-reroll';
 const DECLINE = 'decline-reroll';
 
@@ -25,9 +27,9 @@ export type DodgeResolutionStart = Omit<ResolutionStart, 'command'> & {
 export type DodgeResolutionResult = ResolutionResult | { status: 'unsupported' };
 export type DodgeResolutionToken = Pick<DecisionAnswer, 'decisionId' | 'expectedRevision'>;
 
-function dodgeRunner(rng: RNG): ResolutionRunner {
+function dodgeRunner(rng: RNG, proMovement = false): ResolutionRunner {
   return {
-    engineVersion: DODGE_RESOLUTION_VERSION,
+    engineVersion: proMovement ? PRO_MOVEMENT_VERSION : DODGE_RESOLUTION_VERSION,
     // Each legacy bounce sequence permits 32 steps, and the finalizer can
     // start another. A throw-in and catch can use five dice per bounce.
     maxSteps: 1024,
@@ -44,24 +46,35 @@ function dodgeRunner(rng: RNG): ResolutionRunner {
         throw new ResolutionIntegrityError('invalid-context', 'Expected a dodge movement command');
       }
       const dice = createReplayDice(context, [command.playerId, command.to.x, command.to.y]);
+      dice.legacyMovementRerolls = !proMovement;
       context.state = applyMove(context.state, command, dice);
-      const pending = context.state.pendingReroll;
-      if (pending?.rollType !== 'dodge') return;
-      const option = context.decide({
-        key: `dodge/${pending.playerId}/team-reroll`,
-        rule: pending.skill ? 'dodge-reroll' : 'team-reroll',
-        coach: pending.team,
-        required: false,
-        options: [
-          { id: ACCEPT, kind: 'accept' },
-          { id: DECLINE, kind: 'decline' },
-        ],
-      });
-      context.state = applyMove(
-        context.state,
-        { type: 'REROLL_CHOOSE', useReroll: option.id === ACCEPT },
-        dice
-      );
+      let decisionIndex = 0;
+      while (context.state.pendingReroll) {
+        const pending = context.state.pendingReroll;
+        // Preserve the v1 journal and its single dodge decision.
+        if (!proMovement && pending.rollType !== 'dodge') return;
+        const rule = pending.skill === 'pro' ? 'pro-reroll' :
+          pending.skill ? pending.skill + '-reroll' : 'team-reroll';
+        const option = context.decide({
+          key: proMovement ? `movement/${pending.playerId}/${pending.rollType}/${decisionIndex++}` :
+            `dodge/${pending.playerId}/team-reroll`,
+          rule,
+          coach: pending.team,
+          required: false,
+          options: [
+            { id: ACCEPT, kind: 'accept' },
+            { id: DECLINE, kind: 'decline' },
+          ],
+        });
+        context.state = applyMove(
+          context.state,
+          { type: 'REROLL_CHOOSE', useReroll: option.id === ACCEPT },
+          dice,
+        );
+        if (!proMovement) return;
+        if (context.state.pendingReroll === pending)
+          throw new ResolutionIntegrityError('trace-divergence', 'Reroll did not advance');
+      }
     },
   };
 }
@@ -72,7 +85,15 @@ export function startDodgeResolution(
   actor: TeamId,
   rng: RNG
 ): DodgeResolutionResult {
-  const runner = dodgeRunner(rng);
+  const mover = start.origin.players.find(p => p.id === start.command.playerId);
+  const proMovement = start.origin.ruleset !== 'season_2' && Boolean(
+    mover && hasSkill(mover, 'pro') && (
+      mover.pm <= 0 ||
+      requiresDodgeRoll(start.origin, mover.pos, start.command.to, mover.team) ||
+      (!mover.hasBall && start.origin.ball && samePos(start.origin.ball, start.command.to))
+    )
+  );
+  const runner = dodgeRunner(rng, proMovement);
   let unsupported = false;
   const result = startResolution(start, actor, {
     ...runner,
@@ -81,10 +102,10 @@ export function startDodgeResolution(
       const player = state.players.find(candidate => candidate.id === command.playerId);
       if (!player) return false;
       unsupported =
-        player.pm <= 0 ||
+        (!proMovement && player.pm <= 0) ||
         needsActivationRoll(state, player) ||
         Boolean(state.pendingFrenzyBlock || state.pendingMultipleBlock) ||
-        !requiresDodgeRoll(state, player.pos, command.to, player.team);
+        (!proMovement && !requiresDodgeRoll(state, player.pos, command.to, player.team));
       return !unsupported;
     },
   });
@@ -109,7 +130,8 @@ export function resumeDodgeResolution(
       ...token,
       optionId: move.useReroll ? ACCEPT : DECLINE,
     },
-    dodgeRunner(rng)
+    dodgeRunner(rng, isRecord(saved) && saved.engineVersion === PRO_MOVEMENT_VERSION)
   );
 }
+
 

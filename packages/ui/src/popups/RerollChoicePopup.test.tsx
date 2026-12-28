@@ -46,3 +46,11 @@ describe("RerollChoicePopup", () => {
     expect(screen.getByText(/Going For It/)).toBeTruthy();
   });
 });
+
+it("identifie le contrôle Pro à 3+ même sans relance d’équipe", () => {
+  const onChoose = vi.fn();
+  render(<RerollChoicePopup rollType="pickup" playerName="Coach" skill="pro" teamRerollsLeft={0} onChoose={onChoose} />);
+  expect(screen.getByText(/Pro \(3\+\)/)).toBeTruthy();
+  fireEvent.click(screen.getByText("Relancer"));
+  expect(onChoose).toHaveBeenCalledWith(true);
+});
