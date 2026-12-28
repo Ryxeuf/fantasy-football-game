@@ -71,7 +71,8 @@ export function useGameMoves(matchId: string, options: UseGameMovesOptions = {})
           return null;
         }
 
-        return data as MoveResult;
+        // Both HTTP envelopes must expose the same authoritative position as the socket.
+        return (data.success && data.data ? { ...data.data, success: true } : data) as MoveResult;
       } catch (e: any) {
         setError(e?.message || "Erreur réseau");
         return null;

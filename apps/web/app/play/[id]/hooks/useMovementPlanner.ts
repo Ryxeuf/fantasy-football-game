@@ -16,6 +16,8 @@ import { blitzApproach } from "../utils/blitz-approach";
 import { revision, runRoute } from "../utils/run-route";
 import { submitMoveHttp } from "./submitMoveHttp";
 
+import type { useRouteMotion } from "./useRouteMotion";
+
 type Mode = "safe" | "short" | "manual";
 export function useMovementPlanner(
   matchId: string,
@@ -23,6 +25,7 @@ export function useMovementPlanner(
   legal: Position[],
   allowed: boolean,
   accept: (s: ExtendedGameState, mine: boolean) => void,
+  startMotion?: ReturnType<typeof useRouteMotion>["start"],
 ) {
   const flag = useFeatureFlagOrOff(MOVEMENT_PLANNER_FLAG);
   const player = state?.players.find((p) => p.id === state.selectedPlayerId);
@@ -124,6 +127,8 @@ export function useMovementPlanner(
     if (!state || !player || !route || lock.current || !enabled) return;
     const session = generation.current;
     lock.current = true;
+    const finish = startMotion?.(state, player.id, route.steps);
+    let confirmed: ExtendedGameState | undefined;
     setBusy(true);
     cancel();
     try {
@@ -138,7 +143,7 @@ export function useMovementPlanner(
             { requestId: crypto.randomUUID(), expectedRevision },
             steps,
           ),
-        accept,
+        (next,mine) => { confirmed = next; accept(next,mine); },
         () => generation.current === session,
       );
       if (session === generation.current && message) setError(message);
@@ -146,6 +151,7 @@ export function useMovementPlanner(
       if (session === generation.current)
         setError("Trajet interrompu. Vérifie le plateau.");
     } finally {
+      finish?.(confirmed);
       lock.current = false;
       setBusy(false);
     }

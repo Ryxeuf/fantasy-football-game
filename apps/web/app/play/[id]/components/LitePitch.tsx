@@ -19,11 +19,13 @@ export class PitchBoundary extends Component<{
 
 export function LitePitch({
   state,
+  moving,
   path = [], targets, portraits, resolveSkill,
   selected,
   cell,
   player,
 }: {
+  moving?: Position & {id:string};
   state: ExtendedGameState;
   portraits?: Record<string, string>;
   resolveSkill?: (slug: string) => { name: string; description: string } | null;
@@ -77,6 +79,10 @@ export function LitePitch({
             const p = occupants.get(i);
             const ball = p?.hasBall || (state.ball && key(state.ball) === i);
             const active = p && p.id === focus;
+            const movingHere = moving && p?.id === moving.id;
+            const travel = movingHere ? { transform:
+              `translate(calc(${moving.y-y} * (100% + 1px)), calc(${moving.x-x} * (100% + 1px)))`,
+              zIndex: 12, pointerEvents:"none" as const } : undefined;
             return (
               <button
                 key={i}
@@ -106,7 +112,8 @@ export function LitePitch({
               >
                 {order.has(i) && <span className={"absolute z-10 px-1 " + (order.get(i)?.risk ? "rounded-sm bg-rose-800 text-white" : "rounded-full bg-amber-300 text-slate-950")}>{order.get(i)?.step}</span>}
                 {p && (
-                  <span
+                  <span style={travel} data-moving-player={movingHere ? p.id : undefined}
+                    data-moving-cell={movingHere ? [moving.x,moving.y].join(",") : undefined}
                     className={
                       "grid h-full w-full place-items-center rounded-full border " +
                       (p.team === "A" ? "bg-red-800" : "bg-blue-800") +
@@ -115,9 +122,10 @@ export function LitePitch({
                     }
                   >
                     {p.stunned ? (p.state === "stunned" ? "Zz" : "↓") : p.number}
+                    {movingHere && ball && <span className="absolute right-0 top-0 h-3 w-2 rotate-45 rounded-full border border-white bg-orange-400" />}
                   </span>
                 )}
-                {ball && (
+                {ball && !movingHere && (
                   <span className="absolute right-0 top-0 h-3 w-2 rotate-45 rounded-full border border-white bg-orange-400" />
                 )}
               </button>

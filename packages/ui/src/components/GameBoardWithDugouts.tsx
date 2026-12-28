@@ -12,6 +12,7 @@ import TeamDugoutComponent from "./TeamDugout";
 import PlayerDetails, { type PlayerDetailsProps } from "./PlayerDetails";
 
 interface GameBoardWithDugoutsProps {
+  moving?: {id:string;x:number;y:number};
   portraits?: Record<string, string>;
   resolveSkill?: PlayerDetailsProps["resolveSkill"];
   state: GameState | null | undefined;
@@ -58,6 +59,7 @@ interface GameBoardWithDugoutsProps {
 
 export default function GameBoardWithDugouts({
   state,
+  moving,
   portraits,
   resolveSkill,
   onCellClick,
@@ -309,6 +311,7 @@ export default function GameBoardWithDugouts({
         >
           <div style={zoomedBoard && !boardMaxWidth ? { minWidth: state.height * 60 } : undefined}>
           <PixiBoard
+            moving={moving}
             showDiceOverlay={showDiceOverlay}
             state={state}
             cellSize={zoomedBoard && !boardMaxWidth ? 60 : 40}

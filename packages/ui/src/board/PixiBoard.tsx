@@ -46,6 +46,7 @@ function getInitials(player: Player): string {
 
 
 type Props = {
+  moving?: Position & {id:string};
   state: GameState;
   onCellClick?: (pos: Position) => void;
   onPlayerClick?: (playerId: string) => void;
@@ -99,6 +100,7 @@ type Props = {
 
 export default function PixiBoard({
   state,
+  moving,
   onCellClick,
   onPlayerClick,
   cellSize = 40,
@@ -164,7 +166,7 @@ export default function PixiBoard({
   const height = safeWidth * cs;
 
   /* ── Animation tweens ────────────────────────────────────────────── */
-  const anim = useAnimatedPositions(state.players ?? [], state.ball);
+  const anim = useAnimatedPositions(state.players ?? [], state.ball, moving?.id);
   const blockFx = useBlockEffects(state.players ?? []);
   const tdFx = useTouchdownEffects(state.gameLog ?? [], safeWidth, safeHeight);
   const injuryFx = useInjuryEffects(state.players ?? [], state.casualtyResults ?? {});
@@ -225,6 +227,8 @@ export default function PixiBoard({
       }}
       className="w-full mx-auto relative [&_canvas]:mx-auto [&_canvas]:block [&_canvas]:!touch-auto [&_canvas]:rounded-sm [&_canvas]:shadow-[0_0_0_2px_#bfa676,0_0_0_5px_#37352c,0_8px_12px_#0008]"
       style={maxWidth ? { maxWidth } : { maxWidth: "600px" }}
+      data-moving-player={moving?.id}
+      data-moving-cell={moving && [moving.x,moving.y].join(",")}
       onContextMenu={(e: React.MouseEvent) => e.preventDefault()}
     >
       <Stage
@@ -368,7 +372,7 @@ export default function PixiBoard({
               !canPlayerContinueMoving(state, player.id);
             const initials = getInitials(player);
             // Use animated position if available, else actual position
-            const animPos = anim.players[player.id];
+            const animPos = moving?.id === player.id ? moving : anim.players[player.id];
             const posX = animPos ? animPos.x : player.pos.x;
             const posY = animPos ? animPos.y : player.pos.y;
 
@@ -790,7 +794,7 @@ export default function PixiBoard({
         </Container>
       </Stage>
 
-      {focus && (
+      {focus && focus.id !== moving?.id && (
         <button type="button" onClick={onInspect}
           aria-label={"Ouvrir la fiche de " + focus.name}
           className="absolute z-10 rounded-full border-2 border-amber-200 bg-slate-950 px-3 py-2 text-xs font-bold text-amber-200 shadow-lg"

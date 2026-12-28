@@ -1,3 +1,4 @@
+import { routeMotion } from "../utils/route-motion";
 import { it, expect, vi } from "vitest";
 import { render, fireEvent, within } from "@testing-library/react";
 import { Scene, RollTheatre } from "./RollTheatre";
@@ -23,6 +24,7 @@ vi.mock("../../../lib/api-client", () => ({
   apiRequest: async () => ({
     steps: ["first", "last"].map((id) => ({
       id, title: id, actor: "Coach", skin: "nuffle", result: "OK",
+      movementRevision: id === "first" ? 11 : 12,
       block: true, dice: [{ value: 3, sides: 6 }],
     })),
   }),
@@ -51,6 +53,38 @@ it("replays in both directions without changing the saved cursor or choosing dic
   } finally {
     view.unmount();
     localStorage.removeItem(key);
+    vi.unstubAllGlobals();
+  }
+});
+
+it("attend le serveur puis présente chaque jet sur la bonne case avant de repartir", async () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  const done = vi.fn();
+  const path = [1, 2].map(x => ({
+    x, y: 0, rolls: [{ kind: "Esquive" as const, target: 3 }],
+  }));
+  const motion = routeMotion("A", { x: 0, y: 0 }, path, done, 10);
+  const view = render(<RollTheatre matchId="walk" side="A" motion={motion}
+    state={{ commandRevision: 12 } as unknown as import("@bb/game-engine").ExtendedGameState} />);
+  const ui = within(view.container);
+  try {
+    await vi.waitFor(() => expect(motion.getSnapshot().x).toBe(1));
+    expect(ui.queryByText("first")).toBeNull();
+    motion.finish(path[1], 2);
+    for (const [title, label, x] of [["first", /Étape suivante/, 1], ["last", /Retour au terrain/, 2]] as const) {
+      expect(await ui.findByText(title)).toBeTruthy();
+      const button = ui.getByText(label) as HTMLButtonElement;
+      await vi.waitFor(() => expect(button.disabled).toBe(false));
+      expect(motion.getSnapshot().x).toBe(x);
+      expect(done).not.toHaveBeenCalled();
+      fireEvent.click(button);
+      expect(ui.queryByText("last")).toBeNull();
+    }
+    await vi.waitFor(() => expect(done).toHaveBeenCalledTimes(1));
+  } finally {
+    motion.cancel();
+    view.unmount();
+    localStorage.removeItem("arena-rolls:walk:A");
     vi.unstubAllGlobals();
   }
 });

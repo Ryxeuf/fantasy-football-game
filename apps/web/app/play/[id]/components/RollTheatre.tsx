@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import type { RouteMotion } from "../utils/route-motion";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   BLOCK_DIE_FACES,
   blockResultNameFr,
@@ -15,6 +16,7 @@ import {
 import { apiRequest } from "../../../lib/api-client";
 
 export interface Step {
+  movementRevision?: number;
   playerId?: string;
   rollIds?: string[];
   timestamp?: number;
@@ -176,7 +178,10 @@ export function Scene({
   );
 }
 
+const idle = () => () => {};
+const ready = () => undefined;
 export function RollTheatre({
+  motion,
   matchId,
   chooseDie,
   busy,
@@ -187,6 +192,7 @@ export function RollTheatre({
   state,
 }: {
   matchId: string;
+  motion?: RouteMotion;
   chooseDie?: ChooseDie;
   busy?: boolean;
   side: string | null;
@@ -248,6 +254,10 @@ export function RollTheatre({
   ]);
   const index = steps.findIndex((s) => s.id === cursor || (cursor && s.rollIds?.includes(cursor))) + 1;
   const step = steps[index];
+  const reached = useSyncExternalStore(motion?.subscribe ?? idle, motion?.atRoll ?? ready, ready);
+  useEffect(() => {
+    if (loadedRevision !== null) motion?.syncRolls(loadedRevision,step?.movementRevision);
+  },[motion,loadedRevision,step?.id,step?.movementRevision]);
   useEffect(() => {
     if (step) setReplay(null);
   }, [step]);
@@ -256,6 +266,7 @@ export function RollTheatre({
     return (
       <button onClick={() => setRetry((r) => r + 1)}>Recharger les jets</button>
     );
+  if (motion && (reached === undefined || reached !== step?.movementRevision)) return null;
   if (!step && replay !== null && steps[replay]) {
     return (
       <Scene
