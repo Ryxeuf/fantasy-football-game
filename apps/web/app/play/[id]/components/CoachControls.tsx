@@ -17,6 +17,7 @@ export function formation(
   if (pre?.phase !== "setup" || pre.currentCoach !== side) return null;
   const squad = state.players
     .filter((p) => p.team === side && (!p.state || p.state === "active"))
+    .sort((a, b) => Number(b.pos.x >= 0) - Number(a.pos.x >= 0))
     .slice(0, 11);
   let draft: ExtendedGameState = {
     ...state,
