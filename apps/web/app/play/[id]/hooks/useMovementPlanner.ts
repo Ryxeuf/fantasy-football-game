@@ -9,6 +9,7 @@ import {
 import { API_BASE } from "../../../auth-client";
 import { useFeatureFlagOrOff } from "../../../hooks/useFeatureFlag";
 import { MOVEMENT_PLANNER_FLAG } from "../../../lib/featureFlagKeys";
+import { blitzApproach } from "../utils/blitz-approach";
 import { revision, runRoute } from "../utils/run-route";
 import { submitMoveHttp } from "./submitMoveHttp";
 
@@ -34,7 +35,11 @@ export function useMovementPlanner(
       ? JSON.stringify([matchId, player.id, player.pos, revision(state)])
       : "";
   const [mode, change] = useState<Mode>("safe");
-  const [draft, setDraft] = useState<{ key: string; route: MovementRoute }>();
+  const [draft, setDraft] = useState<{
+    key: string;
+    route: MovementRoute;
+    opponent?: string;
+  }>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
@@ -71,6 +76,33 @@ export function useMovementPlanner(
     } else if (!path) setError("Case inaccessible. Modifie le trajet.");
     return true;
   }
+  const blitz = !!(enabled && player && state?.declaredBlitzId === player.id);
+  function approach(id: string) {
+    if (!blitz || !player || !state || lock.current) return false;
+    const target = state.players.find((p) => p.id === id);
+    if (!target || target.team === player.team) return false;
+    if (target.stunned || target.pos.x < 0 || (target.state && target.state !== "active")) {
+      setError("Choisis un adversaire debout.");
+      return true;
+    }
+    const options = movementRoutes(state, player, legal, mode, prefix, true);
+    const path = blitzApproach(options.values(), target.pos, mode === "short");
+    if (!path) {
+      setError(
+        mode === "manual"
+          ? "Approche-toi case par case en gardant 1 PM."
+          : "Hors de portée avec 1 PM réservé au blocage.",
+      );
+      return true;
+    }
+    setDraft({
+      key,
+      route: path,
+      opponent: "#" + target.number + " " + target.name,
+    });
+    setError("");
+    return true;
+  }
   async function confirm() {
     if (!state || !player || !route || lock.current || !enabled) return;
     const session = generation.current;
@@ -94,7 +126,8 @@ export function useMovementPlanner(
       );
       if (session === generation.current && message) setError(message);
     } catch {
-      if (session === generation.current) setError("Trajet interrompu. Vérifie le plateau.");
+      if (session === generation.current)
+        setError("Trajet interrompu. Vérifie le plateau.");
     } finally {
       lock.current = false;
       setBusy(false);
@@ -117,6 +150,9 @@ export function useMovementPlanner(
   }
   return {
     enabled,
+    blitz,
+    approach,
+    opponent: route ? draft?.opponent : undefined,
     busy,
     error,
     mode,
