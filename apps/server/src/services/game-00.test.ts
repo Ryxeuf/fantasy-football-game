@@ -3,6 +3,8 @@ import { processMove } from "./move-processor";
 import { markTurnDeadline } from "./async-match";
 
 const mocks = vi.hoisted(() => ({
+  settled: vi.fn(),
+  ended: vi.fn(),
   read: vi.fn(),
   update: vi.fn(),
   insert: vi.fn(),
@@ -40,7 +42,10 @@ vi.mock("../prisma", () => ({
     },
     turn: { create: mocks.insert },
     teamSelection: {
-      findMany: async () => [{ userId: "alice" }, { userId: "bob" }],
+      findMany: async ({ select }: any) => {
+        if (select?.teamId) mocks.settled();
+        return [{ userId: "alice" }, { userId: "bob" }];
+      },
     },
   },
 }));
@@ -51,10 +56,10 @@ vi.mock("@bb/game-engine", () => ({
   resumeDodgeResolution: mocks.reroll,
   startBlockInjuryResolution: mocks.start,
   resumeBlockResolution: mocks.resume,
-  isMatchEnded: () => false,
+  isMatchEnded: (game: any) => game.gamePhase === "ended",
   FULL_RULES: { turnTimerSeconds: 0 },
 }));
-vi.mock("./game-broadcast", () => ({ broadcastGameState: mocks.broadcast }));
+vi.mock("./game-broadcast", () => ({ broadcastGameState: mocks.broadcast, broadcastMatchEnd: mocks.ended }));
 vi.mock("./turn-timer-orchestrator", () => ({
   handleTurnTimerAfterMove: vi.fn(),
 }));
@@ -92,6 +97,28 @@ describe("GAME-01 — commandes asynchrones", () => {
     mocks.read.mockImplementation(async () => structuredClone(saved));
     mocks.insert.mockImplementation(async ({ data }) => saved.turns.push(data));
     mocks.apply.mockReturnValue(state);
+  });
+
+  it.each([
+    { mode: "async", aiOpponent: false },
+    { mode: "realtime", aiOpponent: false },
+    { mode: "realtime", aiOpponent: true },
+    { mode: "async", aiOpponent: true },
+  ])("clôture sans post-match permanent %o", async (options) => {
+    Object.assign(saved, options);
+    mocks.apply.mockReturnValue({
+      ...state, gamePhase: "ended", players: [], matchStats: {},
+      score: { teamA: 1, teamB: 0 },
+      matchResult: { winnings: { teamA: 50000, teamB: 10000 } },
+    });
+    const result = await processMove("m", "alice", move, command);
+    expect(result.success).toBe(true);
+    expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ status: "ended", currentTurnUserId: null }),
+    }));
+    expect(mocks.insert).toHaveBeenCalledTimes(1);
+    expect(mocks.ended).toHaveBeenCalledTimes(1);
+    expect(mocks.settled).not.toHaveBeenCalled();
   });
 
   it("réserve la réponse au défenseur et recharge le journal sans retirer les dés", async () => {

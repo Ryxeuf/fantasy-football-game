@@ -297,9 +297,10 @@ async function afterCommit({
   userTeamSide: "A" | "B";
   moveCount: number;
 }): Promise<MoveResult> {
-  // Persist post-match data when the match ends
-  const asyncFriendly = match.mode === "async" && !match.leagueSeasonId;
-  if (matchEnded && newState.players && !asyncFriendly) {
+  // Finishing a game and settling a competition roster are distinct.
+  // Never apply rewards, injuries or ratings to an AI practice or friendly.
+  const leagueGame = !match.aiOpponent && !!match.leagueSeasonId;
+  if (matchEnded && newState.players && leagueGame) {
     const teamSelections = await prisma.teamSelection.findMany({
       where: { matchId },
       orderBy: { createdAt: "asc" },
@@ -313,8 +314,7 @@ async function afterCommit({
         if (newState.matchStats) {
           // L2.B.8 — charge le contexte ligue (rosters + regles speciales)
           // pour appliquer l'override "Bagarreurs Brutaux" sur le calcul
-          // de SPP. En match amical / cup / IA, isLeagueMatch=false ->
-          // contexte neutre = vanilla rules.
+          // de SPP de la ligue.
           let leagueContext;
           try {
             const matchInfo = await prisma.match.findUnique({
