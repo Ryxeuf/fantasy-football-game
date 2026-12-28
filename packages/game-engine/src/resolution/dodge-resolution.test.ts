@@ -263,3 +263,73 @@ it('termine les rebonds bornés même lorsque le ballon reste entre deux joueurs
   );
 });
 
+
+
+it('Pro V3 : journalise le contrôle et la relance sans Solitaire après rechargement', () => {
+  const origin = fixture('season_3', ['pro', 'loner-4']);
+  const pending = waiting(start(origin, samples(0.2)));
+  expect(pending.replay.engineVersion).toBe('dodge-v2');
+  expect(pending.decision.rule).toBe('pro-reroll');
+  const rng = samples(0.34, 0.75);
+  const result = resumeDodgeResolution(snapshot(pending.replay), 'A', token(pending), use, rng);
+  if (result.status !== 'completed') throw new Error(result.status);
+  expect(dice(result.journal)).toEqual([
+    ['dodge', 6, 2], ['pro-check', 6, 3], ['dodge-skill-reroll', 6, 5],
+  ]);
+  expect(result.state.teamRerolls.teamA).toBe(3);
+  expect(result.state.players[0].usedRerollSkills).toEqual(['pro']);
+});
+
+it('Pro V3 : refus de la compétence dédiée puis de Pro avant relance équipe', () => {
+  const pending = waiting(start(fixture('season_3', ['pro', 'dodge']), samples(0.2)));
+  const pro = waiting(resumeDodgeResolution(snapshot(pending.replay), 'A', token(pending), decline, samples()));
+  expect(pro.decision.rule).toBe('pro-reroll');
+  const team = waiting(resumeDodgeResolution(snapshot(pro.replay), 'A', token(pro), decline, samples()));
+  expect(team.decision.rule).toBe('team-reroll');
+  expect(team.decision.id).not.toBe(pending.decision.id);
+  const result = resumeDodgeResolution(snapshot(team.replay), 'A', token(team), use, samples(0.75));
+  if (result.status !== 'completed') throw new Error(result.status);
+  expect(dice(result.journal)).toEqual([['dodge', 6, 2], ['dodge-team-reroll', 6, 5]]);
+  expect(result.state.teamRerolls.teamA).toBe(2);
+});
+
+it('Pro V3 : permet une décision de ramassage sans esquive et reprend avec le même jet', () => {
+  const origin = fixture('season_3', ['pro']);
+  origin.players[1].pos = { x: 2, y: 2 };
+  origin.ball = command.to;
+  const pending = waiting(start(origin, samples(0.2)));
+  expect(pending.state.pendingReroll?.rollType).toBe('pickup');
+  expect(pending.decision.rule).toBe('pro-reroll');
+  const result = resumeDodgeResolution(snapshot(pending.replay), 'A', token(pending), use, samples(0.34, 0.75));
+  if (result.status !== 'completed') throw new Error(result.status);
+  expect(result.state.players[0].hasBall).toBe(true);
+});
+
+it('une ancienne décision dodge-v1 reste rejouable même si le joueur possède Pro', () => {
+  const pending = waiting(start(fixture(), samples(0.2)));
+  const saved = snapshot(pending.replay);
+  saved.origin.players[0].skills = ['pro'];
+  const result = resumeDodgeResolution(saved, 'A', token(pending), use, samples(0.75));
+  if (result.status !== 'completed') throw new Error(result.status);
+  expect(dice(result.journal)).toEqual([['dodge', 6, 2], ['dodge-team-reroll', 6, 5]]);
+});
+
+it('Pro V3 : un sprint sans esquive est journalisé et suspendu après un échec', () => {
+  const origin = fixture('season_3', ['pro']);
+  origin.players[1].pos = { x: 2, y: 2 };
+  origin.players[0].pm = 0;
+  origin.playerActions = { A1: 'MOVE' };
+  origin.players.push({ ...setup().players[1], pos: { x: 5, y: 5 } });
+  const pending = waiting(start(origin, samples(0)));
+  expect(pending.state.pendingReroll?.rollType).toBe('gfi');
+  const result = resumeDodgeResolution(snapshot(pending.replay), 'A', token(pending), use, samples(0.34, 0.75));
+  if (result.status !== 'completed') throw new Error(result.status);
+  expect(result.state.players[0].usedRerollSkills).toContain('pro');
+  expect(dice(result.journal).map(([purpose]) => purpose)).toEqual(['rush', 'pro-check', 'rush']);
+});
+
+it('une case sans risque conserve le chemin rapide même avec Pro', () => {
+  const origin = fixture('season_3', ['pro']);
+  origin.players[1].pos = { x: 2, y: 2 };
+  expect(start(origin, samples())).toEqual({ status: 'unsupported' });
+});

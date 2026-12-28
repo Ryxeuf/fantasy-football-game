@@ -3,7 +3,8 @@ import React from "react";
 interface RerollChoicePopupProps {
   rollType: "dodge" | "pickup" | "gfi";
   playerName: string;
-  skill?: "dodge" | "sure-feet" | "sure-hands";
+  skill?: "dodge" | "sure-feet" | "sure-hands" | "pro";
+  proFallback?: boolean;
   teamRerollsLeft: number;
   onChoose: (useReroll: boolean) => void;
 }
@@ -18,6 +19,7 @@ export default function RerollChoicePopup({
   rollType,
   playerName,
   skill,
+  proFallback,
   teamRerollsLeft,
   onChoose,
 }: RerollChoicePopupProps) {
@@ -32,10 +34,13 @@ export default function RerollChoicePopup({
           </div>
           <div className="text-xs text-gray-500 mb-4">
             {skill ? (
-              <strong>Utiliser {({ dodge: "Esquive", "sure-feet": "Équilibre", "sure-hands": "Prise sûre" })[skill]} sans dépenser de relance d’équipe ?</strong>
+              <strong>Utiliser {({ dodge: "Esquive", "sure-feet": "Équilibre", "sure-hands": "Prise sûre", pro: "Pro (3+)" })[skill]} sans dépenser de relance d’équipe ?</strong>
             ) : <>Relances restantes : {teamRerollsLeft}</>}
           </div>
 
+          {skill && (proFallback || (skill === "pro" && teamRerollsLeft > 0)) && (
+            <p className="mb-3 text-xs text-gray-600">Refuser permet de proposer une autre relance si elle est disponible.</p>
+          )}
           <div className="flex gap-3 justify-center">
             <button
               onClick={() => onChoose(true)}

@@ -30,7 +30,7 @@ import {
   awardTouchdown,
 } from '../mechanics/ball';
 import { samePos } from '../mechanics/movement';
-import { availableSkill } from './skill-choice';
+import { movementRerollOffer } from './skill-choice';
 import { canUseTeamReroll } from '../core/game-state';
 import { hasSkill } from '../skills/skill-effects';
 import {
@@ -79,7 +79,7 @@ export function handleRerollChoose(
   if (!state.pendingReroll) return state;
 
   const {
-    skill, rushAfterDodge, rollType,
+    skill, proFallback, rushAfterDodge, rollType,
     playerId,
     team,
     modifiers,
@@ -98,6 +98,14 @@ export function handleRerollChoose(
   let newState: GameState = cloneGameState({ ...state, pendingReroll: undefined });
 
   if (!move.useReroll) {
+    // Refusing a source leaves the original die untouched. A Pro attempt
+    // itself (even a failed 3+ check) never offers another source.
+    if (proFallback && skill && skill !== 'pro') {
+      return { ...newState, pendingReroll: { ...state.pendingReroll, skill: 'pro', proFallback: undefined } };
+    }
+    if (skill === 'pro' && canUseTeamReroll(state, team)) {
+      return { ...newState, pendingReroll: { ...state.pendingReroll, skill: undefined, proFallback: undefined } };
+    }
     // Relance refusee : appliquer les consequences de l'echec
     const declineLog = createLogEntry(
       'action',
@@ -164,6 +172,18 @@ export function handleRerollChoose(
   } else {
     newState = consumeTeamReroll(newState, team);
   }
+  if (skill === 'pro') {
+    const check = rollDie(rng, 6, 'pro-check', playerId);
+    newState.gameLog = [...newState.gameLog, createLogEntry(
+      'dice', `Pro : ${check}/3+ ${check >= 3 ? '✓' : '✗'}`,
+      playerId, team, { skill: 'pro', diceRoll: check, targetNumber: 3, success: check >= 3 },
+    )];
+    if (check < 3) {
+      if (rollType === 'pickup') return applyPickupFailure(newState, playerIndex, rng);
+      const armBar = rollType === 'dodge' && from ? getArmBarBonus(newState, newState.players[playerIndex], from) : 0;
+      return applyRollFailure(newState, playerIndex, rng, armBar);
+    }
+  }
   const rerollLog = createLogEntry(
     'action',
     skill ? 'Relance de compétence · ' + skill : `Relance d'équipe utilisée !`,
@@ -205,9 +225,9 @@ export function handleRerollChoose(
         newState.lastDiceResult = { type: 'gfi', playerId, playerName: mover.name, diceRoll, targetNumber, success, modifiers: 0 };
         newState.gameLog = [...newState.gameLog, createLogEntry('dice', 'Sprint après esquive', playerId, team, { diceRoll, targetNumber, success })];
         if (!success) {
-          const rushSkill = availableSkill(newState, mover, 'sure-feet');
-          if (!rushSkill && !canUseTeamReroll(newState, team)) return applyRollFailure(newState, playerIndex, rng);
-          return { ...newState, pendingReroll: { skill: rushSkill, rollType: 'gfi', playerId, playerIndex, team, targetNumber, modifiers: 0, to: mover.pos } };
+          const reroll = movementRerollOffer(newState, mover, rng, 'sure-feet');
+          if (!reroll.skill && !canUseTeamReroll(newState, team)) return applyRollFailure(newState, playerIndex, rng);
+          return { ...newState, pendingReroll: { ...reroll, rollType: 'gfi', playerId, playerIndex, team, targetNumber, modifiers: 0, to: mover.pos } };
         }
       }
       // Touchdown check
@@ -308,4 +328,5 @@ export function handleRerollChoose(
 
   return newState;
 }
+
 

@@ -587,6 +587,8 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
     }
   }
   const prompts: Record<string,string> = {
+    "pro-reroll":"Tenter Pro (3+) pour relancer ce dé ?",
+    "sure-feet-reroll":"Utiliser Équilibre sans dépenser de relance d’équipe ?",
     "dodge-reroll":"Utiliser Esquive sans dépenser de relance d’équipe ?",
     "block-skill-reroll":"Relancer un dé ou conserver le jet ?",
     "team-reroll":"Utiliser une relance d’équipe ?", "block-die-choice":"Choisissez un dé de blocage",
@@ -604,6 +606,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
     {decision && !motion && <div role="dialog" aria-label="Décision en cours" className="fixed inset-x-3 bottom-5 z-[9999] mx-auto max-h-[60dvh] overflow-y-auto max-w-lg rounded-xl border border-amber-400 bg-slate-950 p-5 text-white shadow-xl">
       <p className="text-sm text-amber-300">{decision.coach === "A" ? state.teamNames.teamA : state.teamNames.teamB} · {decision.coach === myTeamSide ? "À vous de choisir" : "En attente de l’autre coach"}</p>
       <h2 className="my-2 text-lg font-bold">{prompts[decision.rule] ?? decision.rule}</h2>
+      {decision.coach === myTeamSide && state.pendingReroll?.proFallback && <p className="text-sm">Refuser permet de proposer Pro.</p>}
       {decision.coach === myTeamSide && <div className="flex flex-wrap gap-2">
         {decision.options.map(option => <button key={option.id} disabled={moveSubmitting}
           className="rounded-lg bg-amber-400 px-3 py-2 font-semibold text-slate-950 disabled:opacity-50"

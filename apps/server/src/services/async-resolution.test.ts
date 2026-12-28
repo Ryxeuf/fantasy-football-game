@@ -133,3 +133,32 @@ it("préserve le ballon au rechargement jusqu'au choix de relance", () => {
   expect(result.state.players[0]).toMatchObject({ hasBall: true, pm: 0 });
   expect(result.state.currentPlayer).toBe("A");
 });
+
+it("Pro V3 : reprise serveur avec contrôle du coach et de la révision", () => {
+  const origin = setup() as ExtendedGameState;
+  origin.ruleset = "season_3";
+  origin.ball = { x: 7, y: 5 };
+  origin.players = [{ ...origin.players[0], skills: ["pro", "loner-4"], pos: { x: 6, y: 5 }, ag: 3, pm: 5 }];
+  origin.teamRerolls = { teamA: 0, teamB: 1 };
+  const rng = vi.fn().mockReturnValueOnce(0).mockReturnValueOnce(0.34).mockReturnValueOnce(0.9);
+  const step = resolveAsync(origin, { type: "MOVE", playerId: origin.players[0].id,
+    to: origin.ball }, "A", rng, 1, 1, null);
+  const saved = JSON.parse(JSON.stringify(step));
+  expect(saved.state.asyncDecision.rule).toBe("pro-reroll");
+  expect(saved.state.pendingReroll.rollType).toBe("pickup");
+  expect(saved.state.ball).toEqual(origin.ball);
+  expect(rng).toHaveBeenCalledTimes(1);
+  const answer = { type: "ANSWER_DECISION", decisionId: saved.state.asyncDecision.id,
+    optionId: "accept-reroll" } as unknown as Move;
+  const revision = saved.metadata.resolutionReplay.revision;
+  const resume = (coach: "A" | "B", expected: number) =>
+    resolveAsync(saved.state, answer, coach, rng, revision, expected, saved.metadata.resolutionReplay);
+  expect(() => resume("B", revision)).toThrow();
+  expect(() => resume("A", revision - 1)).toThrow();
+  expect(rng).toHaveBeenCalledTimes(1);
+  const done = resume("A", revision);
+  expect(done.state.players[0]).toMatchObject({ hasBall: true, usedRerollSkills: ["pro"] });
+  expect(done.state.teamRerolls.teamA).toBe(0);
+  expect(rng).toHaveBeenCalledTimes(3);
+  expect((done.state as any).asyncDecision).toBeUndefined();
+});
