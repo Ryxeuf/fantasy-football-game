@@ -1,0 +1,3 @@
+- [x] 1.1 Écrire avec le routeur puis fermer le serveur.
+- [x] 1.2 Relire dans un nouveau processus et contrôler conflits et nombre de tours.
+- [ ] 2.1 Vérifier CI et Playwright avant intégration.
