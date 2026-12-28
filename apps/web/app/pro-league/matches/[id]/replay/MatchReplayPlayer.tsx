@@ -560,16 +560,6 @@ export default function MatchReplayPlayer({
     };
   }, [matchId, redirect.redirecting, redirect.status]);
 
-  if (redirect.redirecting) {
-    return (
-      <main className="mx-auto flex min-h-screen max-w-2xl flex-col bg-slate-950 px-4 py-6 text-slate-100">
-        <p data-testid="replay-redirecting" className="text-sm text-slate-400">
-          {t.proLeague.replay.redirecting}
-        </p>
-      </main>
-    );
-  }
-
   const durationMs = dump?.durationMs ?? 0;
   const clock = useReplayClock({ durationMs });
 
@@ -625,7 +615,7 @@ export default function MatchReplayPlayer({
   }, [dump]);
 
   useReplayShortcuts({
-    enabled: dump !== null,
+    enabled: dump !== null && !redirect.redirecting && !error,
     currentMs: clock.currentMs,
     onToggle: clock.toggle,
     onSeek: clock.seek,
@@ -633,6 +623,16 @@ export default function MatchReplayPlayer({
     onSkipToEnd: clock.skipToEnd,
     markers,
   });
+
+  if (redirect.redirecting) {
+    return (
+      <main className="mx-auto flex min-h-screen max-w-2xl flex-col bg-slate-950 px-4 py-6 text-slate-100">
+        <p data-testid="replay-redirecting" className="text-sm text-slate-400">
+          {t.proLeague.replay.redirecting}
+        </p>
+      </main>
+    );
+  }
 
   if (error) {
     return (

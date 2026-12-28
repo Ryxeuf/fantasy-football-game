@@ -50,38 +50,34 @@ test.describe("E2E UI — Pro League fan flow", () => {
     await expect(page.getByTestId("period-season")).toBeVisible();
     await expect(page.getByTestId("period-all-time")).toBeVisible();
 
-    // Soit le leaderboard a des entrees, soit l'empty state est rendu.
-    const hasTable = await page
-      .getByTestId("leaderboard-table")
-      .isVisible()
-      .catch(() => false);
-    const hasEmpty = await page
-      .getByTestId("empty-leaderboard")
-      .isVisible()
-      .catch(() => false);
-    expect(hasTable || hasEmpty).toBe(true);
+    // Les onglets apparaissent avant la réponse du serveur.
+    await expect(
+      page
+        .getByTestId("leaderboard-table")
+        .or(page.getByTestId("empty-leaderboard")),
+    ).toBeVisible({ timeout: 15_000 });
   });
 
-  test("changer d'onglet leaderboard met a jour l'URL state", async ({
+  test("changer de période charge le classement hebdomadaire", async ({
     page,
   }) => {
     await page.goto("/pro-league/leaderboard");
-    await expect(page.getByTestId("period-tabs")).toBeVisible({
-      timeout: 15_000,
-    });
-
-    await page.getByTestId("period-weekly").click();
-    // Apres un click, la table OU l'empty state se re-rend.
-    await page.waitForLoadState("networkidle");
-    const hasTable = await page
+    const result = page
       .getByTestId("leaderboard-table")
-      .isVisible()
-      .catch(() => false);
-    const hasEmpty = await page
-      .getByTestId("empty-leaderboard")
-      .isVisible()
-      .catch(() => false);
-    expect(hasTable || hasEmpty).toBe(true);
+      .or(page.getByTestId("empty-leaderboard"));
+    await expect(result).toBeVisible({ timeout: 15_000 });
+
+    const weekly = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        response.request().method() === "GET" &&
+        url.pathname.endsWith("/pro-league/leaderboard") &&
+        url.searchParams.get("period") === "weekly"
+      );
+    });
+    await page.getByTestId("period-weekly").click();
+    expect((await weekly).ok()).toBe(true);
+    await expect(result).toBeVisible({ timeout: 15_000 });
   });
 
   test("la page /pro-league/gazette rend latest ou empty state", async ({

@@ -1,3 +1,4 @@
+import { useLayoutEffect } from "react";
 /**
  * Sprint 1.G.5 — Tests `useReplayShortcuts`.
  *
@@ -292,4 +293,21 @@ describe("useReplayShortcuts — sprint 1.G.5", () => {
     expect(onToggle).not.toHaveBeenCalled();
     expect(onSeek).not.toHaveBeenCalled();
   });
+});
+
+it("handles End on the same render that enables the replay controls", () => {
+  const target = makeTarget();
+  const view = renderHook(({ enabled }) => {
+    useReplayShortcuts({
+      enabled, target, onToggle, onSeek, onRestart, onSkipToEnd,
+      currentMs: 0, markers: MARKERS,
+    });
+    useLayoutEffect(() => { target.fire("End"); }, [enabled]);
+  }, { initialProps: { enabled: false } });
+  expect(onSkipToEnd).not.toHaveBeenCalled();
+  view.rerender({ enabled: true });
+  expect(onSkipToEnd).toHaveBeenCalledTimes(1);
+  view.rerender({ enabled: false });
+  expect(onSkipToEnd).toHaveBeenCalledTimes(1);
+  view.unmount();
 });
