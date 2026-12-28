@@ -1,3 +1,4 @@
+import { routeSummary } from "../utils/route-summary";
 import type { useMovementPlanner } from "../hooks/useMovementPlanner";
 
 export function RouteControls({
@@ -7,13 +8,14 @@ export function RouteControls({
 }) {
   const { route, busy, error } = plan;
   if (!plan.enabled && !busy && !error) return null;
+  const summary = route && routeSummary(route);
   const button =
-    "rounded-lg border border-slate-500 px-3 py-2 text-sm aria-pressed:bg-amber-400 aria-pressed:text-slate-950";
+    "min-h-11 touch-manipulation rounded-lg border border-slate-500 px-2 py-2 text-sm aria-pressed:bg-amber-400 aria-pressed:text-slate-950";
   return (
     <section
       aria-label="Trajet"
       data-testid="route-planner"
-      className="sticky top-1 z-20 mx-auto mb-2 max-w-xl rounded-xl bg-slate-950 p-2 text-white shadow-lg"
+      className="relative [@media(min-height:700px)]:sticky top-1 z-20 mx-auto mb-2 max-w-xl rounded-xl bg-slate-950 p-2 text-white shadow-lg"
     >
       {error && (
         <button onClick={plan.cancel} className="text-amber-300">
@@ -31,7 +33,9 @@ export function RouteControls({
                   key={m}
                   className={button}
                   aria-pressed={plan.mode === m}
-                  onClick={() => plan.setMode(m)}
+                  onClick={() => {
+                    if (m !== plan.mode) plan.setMode(m);
+                  }}
                 >
                   {["Plus sûr", "Plus court", "Manuel"][i]}
                 </button>
@@ -46,7 +50,7 @@ export function RouteControls({
                   : "Blitz · Touche un adversaire distant pour préparer ton approche."}
               </p>
             )}
-            {!route ? (
+            {!route || !summary ? (
               <p className="mt-1 text-center text-sm">
                 {plan.mode === "manual"
                   ? "Trace ton trajet case par case."
@@ -55,23 +59,36 @@ export function RouteControls({
             ) : (
               <div aria-live="polite" className="mt-2 text-center text-sm">
                 <strong>
-                  {route.steps.length} pas · ≈ {Math.round(route.chance * 100)}{" "}
-                  % de réussite
+                  {route.steps.length} pas · ≈ {summary.chance} % de réussite
                 </strong>
                 <p className="text-xs text-slate-300">
                   Estimation sans relances ni réactions
                 </p>
-                <p>
-                  {route.steps
-                    .flatMap((s, i) =>
-                      s.rolls.map(
-                        (r) =>
-                          "#" + (i + 1) + " " + r.kind + " " + r.target + "+",
-                      ),
-                    )
-                    .join(" · ") || "Aucun jet prévu"}
-                </p>
-                <div className="mt-2 flex flex-wrap justify-center gap-1">
+                {summary.tests.length ? (
+                  <details className="my-1 rounded bg-slate-800">
+                    <summary className="cursor-pointer py-2 text-amber-200">
+                      {summary.tests.length}{" "}
+                      {summary.tests.length === 1 ? "jet" : "jets"} ·{" "}
+                      {summary.tests[0].label} au pas {summary.tests[0].step}
+                    </summary>
+                    <ol className="max-h-24 overflow-y-auto px-3 pb-2 text-left">
+                      {summary.tests.map((test, i) => (
+                        <li
+                          className="flex items-center justify-between gap-2"
+                          key={i}
+                        >
+                          <span>
+                            Pas {test.step} · case {test.square}
+                          </span>
+                          <strong>{test.label}</strong>
+                        </li>
+                      ))}
+                    </ol>
+                  </details>
+                ) : (
+                  <p>Aucun jet prévu</p>
+                )}
+                <div className="mt-2 grid grid-cols-2 gap-1 sm:flex sm:justify-center">
                   <button className={button} onClick={plan.undo}>
                     Retirer un pas
                   </button>
@@ -79,7 +96,7 @@ export function RouteControls({
                     Annuler
                   </button>
                   <button
-                    className="rounded-lg bg-emerald-400 px-3 py-2 font-bold text-slate-950"
+                    className="col-span-2 min-h-11 touch-manipulation rounded-lg bg-emerald-400 px-2 py-2 font-bold text-slate-950"
                     onClick={plan.confirm}
                   >
                     Confirmer le trajet

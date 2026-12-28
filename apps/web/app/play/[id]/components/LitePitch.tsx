@@ -1,3 +1,4 @@
+import type { MovementRoute } from "@bb/game-engine";
 import { pitchPaint } from "./pitchPalette";
 import { PlayerDetails } from "@bb/ui";
 import { Component, useEffect, useState, type ReactNode } from "react";
@@ -26,7 +27,7 @@ export function LitePitch({
   state: ExtendedGameState;
   portraits?: Record<string, string>;
   resolveSkill?: (slug: string) => { name: string; description: string } | null;
-  path?: Position[];
+  path?: MovementRoute["steps"];
   targets: Position[];
   selected: string | null;
   cell: (p: Position) => void;
@@ -40,7 +41,7 @@ export function LitePitch({
   const occupants = new Map(
     state.players.filter((p) => p.pos.x >= 0).map((p) => [key(p.pos), p]),
   );
-  const order = new Map(path.map((p,i)=>[key(p),i+1]));
+  const order = new Map(path.map((p,i)=>[key(p),{step:i+1,risk:p.rolls.length>0}]));
   const legal = new Set(targets.map(key));
   return (
     <section
@@ -85,6 +86,7 @@ export function LitePitch({
                   p && p.team + " #" + p.number + " " + p.name,
                   p?.stunned && (p.state === "stunned" ? "Sonné" : "À terre"),
                   ball && "Ballon",
+                  order.has(i) && ("Pas " + order.get(i)?.step + (order.get(i)?.risk ? " avec jet" : "")),
                 ]
                   .filter(Boolean)
                   .join(" · ")}
@@ -102,7 +104,7 @@ export function LitePitch({
                   else cell({ x, y });
                 }}
               >
-                {order.has(i) && <span className="absolute z-10 rounded-full bg-amber-300 px-1 text-slate-950">{order.get(i)}</span>}
+                {order.has(i) && <span className={"absolute z-10 px-1 " + (order.get(i)?.risk ? "rounded-sm bg-rose-800 text-white" : "rounded-full bg-amber-300 text-slate-950")}>{order.get(i)?.step}</span>}
                 {p && (
                   <span
                     className={
