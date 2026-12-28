@@ -605,7 +605,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
       </div>}
       {moveError && <p role="alert">{moveError}</p>}
     </div>}
-    <div ref={node => { if (node) node.toggleAttribute("inert", Boolean(decision && !pushSquares.length)); }}>
+    <div ref={node => { if (node) node.toggleAttribute("inert", Boolean(decision && !motion && !pushSquares.length)); }}>
     <TurnNotificationListener isMyTurn={isMyTurn} isActiveMatch={isActiveMatch} />
     <SoundEffectsListener key={matchId} state={state} />
     {/* End-of-match results overlay + Halftime transition (S26.0x — extracted) */}
