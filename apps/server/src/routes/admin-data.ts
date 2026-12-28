@@ -1,3 +1,4 @@
+import { inspectRule } from "../services/inspect-rule";
 /**
  * Routes d'administration pour gérer les données statiques en base de données
  * - Skills (compétences)
@@ -172,7 +173,7 @@ router.get("/skills/:id", async (req, res) => {
     if (!skill) {
       return res.status(404).json({ error: "Compétence non trouvée" });
     }
-    res.json({ skill });
+    res.json({ skill: { ...skill, engineRules: await inspectRule(skill.slug, skill.ruleset) } });
   } catch (error: any) {
     serverLog.error("Erreur lors de la récupération de la compétence:", error);
     res.status(500).json({ error: error.message || "Erreur serveur" });

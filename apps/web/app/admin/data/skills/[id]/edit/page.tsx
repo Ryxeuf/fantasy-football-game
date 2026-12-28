@@ -11,6 +11,7 @@ import SkillPrerequisitesField, {
 const categories = ["General", "Agility", "Strength", "Passing", "Mutation", "Trait", "Scélérates", "StarPlayerRule"];
 
 type Skill = {
+  engineRules?: { file: string; line: number; code: string }[] | null;
   id: string;
   slug: string;
   ruleset: string;
@@ -149,6 +150,30 @@ export default function EditSkillPage() {
 
       {error && <p className="text-red-600 text-sm mb-4 p-3 bg-red-50 border border-red-200 rounded">{error}</p>}
 
+      {skill.ruleset === "season_3" && (
+        <section className="mb-6 rounded-lg border border-slate-300 bg-white p-4 text-slate-900">
+          <h2 className="mb-3 text-lg font-semibold">Vérification de la règle · V3</h2>
+          <div className="grid gap-4 md:grid-cols-[2fr_3fr]">
+            <div className="min-w-0">
+              <h3 className="font-semibold">Compendium · texte enregistré</h3>
+              <p className="mt-2 whitespace-pre-wrap">{skill.description || "Description française absente"}</p>
+              {skill.descriptionEn && <details className="mt-3"><summary>English</summary>{skill.descriptionEn}</details>}
+            </div>
+            <div className="min-w-0">
+              <h3 className="font-semibold">Moteur · TypeScript</h3>
+              <p className="my-2 text-sm text-slate-600">Extraits repérés dans le registre et les appels directs. Une déclaration seule ne garantit pas l’application en match.</p>
+              {!skill.engineRules ? <p>Sources du moteur indisponibles.</p> :
+                skill.engineRules.length === 0 ? <p>Aucune référence directe trouvée.</p> :
+                skill.engineRules.map(({ file, line, code }, i) => (
+                  <details key={file + line} open={i === 0} className="mb-2 rounded border">
+                    <summary className="cursor-pointer break-all bg-slate-100 p-2 text-sm">{file} · L{line}</summary>
+                    <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words bg-slate-950 p-3 text-xs leading-5 text-slate-100"><code>{code}</code></pre>
+                  </details>
+                ))}
+            </div>
+          </div>
+        </section>
+      )}
       <form onSubmit={handleSubmit} className="bg-white p-6 border rounded shadow-sm">
         <div className="mb-4 p-3 bg-gray-50 rounded">
           <div className="text-sm text-gray-600 flex gap-6">
