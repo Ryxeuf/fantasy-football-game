@@ -198,7 +198,7 @@ export function CoachControls({
               <span className="block text-sm text-slate-100" role="status">
                 {preview} · Estimation hors effets spéciaux
               </span>
-            )
+            )}
             {pickup && " · Ramassage"}
             {zones > 0 && " · Zones de tacle adverses : " + zones}
             {chosen.type === "MOVE" && marked && " · Esquive possible"}
