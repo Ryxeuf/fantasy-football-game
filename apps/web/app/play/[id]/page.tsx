@@ -36,6 +36,7 @@ import { KickoffSequencePanel } from "./components/KickoffSequencePanel";
 import { PreMatchPanel } from "./components/PreMatchPanel";
 import { RouteControls } from "./components/RouteControls";
 import { useRouteMotion } from "./hooks/useRouteMotion";
+import { revision } from "./utils/run-route";
 import { useMovementPlanner } from "./hooks/useMovementPlanner";
 import { BoardSection } from "./components/BoardSection";
 import { MatchLogAndSpp } from "./components/MatchLogAndSpp";
@@ -125,8 +126,19 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
     wsSubmitMove,
   });
 
+  const [seenRevision, setSeenRevision] = useState<number>();
+  const [rerolled, setRerolled] = useState<number>();
   const submitMove = useCallback<typeof sendMove>(async move => {
-    if (move.type !== "MOVE" || !snapshot) return sendMove(move);
+    if (move.type !== "MOVE" || !snapshot) {
+      const result = await sendMove(move);
+      const answer = move as unknown as { type: string; optionId?: string };
+      if (result?.success && result.isMyTurn && result.gameState &&
+          ((move.type === "REROLL_CHOOSE" && move.useReroll) ||
+           (answer.type === "ANSWER_DECISION" && answer.optionId === "accept-reroll"))) {
+        setRerolled(revision(result.gameState));
+      }
+      return result;
+    }
     const finish = start(snapshot,move.playerId,[move.to]);
     try {
       const result = await sendMove(move);
@@ -257,7 +269,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
       setState(normalizeState(next));
       setIsMyTurn(mine);
       if (next.gamePhase === "ended") setMatchStatus("ended");
-    }, start);
+    }, start, rerolled, seenRevision);
   const moveSubmitting = singleSubmitting || plan.busy || !!motion;
 
 
@@ -668,7 +680,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
       </header>
       <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-2 px-2 py-1">
         {!decision && <GameChat messages={chatMessages} sendMessage={sendChatMessage} currentUserId={currentUserId} />}
-        <RollTheatre motion={motion} onPortraits={setPortraits} chooseDie={chooseDie} busy={moveSubmitting} onSteps={setRolls} onLogTimes={setLogTimes} matchId={matchId} side={myTeamSide} state={state as ExtendedGameState} />
+        <RollTheatre onComplete={setSeenRevision} motion={motion} onPortraits={setPortraits} chooseDie={chooseDie} busy={moveSubmitting} onSteps={setRolls} onLogTimes={setLogTimes} matchId={matchId} side={myTeamSide} state={state as ExtendedGameState} />
         <SoundToggleButton key={matchId} musicEnabled={state.musicEnabled !== false} />
       </div>
       {isActiveMatch && matchMode !== "async" && matchMode !== null && (

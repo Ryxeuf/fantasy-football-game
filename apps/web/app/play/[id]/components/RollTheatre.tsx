@@ -188,6 +188,7 @@ export function RollTheatre({
   side,
   onLogTimes,
   onSteps,
+  onComplete,
   onPortraits,
   state,
 }: {
@@ -197,6 +198,7 @@ export function RollTheatre({
   busy?: boolean;
   side: string | null;
   onPortraits?: (images: Record<string, string>) => void;
+  onComplete?: (revision: number) => void;
   onSteps?: (steps: Step[]) => void;
   onLogTimes?: (times: { id: string; timestamp: number }[]) => void;
   state: ExtendedGameState;
@@ -261,6 +263,10 @@ export function RollTheatre({
   useEffect(() => {
     if (step) setReplay(null);
   }, [step]);
+  useEffect(() => {
+    if (side && !failed && !step && loadedRevision === revision && revision !== undefined)
+      onComplete?.(revision);
+  }, [side, failed, step, loadedRevision, revision, onComplete]);
   if (!side) return null;
   if (failed)
     return (

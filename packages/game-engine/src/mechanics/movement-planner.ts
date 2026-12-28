@@ -38,6 +38,9 @@ export function movementRoutes(
   const rush = 2 - getWeatherModifiers(state.weatherCondition).gfiModifier;
   const ball = !state.players.some((p) => p.hasBall) ? state.ball : undefined;
   const pickup = (p: Position) => !!ball && samePos(ball, p);
+  // Only extend past a pickup explicitly plotted by the coach. Securing
+  // the ball ends the activation, and scoring always ends the route.
+  const carrying = player.hasBall || (!state.secureBallPlayerId && prefix?.steps.some(pickup));
   // Within a single board snapshot, leaving a marked square has the same
   // skill modifiers in all eight directions. Arrival penalties depend on
   // the destination only. Never share these caches across game revisions.
@@ -89,8 +92,8 @@ export function movementRoutes(
       return rolls;
     },
     (pos) =>
-      pickup(pos) ||
-      (!!player.hasBall && isInOpponentEndzone(state, { ...player, pos })),
+      (!carrying && pickup(pos)) ||
+      (!!carrying && isInOpponentEndzone(state, { ...player, hasBall: true, pos })),
     prefix,
   );
 }

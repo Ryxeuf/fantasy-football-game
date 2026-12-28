@@ -26,6 +26,8 @@ export function useMovementPlanner(
   allowed: boolean,
   accept: (s: ExtendedGameState, mine: boolean) => void,
   startMotion?: ReturnType<typeof useRouteMotion>["start"],
+  rerolled?: number,
+  seenRevision?: number,
 ) {
   const flag = useFeatureFlagOrOff(MOVEMENT_PLANNER_FLAG);
   const player = state?.players.find((p) => p.id === state.selectedPlayerId);
@@ -49,11 +51,21 @@ export function useMovementPlanner(
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
+  const paused = useRef<{
+    at: number;
+    id: string;
+    cell: Position;
+    remaining: MovementRoute["steps"];
+    turn: number;
+    half: number;
+    coach: ExtendedGameState["currentPlayer"];
+  }>();
   const generation = useRef(0);
   useEffect(() => {
     setError("");
     setDraft(undefined);
     return () => {
+      paused.current = undefined;
       generation.current++;
     };
   }, [matchId]);
@@ -124,17 +136,21 @@ export function useMovementPlanner(
     return true;
   }
   async function confirm() {
-    if (!state || !player || !route || lock.current || !enabled) return;
+    if (route) await send(route.steps);
+  }
+  async function send(steps: MovementRoute["steps"]) {
+    if (!state || !player || !steps.length || lock.current || !enabled) return;
+    paused.current = undefined;
     const session = generation.current;
     lock.current = true;
-    const finish = startMotion?.(state, player.id, route.steps);
+    const finish = startMotion?.(state, player.id, steps);
     let confirmed: ExtendedGameState | undefined;
     setBusy(true);
     cancel();
     try {
       const message = await runRoute(
         state,
-        route.steps,
+        steps,
         (steps, expectedRevision) =>
           submitMoveHttp(
             API_BASE,
@@ -143,7 +159,18 @@ export function useMovementPlanner(
             { requestId: crypto.randomUUID(), expectedRevision },
             steps,
           ),
-        (next,mine) => { confirmed = next; accept(next,mine); },
+        (next, mine) => {
+          confirmed = next;
+          const count = revision(next) - revision(state);
+          if (mine && count < steps.length && next.pendingReroll?.playerId === player.id) {
+            paused.current = {
+              at: revision(next), id: player.id, cell: steps[count - 1],
+              remaining: steps.slice(count), turn: state.turn,
+              half: state.half, coach: state.currentPlayer,
+            };
+          }
+          accept(next, mine);
+        },
         () => generation.current === session,
       );
       if (session === generation.current && message) setError(message);
@@ -156,6 +183,37 @@ export function useMovementPlanner(
       setBusy(false);
     }
   }
+  // Only a local accepted reroll can release this exact suffix. Socket
+  // refreshes and replaying the dice must never dispatch a second command.
+  useEffect(() => {
+    const saved = paused.current;
+    if (!saved || !state) return;
+    const rev = revision(state);
+    if (rev <= saved.at) return;
+    const mover = state.players.find(p => p.id === saved.id);
+    if (rev !== saved.at + 1 || state.turn !== saved.turn || state.half !== saved.half ||
+        state.currentPlayer !== saved.coach || state.isTurnover || state.preMatch ||
+        state.gamePhase !== "playing" || !mover || mover.stunned ||
+        mover.pos.x !== saved.cell.x || mover.pos.y !== saved.cell.y) {
+      paused.current = undefined;
+      return;
+    }
+    if (rerolled !== rev) return;
+    // A dodge can lead to another check on the very same square.
+    if (state.pendingReroll?.playerId === saved.id) {
+      saved.at = rev;
+      return;
+    }
+    if (seenRevision !== rev || busy || lock.current) return;
+    paused.current = undefined;
+    const first = saved.remaining[0];
+    if (enabled && player?.id === saved.id && state.playerActions?.[saved.id] === "MOVE" &&
+        state.lastDiceResult?.success && state.lastDiceResult.playerId === saved.id &&
+        !Object.entries(state).some(([k,v]) => (k === "asyncDecision" || k.startsWith("pending")) && v) &&
+        legal.some(p => p.x === first.x && p.y === first.y)) {
+      void send(saved.remaining);
+    }
+  });
   function undo() {
     if (!route || route.steps.length < 2) return cancel();
     const steps = route.steps.slice(0, -1);
