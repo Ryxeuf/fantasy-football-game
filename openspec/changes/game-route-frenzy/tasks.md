@@ -1,4 +1,4 @@
 - [x] Conserver les étapes et tester l’approche.
 - [x] Grouper les échanges et contrôler les reçus après reprise.
-- [ ] Valider Frénésie et la séparation des dés.
+- [x] Couvrir Frénésie et la séparation des dés par des tests.
 - [ ] Vérifier CI et E2E sur la révision finale.

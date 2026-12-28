@@ -120,3 +120,22 @@ it("keeps armour, injury and individual rushes distinct across resumed decisions
   expect(steps.map(step => step.dice.length)).toEqual([2, 2, 1, 1]);
   expect(steps.map(step => step.title)).toEqual(["Armure", "Blessure", "Sprint", "Sprint"]);
 });
+
+it("separates the Frenzy pool even when both blocks roll the same face", () => {
+  const recordedDice = ["block", "frenzy-block", "frenzy-block"].map(purpose =>
+    ({ purpose, actor: "p", value: 3, faces: 6 }));
+  const steps = rollSequence([turn("push", { recordedDice })]);
+  expect(steps.map(s => s.dice.length)).toEqual([1, 2]);
+  expect(steps[1]).toMatchObject({ title: "Frénésie · second blocage", block: true,
+    rollIds: ["push-roll-1", "push-roll-2"] });
+});
+
+it("keeps the second pool selectable after an async answer", () => {
+  const die = (id: string) => ({ kind: "die", id, value: 3,
+    spec: { actor: "p", purpose: "block", faces: 6 } });
+  const journal = [die("one"), { kind: "decision" }];
+  const steps = rollSequence([turn("1", { resolutionReplay: { journal } }),
+    turn("2", { resolutionJournal: [...journal, { kind: "answer" }, die("two"), die("three")] })]);
+  expect(steps).toHaveLength(2);
+  expect(steps[1]).toMatchObject({ title: "Frénésie · second blocage", rollIds: ["die-two", "die-three"] });
+});

@@ -60,7 +60,7 @@ export function handleBlock(
   state: GameState,
   move: { type: 'BLOCK'; playerId: string; targetId: string },
   rng: RNG,
-  options: { skipDumpOff?: boolean; blockPushChoices?: BlockPushChoices } = {},
+  options: { frenzy?: boolean; skipDumpOff?: boolean; blockPushChoices?: BlockPushChoices } = {},
 ): GameState {
   const attacker = state.players.find((p) => p.id === move.playerId);
   let target = state.players.find((p) => p.id === move.targetId);
@@ -70,10 +70,15 @@ export function handleBlock(
   // Detecter un blitz pendant un mouvement : le joueur a deja bouge
   // et blitz un adversaire adjacent
   const playerAction = state.playerActions?.[move.playerId];
-  const isBlitzDuringMove =
+  const frenzyBlitz = options.frenzy && playerAction === 'BLITZ';
+  const isBlitzDuringMove = frenzyBlitz ||
     playerAction === 'MOVE' && (state.declaredBlitzId === attacker.id || canTeamBlitz(state, attacker.team));
 
-  if (isBlitzDuringMove) {
+  if (options.frenzy) {
+    // The continuation was validated and paid by resolveFrenzyBlock.
+    if (attacker.stunned || target.stunned || attacker.team === target.team ||
+        !isAdjacent(attacker.pos, target.pos)) return state;
+  } else if (isBlitzDuringMove) {
     // Verifier manuellement les conditions du blitz-block (sans
     // canBlock qui exige pm > 0)
     if (attacker.pm < 1 || attacker.stunned || target.stunned || attacker.team === target.team)
@@ -105,6 +110,7 @@ export function handleBlock(
         ...state,
         gameLog: [...state.gameLog, dumpLog],
         pendingDumpOff: {
+          ...(options.frenzy ? { frenzy: true } : {}),
           attackerId: attacker.id,
           targetId: target.id,
           receiverOptions: receivers.map((r) => r.id),
@@ -214,7 +220,7 @@ export function handleBlock(
     if (state.declaredBlitzId === attacker.id) {
       newState = { ...newState, declaredBlitzId: undefined,
         players: newState.players.map(p => p.id === attacker.id ? { ...p, pm: p.pm - 1 } : p) };
-    } else newState.teamBlitzCount = {
+    } else if (!frenzyBlitz) newState.teamBlitzCount = {
       ...newState.teamBlitzCount,
       [attacker.team]: (newState.teamBlitzCount[attacker.team] || 0) + 1,
     };
@@ -234,11 +240,14 @@ export function handleBlock(
     };
   }
 
+  // Preserve existing replay keys in the interruptible runner.
+  const purpose = options.frenzy && !rng.rollDie ? 'frenzy-block' : 'block';
+  const title = options.frenzy ? 'Frénésie · second blocage' : 'Blocage';
   // Si un seul de, resoudre immediatement
   if (diceCount === 1) {
     // Single RNG call: derive both diceRoll and blockResult from same
     // value
-    const diceRoll = rollDie(rng, 6, 'block', attacker.id);
+    const diceRoll = rollDie(rng, 6, purpose, attacker.id);
     const blockResult = blockResultFromRoll(diceRoll);
     const blockDiceResult = {
       type: 'block' as const,
@@ -255,7 +264,7 @@ export function handleBlock(
     // Log du resultat de blocage
     const blockLogEntry = createLogEntry(
       'dice',
-      `Blocage: ${diceRoll} → ${blockResult}`,
+      `${title}: ${diceRoll} → ${blockResult}`,
       attacker.id,
       attacker.team,
       { diceRoll, result: blockResult, offensiveAssists, defensiveAssists },
@@ -270,13 +279,14 @@ export function handleBlock(
       diceCount,
       attacker.name,
       attacker.id,
+      purpose,
     );
 
     // Log des des lances (on logge les resultats faute des valeurs
     // brutes)
     const blockLogEntry = createLogEntry(
       'dice',
-      `Blocage: ${options.join(', ')} (${diceCount} dés)`,
+      `${title}: ${options.join(', ')} (${diceCount} dés)`,
       attacker.id,
       attacker.team,
       { results: options, diceCount, offensiveAssists, defensiveAssists },
@@ -286,6 +296,7 @@ export function handleBlock(
     return {
       ...newState,
       pendingBlock: {
+        ...(frenzyBlitz || state.declaredBlitzId === attacker.id ? { blitzCostPaid: true } : {}),
         attackerId: attacker.id,
         targetId: target.id,
         options,

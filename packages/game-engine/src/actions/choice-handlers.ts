@@ -110,19 +110,15 @@ export function handleBlockChoose(
     getPlayerAction(state, attacker.id) === 'BLITZ';
 
   if (isBlitz) {
-    // Pour un blitz, consommer 1 PM supplementaire pour le blocage.
-    //
-    // BUG fix audit 2026-05-19 (B3) : avant, mutation indexee
-    // `newState.players[attackerIdx].pm = ...` cassait l'immutabilite
-    // si players array etait aliase avec le state caller (BLITZ ->
-    // BLOCK_CHOOSE chaine, sans deep clone garanti). Maintenant via
-    // .map() qui produit un nouvel array.
-    newState = {
-      ...newState,
-      players: newState.players.map((p) =>
-        p.id === attacker.id ? { ...p, pm: Math.max(0, p.pm - 1) } : p,
-      ),
-    };
+    // Declared Blitz and Frenzy pay when rolling, legacy Blitz pays on choice.
+    if (!state.pendingBlock.blitzCostPaid) {
+      newState = {
+        ...newState,
+        players: newState.players.map((p) =>
+          p.id === attacker.id ? { ...p, pm: Math.max(0, p.pm - 1) } : p,
+        ),
+      };
+    }
 
     // Enregistrer l'action de blitz
     newState = setPlayerAction(newState, attacker.id, 'BLITZ');
@@ -200,7 +196,8 @@ export function handlePushChoose(
   // crowd rolls).
   newState = applyChainPush(newState, target.id, move.direction, rng);
 
-  const frenzyActive = hasFrenzy(attacker) && !!newState.pendingFrenzyBlock;
+  const frenzyActive = hasFrenzy(attacker) && (newState.pendingFrenzyBlock?.attackerId === attacker.id ||
+    newState.frenzySecondBlockTriggered?.includes(attacker.id));
 
   // BB2020 LRB Fend : « This skill has no effect against the Frenzy skill. »
   // → Frenzy bypass Fend. Avant le fix, Fend bloquait le follow-up Frenzy
@@ -210,9 +207,10 @@ export function handlePushChoose(
     newState.players = newState.players.map((p) =>
       p.id === attacker.id ? { ...p, pos: target.pos } : p,
     );
+    if (attacker.hasBall) newState.ball = { ...target.pos };
     const frenzyFollowLog = createLogEntry(
       'action',
-      `${attacker.name} suit ${target.name} (Frenzy — obligatoire, ignore Fend)`,
+      `${attacker.name} suit ${target.name} (Frénésie — obligatoire)`,
       attacker.id,
       attacker.team,
       { skill: 'frenzy' },

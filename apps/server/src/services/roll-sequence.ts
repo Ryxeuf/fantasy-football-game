@@ -39,6 +39,7 @@ const labels: Record<string, string> = {
   "throw-in-distance": "Distance de remise en jeu",
   dodge: "Esquive",
   block: "Blocage",
+  "frenzy-block": "Frénésie · second blocage",
   armour: "Armure",
   armor: "Armure",
   injury: "Blessure",
@@ -213,7 +214,7 @@ export function rollSequence(
         [die(roll.value, roll.faces)],
         roll.actor ?? data.move?.playerId,
         undefined,
-        roll.purpose === "block",
+        roll.purpose === "block" || roll.purpose === "frenzy-block",
         undefined,
         roll.purpose,
       );
@@ -221,15 +222,22 @@ export function rollSequence(
     pool = undefined;
     const journal =
       data.resolutionJournal ?? data.resolutionReplay?.journal ?? [];
+    // Replayed journals retain their original die IDs and "block" purpose.
+    let firstBlockSeen = false;
+    let secondBlock = false;
     for (const entry of journal) {
       if (entry.kind !== "die") {
-        if (entry.kind === "decision" || entry.kind === "answer") pool = undefined;
+        if (entry.kind === "decision" || entry.kind === "answer") {
+          pool = undefined;
+          if (firstBlockSeen) secondBlock = true;
+        }
         continue;
       }
       const spec = entry.spec;
+      if (spec.purpose === "block") firstBlockSeen = true;
       add(
         "die-" + entry.id,
-        labels[spec.purpose] ?? spec.purpose,
+        secondBlock && spec.purpose === "block" ? labels["frenzy-block"] : labels[spec.purpose] ?? spec.purpose,
         String(entry.value),
         [die(entry.value, spec.faces)],
         spec.actor,

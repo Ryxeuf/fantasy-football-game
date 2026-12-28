@@ -16,6 +16,7 @@
  */
 
 import { describe, it, expect } from "vitest";
+import { applyMove } from "./actions";
 import type { GameState, Player, RNG } from "../core/types";
 import {
   handleBlock,
@@ -242,5 +243,64 @@ describe("handleMultiBlock — gates", () => {
     // canPerformMultipleBlock retourne false (sans skill) -> no-op
     expect(result).toBe(state);
     expect(result.pendingMultipleBlock).toBeUndefined();
+  });
+});
+
+describe("Rat Ogre — Frénésie pendant un Blitz déclaré", () => {
+  function afterApproach(pm: number, gfiUsed = 0): GameState {
+    return {
+      ...makeState([
+        makePlayer({ id: "A1", skills: ["frenzy"], st: 5, pm, gfiUsed, pos: { x: 8, y: 7 } }),
+        makePlayer({ id: "B1", team: "B", st: 3, pos: { x: 9, y: 7 } }),
+      ]),
+      playerActions: { A1: "MOVE" }, declaredBlitzId: "A1", teamBlitzCount: { A: 1, B: 0 },
+      teamRerolls: { teamA: 1, teamB: 0 },
+    };
+  }
+  const action = { playerId: "A1", targetId: "B1" };
+  function push(state: GameState, roll: RNG) {
+    const chosen = applyMove(state, { ...action, type: "BLOCK_CHOOSE", result: "PUSH_BACK" }, roll);
+    expect(chosen.pendingPushChoice).toBeDefined();
+    return applyMove(chosen, { ...action, type: "PUSH_CHOOSE", direction: { x: 1, y: 0 } }, roll);
+  }
+  it.each([1, 2, 3])("charges each block once with %i PM and follows twice", pm => {
+    const purposes: string[] = [];
+    const roll: RNG = () => 0.45;
+    roll.observeDie = (_v, _f, purpose) => purposes.push(purpose);
+    const first = applyMove(afterApproach(pm), { ...action, type: "BLOCK" }, roll);
+    expect(first.players[0].pm).toBe(pm - 1);
+    const second = push(first, roll);
+    expect(second.pendingBlock?.options).toHaveLength(2);
+    expect(second.players[0].pm).toBe(Math.max(0, pm - 2));
+    expect(second.players[0].gfiUsed).toBe(pm === 1 ? 1 : 0);
+    expect(second.playerActions?.A1).toBe("BLITZ");
+    expect(second.teamBlitzCount.A).toBe(1);
+    expect(purposes).toEqual(["block", "block", ...(pm === 1 ? ["rush"] : []),
+      "frenzy-block", "frenzy-block"]);
+    const done = push(second, roll);
+    expect(done.pendingBlock).toBeUndefined();
+    expect(done.pendingFollowUpChoice).toBeUndefined();
+    expect(done.players[0].pos).toEqual({ x: 10, y: 7 });
+    expect(done.players[0].pm).toBe(Math.max(0, pm - 2));
+    expect(purposes.filter(p => p === "frenzy-block")).toHaveLength(2);
+  });
+  it("explains an exhausted sprint budget without announcing a phantom roll", () => {
+    const first = applyMove(afterApproach(1, 2), { ...action, type: "BLOCK" }, () => 0.45);
+    const done = push(first, () => { throw new Error("extra roll"); });
+    expect(done.pendingBlock).toBeUndefined();
+    expect(done.gameLog.some(l => l.message.includes("aucun PM ni sprint"))).toBe(true);
+  });
+  it("waits for the sprint reroll, then resumes without charging again", () => {
+    const first = applyMove(afterApproach(1), { ...action, type: "BLOCK" }, () => 0.45);
+    const waiting = push(first, () => 0);
+    expect(waiting.pendingReroll?.rollType).toBe("gfi");
+    expect(waiting.pendingBlock).toBeUndefined();
+    const resumed = applyMove(waiting, { type: "REROLL_CHOOSE", useReroll: true }, () => 0.45);
+    expect(resumed.pendingBlock?.options).toHaveLength(2);
+    expect(resumed.players[0].gfiUsed).toBe(1);
+    const fallen = applyMove(waiting, { type: "REROLL_CHOOSE", useReroll: false }, () => 0);
+    expect(fallen.isTurnover).toBe(true);
+    expect(fallen.pendingBlock).toBeUndefined();
+    expect(fallen.pendingFrenzyBlock).toBeUndefined();
   });
 });

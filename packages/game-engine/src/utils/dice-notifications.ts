@@ -162,8 +162,8 @@ export function performArmorRollWithNotification(
 /**
  * Lance un dé de blocage avec notification
  */
-export function rollBlockDiceWithNotification(rng: RNG, playerName: string, playerId?: string): BlockResult {
-  const result = blockResultFromRoll(rollDie(rng, 6, 'block', playerId));
+export function rollBlockDiceWithNotification(rng: RNG, playerName: string, playerId?: string, purpose = 'block'): BlockResult {
+  const result = blockResultFromRoll(rollDie(rng, 6, purpose, playerId));
   if (!rng.rollDie) notifyBlockDiceResult(playerName, result);
   return result;
 }
@@ -176,11 +176,12 @@ export function rollBlockDiceManyWithNotification(
   count: number,
   playerName: string,
   playerId?: string,
+  purpose = 'block',
 ): BlockResult[] {
   const results: BlockResult[] = [];
 
   for (let i = 0; i < count; i++) {
-    const result = rollBlockDiceWithNotification(rng, playerName, playerId);
+    const result = rollBlockDiceWithNotification(rng, playerName, playerId, purpose);
     results.push(result);
   }
 
