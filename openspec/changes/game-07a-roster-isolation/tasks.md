@@ -1,0 +1,3 @@
+- [x] 1.1 Séparer la fin de partie et les mutations du roster.
+- [x] 1.2 Tester les deux modes et l’entraînement avec un coup terminal humain.
+- [ ] 2.1 Vérifier CI et Playwright avant intégration.

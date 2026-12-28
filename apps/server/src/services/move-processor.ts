@@ -288,7 +288,7 @@ async function afterCommit({
   matchId: string;
   userId: string;
   move: Move;
-  match: { mode: string; leagueSeasonId?: string | null; aiOpponent: boolean; aiTeamSide: string | null };
+  match: { mode: string; leagueSeasonId?: string | null; leaguePairingId?: string | null; aiOpponent: boolean; aiTeamSide: string | null };
   newState: ExtendedGameState;
   matchEnded: boolean;
   selections: { userId: string }[];
@@ -297,9 +297,28 @@ async function afterCommit({
   userTeamSide: "A" | "B";
   moveCount: number;
 }): Promise<MoveResult> {
-  // Persist post-match data when the match ends
-  const asyncFriendly = match.mode === "async" && !match.leagueSeasonId;
-  if (matchEnded && newState.players && !asyncFriendly) {
+  // Finishing a game and settling a competition roster are distinct.
+  // Never apply rewards, injuries or ratings to an AI practice or friendly.
+  // Pairings settle via commissioner validation, never both here and there.
+  const leagueGame = !match.aiOpponent && !!match.leagueSeasonId && !match.leaguePairingId;
+  if (matchEnded && !match.aiOpponent && !match.leagueSeasonId && !match.leaguePairingId &&
+      match.mode === "realtime" && newState.score && selections[0] && selections[1]) {
+    // Matchmaking is distinct from an invitation. Preserve ratings only
+    // when the queue confirms the origin, without touching either roster.
+    try {
+      const queued = await prisma.matchQueue.findFirst({
+        where: { matchId, status: "matched", userId: { in: selections.map((s) => s.userId) } },
+        select: { id: true },
+      });
+      if (queued) {
+        await updateEloAfterMatch(prisma as any, selections[0].userId, selections[1].userId,
+          newState.score.teamA, newState.score.teamB, matchId);
+      }
+    } catch (error) {
+      serverLog.error("[move-processor] matchmaking rating failed", error);
+    }
+  }
+  if (matchEnded && newState.players && leagueGame) {
     const teamSelections = await prisma.teamSelection.findMany({
       where: { matchId },
       orderBy: { createdAt: "asc" },
@@ -313,8 +332,7 @@ async function afterCommit({
         if (newState.matchStats) {
           // L2.B.8 — charge le contexte ligue (rosters + regles speciales)
           // pour appliquer l'override "Bagarreurs Brutaux" sur le calcul
-          // de SPP. En match amical / cup / IA, isLeagueMatch=false ->
-          // contexte neutre = vanilla rules.
+          // de SPP de la ligue.
           let leagueContext;
           try {
             const matchInfo = await prisma.match.findUnique({
