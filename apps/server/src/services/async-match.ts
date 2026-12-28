@@ -47,6 +47,7 @@ export type AsyncMatchErrorCode =
   | "MATCH_NOT_ACTIVE"
   | "NO_GAMESTATE"
   | "DEADLINE_NOT_EXPIRED"
+  | "TURN_PAUSED"
   | "ALREADY_FORCED";
 
 export class AsyncMatchError extends Error {
@@ -229,6 +230,23 @@ export async function forceEndTurnOnDeadline(
     );
   }
 
+  if (gameState.preMatch || gameState.asyncDecision) {
+    // Older snapshots can still carry the previous player's deadline.
+    // Never clear a deadline installed by a concurrent kickoff or reply.
+    await prisma.$transaction(async (tx: any) => {
+      if (!(await lockActiveMatch(tx, matchId))) return;
+      const latest = await tx.turn.findFirst({
+        where: { matchId }, orderBy: { number: "desc" }, select: { number: true },
+      });
+      if (latest?.number !== turns.at(-1)?.number) return;
+      await tx.match.updateMany({
+        where: { id: matchId, status: "active", currentTurnDeadline: deadline },
+        data: { currentTurnDeadline: null },
+      });
+    });
+    throw new AsyncMatchError("TURN_PAUSED", "Le tour de jeu est suspendu.");
+  }
+
   // RNG deterministe seede par le move count (idem que processMove).
   const moveCount = turns.filter(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -268,7 +286,7 @@ export async function forceEndTurnOnDeadline(
       : (selections[1]?.userId as string | undefined) ?? null;
 
   const matchEnded = isMatchEnded(newState);
-  const newDeadline = matchEnded
+  const newDeadline = matchEnded || newState.preMatch || newState.asyncDecision
     ? null
     : computeDeadline(now, match.turnDeadlineHours as number);
 
@@ -365,6 +383,7 @@ export async function sweepExpiredAsyncMatches(
       await forceEndTurnOnDeadline(m.id, now);
       forced += 1;
     } catch (err: unknown) {
+      if (err instanceof AsyncMatchError && err.code === "TURN_PAUSED") continue;
       failed += 1;
       const msg = err instanceof Error ? err.message : "unknown";
       serverLog.warn(

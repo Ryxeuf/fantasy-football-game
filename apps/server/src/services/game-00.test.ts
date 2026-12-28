@@ -186,6 +186,15 @@ describe("GAME-01 — commandes asynchrones", () => {
     expect(mocks.apply).not.toHaveBeenCalled();
   });
 
+  it.each(["setup", "kickoff-sequence"])("refuse les coups pendant %s", async (phase) => {
+    Object.assign(saved.turns[0].payload.gameState, { preMatch: { phase } });
+    expect(await processMove("m", "alice", move, command)).toMatchObject({
+      success: false, code: "INVALID_STATUS",
+    });
+    expect(mocks.apply).not.toHaveBeenCalled();
+    expect(mocks.insert).not.toHaveBeenCalled();
+  });
+
   it("ne renouvelle pas le délai à chaque déplacement du coach actif", async () => {
     const currentTurnDeadline = new Date("2030-01-02T00:00:00Z");
     Object.assign(saved, {currentTurnUserId: "alice", currentTurnDeadline});

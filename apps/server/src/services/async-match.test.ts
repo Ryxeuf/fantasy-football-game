@@ -260,6 +260,23 @@ describe("forceEndTurnOnDeadline", () => {
     ).rejects.toMatchObject({ code: "DEADLINE_NOT_EXPIRED" });
   });
 
+  it.each([
+    { preMatch: { phase: "setup" } },
+    { preMatch: { phase: "kickoff-sequence" } },
+    { asyncDecision: { coach: "B" } },
+  ])("neutralise une ancienne échéance pendant %j", async (pending) => {
+    mocked.match.findUnique.mockResolvedValue({
+      ...baseMatch, turns: [{ number: 1, payload: { gameState: { currentPlayer: "A", ...pending } } }],
+    });
+    await expect(forceEndTurnOnDeadline("m_1", now)).rejects.toMatchObject({ code: "TURN_PAUSED" });
+    expect(prisma.match.updateMany).toHaveBeenCalledWith({
+      where: { id: "m_1", status: "active", currentTurnDeadline: baseMatch.currentTurnDeadline },
+      data: { currentTurnDeadline: null },
+    });
+    expect(mockedApplyMove).not.toHaveBeenCalled();
+    expect(mocked.turn.create).not.toHaveBeenCalled();
+  });
+
   it("apply END_TURN, persist Turn forced, update deadline + currentTurnUserId", async () => {
     mocked.match.findUnique.mockResolvedValue(baseMatch as never);
     mockedApplyMove.mockReturnValue({

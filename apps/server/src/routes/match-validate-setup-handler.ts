@@ -132,7 +132,24 @@ export async function handleValidateSetup(
           },
         },
       });
-      if (gameState.preMatch.phase === 'kickoff-sequence') {
+      if (match.mode === 'async') {
+        const coaches = await tx.teamSelection.findMany({
+          where: { matchId }, orderBy: { createdAt: 'asc' }, select: { userId: true },
+        });
+        const kickoff = gameState.preMatch.phase === 'kickoff-sequence';
+        const side = kickoff ? gameState.preMatch.kickingTeam : gameState.preMatch.currentCoach;
+        const owner = side === 'A' ? coaches[0] : side === 'B' ? coaches[1] : null;
+        if (!owner) throw new Error('Coach de reprise introuvable');
+        await tx.match.update({
+          where: { id: matchId },
+          data: {
+            ...(kickoff ? { status: 'active' } : {}),
+            currentTurnUserId: owner.userId,
+            currentTurnDeadline: null,
+            lastMoveAt: new Date(),
+          },
+        });
+      } else if (gameState.preMatch.phase === 'kickoff-sequence') {
         await tx.match.update({ where: { id: matchId }, data: { status: 'active' } });
       }
       return { gameState, userTeamSide, playersOnField: expected } as const;

@@ -160,6 +160,14 @@ export async function processMove(
         };
       }
 
+      if (match.mode === "async" && gameState.preMatch) {
+        return {
+          success: false,
+          code: "INVALID_STATUS",
+          error: "Terminez le placement et le coup d’envoi avant de jouer.",
+        };
+      }
+
       // Verify it's this player's turn
       if (actingCoach(gameState) !== userTeamSide) {
         return {
@@ -242,7 +250,7 @@ export async function processMove(
           currentTurnUserId: matchEnded ? null : nextUserId || null,
           ...(match.mode === "async"
             ? {
-                currentTurnDeadline: matchEnded || (newState as any).asyncDecision
+                currentTurnDeadline: matchEnded || newState.preMatch || (newState as any).asyncDecision
                   ? null
                   : match.currentTurnUserId === nextUserId && match.currentTurnDeadline
                     ? match.currentTurnDeadline

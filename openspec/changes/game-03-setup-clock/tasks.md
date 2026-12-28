@@ -1,0 +1,3 @@
+- [x] 1.1 Suspendre le délai en phase de placement et de coup d’envoi.
+- [x] 1.2 Vérifier le passage de main et le refus des commandes hors phase.
+- [ ] 2.1 Vérifier CI et Playwright avant intégration.
