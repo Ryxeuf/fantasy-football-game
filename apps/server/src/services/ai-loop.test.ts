@@ -3,7 +3,7 @@
  *
  * We mock the game engine (`applyMove`, `computeAIMove`) and the broadcast
  * module so the tests focus on orchestration: iteration cap, wall-clock
- * timeout, stagnation detection, null-move fallback, concurrency lock.
+ * timeout, stagnation detection, null-move stop, concurrency lock.
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -204,20 +204,29 @@ describe("runAILoop — safeguards", () => {
     expect(report.abortReason).toBe("stagnation");
   });
 
-  it("forces a single END_TURN when computeAIMove returns null", async () => {
+  it("does not invent END_TURN when no move is available", async () => {
     const db = makePrismaMock({});
-    (computeAIMove as any).mockReturnValue({
-      move: null,
-      isAITurn: true,
-    });
-    (applyMove as any).mockImplementation((s: any, m: any) => {
-      expect(m.type).toBe("END_TURN");
-      return { ...s, currentPlayer: "B" }; // stays B to exercise the null guard
-    });
-
-    const report = await runAILoop({ matchId: "m1" }, db as any);
+    vi.mocked(computeAIMove).mockReturnValue({ move: null, isAITurn: true });
+    const report = await runAILoop({ matchId: "m1" }, db);
     expect(report.abortReason).toBe("no-legal-move");
-    expect(report.movesApplied).toBe(1);
+    expect(report.movesApplied).toBe(0);
+    expect(applyMove).not.toHaveBeenCalled();
+    expect(db.turn.create).not.toHaveBeenCalled();
+    expect(db.match.update).not.toHaveBeenCalled();
+  });
+
+  it("counts activations without displacement and seeds choices by revision", async () => {
+    const db = makePrismaMock({});
+    let count = 0;
+    vi.mocked(computeAIMove).mockReturnValue({ move: { type: "END_TURN" }, isAITurn: true });
+    (applyMove as any).mockImplementation((state: any) => ({
+      ...state, playerActions: { ...state.playerActions, [++count]: "MOVE" },
+      currentPlayer: count === 4 ? "A" : "B",
+    }));
+    const report = await runAILoop({ matchId: "m1", seedPrefix: "fixed" }, db);
+    expect(report.movesApplied).toBe(4);
+    expect(vi.mocked(computeAIMove).mock.calls.map(([args]) => args.seed))
+      .toEqual(["fixed:choice:0", "fixed:choice:1", "fixed:choice:2", "fixed:choice:3"]);
   });
 
   it("exits when the match is not configured for AI", async () => {

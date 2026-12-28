@@ -1,0 +1,4 @@
+- [x] 1.1 Contrôler le flag serveur et les phases.
+- [x] 1.2 Distinguer aléa de décision et de résolution.
+- [x] 1.3 Tester les arrêts, la reprise et la progression sur place.
+- [ ] 2.1 Vérifier CI et Playwright avant intégration.

@@ -1,3 +1,5 @@
+import { requireFeatureFlag } from "../middleware/requireFeatureFlag";
+import { AI_TRAINING_FLAG } from "../services/featureFlags";
 import { logTimes, rollSequence } from "../services/roll-sequence";
 import { Router } from "express";
 import type { Response } from "express";
@@ -122,6 +124,7 @@ export async function handlePracticeMatch(
 router.post(
   "/practice",
   authUser,
+  requireFeatureFlag(AI_TRAINING_FLAG),
   validate(createPracticeOnlineMatchSchema),
   handlePracticeMatch,
 );
