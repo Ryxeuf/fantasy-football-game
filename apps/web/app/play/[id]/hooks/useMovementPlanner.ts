@@ -150,6 +150,7 @@ export function useMovementPlanner(
   }
   return {
     enabled,
+    showBlockPreview: !!flag,
     blitz,
     approach,
     opponent: route ? draft?.opponent : undefined,

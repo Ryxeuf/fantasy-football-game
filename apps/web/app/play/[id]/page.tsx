@@ -669,7 +669,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
           <button disabled={kickoffBusy} className="mx-auto block rounded-lg bg-slate-900 p-3 text-white"
             onClick={()=>handlePlaceKickoffBall({x:myTeamSide==="A"?20:5,y:7})}>Viser le centre adverse</button>}
         {isActiveMatch && isMyTurn && state.half>0 && !kickoff && state.preMatch?.phase !== "setup" && state.gamePhase !== "ended" &&
-          <CoachControls planMove={plan.enabled ? plan.pick : undefined} key={JSON.stringify([state.selectedPlayerId, currentAction, started])}
+          <CoachControls showBlockPreview={plan.showBlockPreview} planMove={plan.enabled ? plan.pick : undefined} key={JSON.stringify([state.selectedPlayerId, currentAction, started])}
             state={state} busy={moveSubmitting} moves={legal.filter((m): m is Move =>
               m.type !== "PLACE" && (started || !("playerId" in m) || m.playerId !== selected?.id ||
                 (m.type === currentAction && m.type !== "BLITZ") || (m.type === "STAND_UP" && currentAction === "MOVE") ||
