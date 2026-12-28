@@ -1,3 +1,6 @@
+import { renderHook } from "@testing-library/react";
+import { vi } from "vitest";
+import { useAnimatedPositions } from "./useAnimatedPositions";
 import { describe, it, expect } from "vitest";
 import { diffPositions } from "./animation";
 import type { AnimPosition } from "./animation";
@@ -56,4 +59,23 @@ describe("diffPositions", () => {
     expect(diffs).toHaveLength(1);
     expect(diffs[0]!.id).toBe("__ball__");
   });
+});
+
+it("does not replay the confirmed route but animates the next independent move", () => {
+  const request = vi.fn(() => 77);
+  vi.stubGlobal("requestAnimationFrame", request);
+  vi.stubGlobal("cancelAnimationFrame", vi.fn());
+  const view = renderHook(({ x, mover }: { x: number; mover?: string }) =>
+    useAnimatedPositions([{ id: "A", pos: { x, y: 1 } }] as Parameters<typeof useAnimatedPositions>[0], undefined, mover),
+    { initialProps: { x: 1, mover: "A" } as { x: number; mover?: string } },
+  );
+  try {
+    view.rerender({ x: 4 });
+    expect(request).not.toHaveBeenCalled();
+    view.rerender({ x: 5 });
+    expect(request).toHaveBeenCalledTimes(1);
+  } finally {
+    view.unmount();
+    vi.unstubAllGlobals();
+  }
 });

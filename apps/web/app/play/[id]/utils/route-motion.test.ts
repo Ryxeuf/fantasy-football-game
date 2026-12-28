@@ -10,6 +10,7 @@ const steps = [
 function play(
   path: Parameters<typeof routeMotion>[2] = steps,
   initialRevision?: number,
+  before?: Parameters<typeof routeMotion>[5],
 ) {
   let now = 0;
   let callback: FrameRequestCallback | undefined;
@@ -22,7 +23,7 @@ function play(
     callback = undefined;
   });
   const done = vi.fn();
-  const motion = routeMotion("A", origin, path, done, initialRevision);
+  const motion = routeMotion("A", origin, path, done, initialRevision, before);
   const advance = (duration: number) => {
     for (let delay = duration; delay > 0; delay -= 5) {
       now += Math.min(delay, 5);
@@ -125,4 +126,31 @@ it("n'affiche pas un échec reçu tôt avant l'arrivée et ne dépasse jamais la
   motion.syncRolls(43);
   expect(advance(500)).toMatchObject(steps[0]);
   expect(done).toHaveBeenCalledOnce();
+});
+
+it.each([1, 3])("ne dévoile pas le ramassage avant le jet (trajet confirmé sur %i cases)", count => {
+  const before = {
+    players: [{ id: "A", pos: origin, hasBall: false }],
+    ball: steps[0],
+  } as unknown as import("@bb/game-engine").ExtendedGameState;
+  const { motion, advance, done } = play([
+    { ...steps[0], rolls: [{ kind: "Ramassage", target: 3 }] },
+    ...steps.slice(1),
+  ], 10, before);
+  motion.finish(steps[count - 1], count);
+  motion.syncRolls(10 + count, 11);
+  advance(500);
+  expect(motion.atRoll()).toBe(11);
+  expect(motion.board()).toBe(before);
+  motion.syncRolls(10 + count);
+  advance(80);
+  if (count === 1) {
+    expect(done).toHaveBeenCalledOnce();
+    expect(motion.board()).toBe(before);
+  } else {
+    expect(motion.board()?.players[0].hasBall).toBe(true);
+    expect(motion.board()?.ball).toBeUndefined();
+    expect(done).not.toHaveBeenCalled();
+  }
+  expect(before.players[0].hasBall).toBe(false);
 });

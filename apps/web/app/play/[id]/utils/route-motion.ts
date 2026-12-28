@@ -1,4 +1,4 @@
-import type { Position, MovementRoute } from "@bb/game-engine";
+import type { ExtendedGameState, Position, MovementRoute } from "@bb/game-engine";
 
 export type MovingPiece = Position & { id: string };
 type Step = Position & Partial<Pick<MovementRoute["steps"][number], "rolls">>;
@@ -11,7 +11,17 @@ export function routeMotion(
   steps: readonly Step[],
   done: () => void,
   initialRevision?: number,
+  before?: ExtendedGameState,
 ) {
+  // Continuing past a loose ball proves pickup succeeded, even if a later
+  // failed dodge drops it again. Keep the ball on the turf during the roll.
+  const pickup = before?.ball && !before.players.some(p => p.hasBall)
+    ? steps.findIndex(step => same(step, before.ball!)) : -1;
+  const carrying = before && pickup >= 0 ? {
+    ...before,
+    ball: undefined,
+    players: before.players.map(p => p.id === id ? { ...p, hasBall: true } : p),
+  } : undefined;
   const path = [origin, ...steps];
   const risk = steps.findIndex((step) => step.rolls?.length);
   let goal = risk < 0 ? steps.length : risk + 1;
@@ -101,6 +111,9 @@ export function routeMotion(
   frame = requestAnimationFrame(tick);
   return {
     id,
+    before,
+    board: () => carrying && settled && destination > pickup + 1 && progress > pickup + 1
+      ? carrying : before,
     getSnapshot: () => point,
     atRoll: () =>
       settled && waiting && loaded >= confirmedRevision && progress === goal

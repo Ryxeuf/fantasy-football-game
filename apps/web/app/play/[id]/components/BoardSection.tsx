@@ -80,6 +80,7 @@ export function BoardSection({
 }: BoardSectionProps) {
   useSkillsCacheReady("fr", state.ruleset);
   const moving = useSyncExternalStore(motion?.subscribe ?? idle, motion?.getSnapshot ?? noPosition, noPosition);
+  state = motion?.board() ?? state;
   const lite = <LitePitch moving={moving} path={path} state={state} portraits={portraits}
     resolveSkill={slug => getSkillDescription(slug, "fr", state.ruleset)} selected={selectedFromReserve ?? state.selectedPlayerId ?? null}
     targets={selectedFromReserve && state.preMatch?.phase==="setup" ? state.preMatch.legalSetupPositions : [...movesForSelected,...blockTargets]}
