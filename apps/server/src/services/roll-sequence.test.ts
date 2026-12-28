@@ -139,3 +139,11 @@ it("keeps the second pool selectable after an async answer", () => {
   expect(steps).toHaveLength(2);
   expect(steps[1]).toMatchObject({ title: "Frénésie · second blocage", rollIds: ["die-two", "die-three"] });
 });
+
+it("rattache chaque jet au pas qui l'a déclenché dans un trajet groupé", () => {
+  const turns = [8, 10].map(commandRevision => turn(String(commandRevision), {
+    gameState: {...state,commandRevision}, move: {type:"MOVE",playerId:"p"},
+    recordedDice: [{purpose:"dodge",faces:6,value:4},{purpose:"pickup",faces:6,value:2}],
+  }));
+  expect(rollSequence(turns).map(step=>step.movementRevision)).toEqual([8,8,10,10]);
+});

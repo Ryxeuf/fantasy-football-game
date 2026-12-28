@@ -10,23 +10,63 @@ export function routeMotion(
   origin: Position,
   steps: readonly Step[],
   done: () => void,
+  initialRevision?: number,
 ) {
   const path = [origin, ...steps];
   const risk = steps.findIndex((step) => step.rolls?.length);
   let goal = risk < 0 ? steps.length : risk + 1;
   let progress = 0;
   let settled = false;
+  let destination = 0;
+  let confirmedRevision = 0;
+  let loaded = -1;
+  let pending: number | undefined;
+  let waiting = false;
   let frame = 0;
   let disposed = false;
   let last = performance.now();
   let point: MovingPiece = { id, x: origin.x, y: origin.y };
   const listeners = new Set<() => void>();
 
+  function wake() {
+    if (!frame && !disposed) {
+      last = performance.now();
+      frame = requestAnimationFrame(tick);
+    }
+  }
+
+  // The server commits one revision per cell, even for one batched request.
+  // Never advance beyond a pending scene, including multiple dice on one cell.
+  function reconcile() {
+    if (!settled || disposed) return;
+    goal = destination;
+    waiting = false;
+    if (
+      initialRevision !== undefined &&
+      confirmedRevision > initialRevision &&
+      risk >= 0
+    ) {
+      if (loaded < confirmedRevision) {
+        goal = Math.min(destination, risk + 1);
+        waiting = true;
+      } else if (
+        pending !== undefined &&
+        pending > initialRevision &&
+        pending <= confirmedRevision
+      ) {
+        goal = Math.min(destination, pending - initialRevision);
+        waiting = true;
+      }
+    }
+    wake();
+    listeners.forEach((fn) => fn());
+  }
+
   function tick(now: number) {
     frame = 0;
     if (disposed) return;
     if (progress === goal) {
-      if (settled) done();
+      if (settled && !waiting) done();
       return;
     }
     // Clamp late frames so a suspended tab never jumps across a corner.
@@ -62,6 +102,15 @@ export function routeMotion(
   return {
     id,
     getSnapshot: () => point,
+    atRoll: () =>
+      settled && waiting && loaded >= confirmedRevision && progress === goal
+        ? pending
+        : undefined,
+    syncRolls(revision: number, next?: number) {
+      loaded = revision;
+      pending = next;
+      reconcile();
+    },
     subscribe(fn: () => void) {
       listeners.add(fn);
       return () => {
@@ -86,10 +135,9 @@ export function routeMotion(
         progress = 0;
         goal = 1;
       }
-      if (!frame) {
-        last = performance.now();
-        frame = requestAnimationFrame(tick);
-      }
+      destination = goal;
+      confirmedRevision = (initialRevision ?? 0) + count;
+      reconcile();
     },
     cancel() {
       disposed = true;

@@ -7,7 +7,10 @@ const steps = [
   { x: 2, y: 3 },
   { x: 3, y: 4 },
 ];
-function play(path: Parameters<typeof routeMotion>[2] = steps) {
+function play(
+  path: Parameters<typeof routeMotion>[2] = steps,
+  initialRevision?: number,
+) {
   let now = 0;
   let callback: FrameRequestCallback | undefined;
   vi.spyOn(performance, "now").mockImplementation(() => now);
@@ -19,7 +22,7 @@ function play(path: Parameters<typeof routeMotion>[2] = steps) {
     callback = undefined;
   });
   const done = vi.fn();
-  const motion = routeMotion("A", origin, path, done);
+  const motion = routeMotion("A", origin, path, done, initialRevision);
   const advance = (duration: number) => {
     for (let delay = duration; delay > 0; delay -= 5) {
       now += Math.min(delay, 5);
@@ -87,4 +90,39 @@ it("corrige depuis la position visible et arrête les mises à jour au démontag
   other.motion.cancel();
   expect(other.advance(200)).toMatchObject(origin);
   expect(other.done).not.toHaveBeenCalled();
+});
+
+const risky = steps.map((step, i) => ({
+  ...step,
+  rolls: i < 2 ? [{ kind: "Esquive" as const, target: 3 }] : [],
+}));
+it("attend le serveur et chaque présentation de dé avant de poursuivre", () => {
+  const { motion, advance, done } = play(risky, 12);
+  expect(advance(800)).toMatchObject(steps[0]);
+  expect(motion.atRoll()).toBeUndefined();
+  motion.finish(steps[2], 3);
+  expect(advance(500)).toMatchObject(steps[0]);
+  motion.syncRolls(15, 13);
+  expect(motion.atRoll()).toBe(13);
+  expect(advance(500)).toMatchObject(steps[0]);
+  motion.syncRolls(15, 14);
+  expect(motion.atRoll()).toBeUndefined();
+  expect(advance(500)).toMatchObject(steps[1]);
+  expect(motion.atRoll()).toBe(14);
+  expect(done).not.toHaveBeenCalled();
+  motion.syncRolls(15);
+  expect(advance(500)).toMatchObject(steps[2]);
+  expect(done).toHaveBeenCalledOnce();
+});
+it("n'affiche pas un échec reçu tôt avant l'arrivée et ne dépasse jamais la case du jet", () => {
+  const { motion, advance, done } = play(risky, 42);
+  motion.finish(steps[0], 1);
+  motion.syncRolls(43, 43);
+  advance(50);
+  expect(motion.atRoll()).toBeUndefined();
+  expect(advance(500)).toMatchObject(steps[0]);
+  expect(motion.atRoll()).toBe(43);
+  motion.syncRolls(43);
+  expect(advance(500)).toMatchObject(steps[0]);
+  expect(done).toHaveBeenCalledOnce();
 });

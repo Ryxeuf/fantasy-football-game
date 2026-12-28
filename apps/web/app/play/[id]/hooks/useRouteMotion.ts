@@ -35,12 +35,18 @@ export function useRouteMotion(
       )
         return;
       current.current?.cancel();
-      const animation = routeMotion(id, player.pos, steps, () => {
-        if (current.current === animation) {
-          current.current = undefined;
-          setMotion(undefined);
-        }
-      });
+      const animation = routeMotion(
+        id,
+        player.pos,
+        steps,
+        () => {
+          if (current.current === animation) {
+            current.current = undefined;
+            setMotion(undefined);
+          }
+        },
+        revision(state),
+      );
       current.current = animation;
       setMotion(animation);
       return (ack?: ExtendedGameState) => {
@@ -57,7 +63,7 @@ export function useRouteMotion(
           return;
         }
         const count = server ? revision(server) - revision(state) : 0;
-        animation.finish(actual, count > 0 ? count : steps.length);
+        animation.finish(actual, server ? Math.max(0, count) : 0);
       };
     },
     [],

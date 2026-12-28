@@ -660,7 +660,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
       </header>
       <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-2 px-2 py-1">
         {!decision && <GameChat messages={chatMessages} sendMessage={sendChatMessage} currentUserId={currentUserId} />}
-        <RollTheatre onPortraits={setPortraits} chooseDie={chooseDie} busy={moveSubmitting} onSteps={setRolls} onLogTimes={setLogTimes} matchId={matchId} side={myTeamSide} state={state as ExtendedGameState} />
+        <RollTheatre motion={motion} onPortraits={setPortraits} chooseDie={chooseDie} busy={moveSubmitting} onSteps={setRolls} onLogTimes={setLogTimes} matchId={matchId} side={myTeamSide} state={state as ExtendedGameState} />
         <SoundToggleButton key={matchId} musicEnabled={state.musicEnabled !== false} />
       </div>
       {isActiveMatch && matchMode !== "async" && matchMode !== null && (

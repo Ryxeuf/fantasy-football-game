@@ -2,6 +2,7 @@ import { BLOCK_DIE_FACES, blockResultNameFr, makeRNG } from "@bb/game-engine";
 
 type Face = { value: number; sides: number };
 type Step = {
+  movementRevision?: number;
   timestamp?: number;
   rollIds?: string[];
   id: string;
@@ -110,6 +111,8 @@ export function rollSequence(
         return;
       }
       steps.push({
+        ...(data.move?.type === "MOVE" && Number.isInteger(state.commandRevision)
+          ? { movementRevision: state.commandRevision } : {}),
         timestamp: turn.createdAt?.getTime(),
         ...(size > 1 ? { rollIds: [id] } : {}),
         id,
