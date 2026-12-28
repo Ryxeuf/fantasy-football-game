@@ -307,3 +307,14 @@ describe('Farceur et réactions successives', () => {
     });
   });
 });
+
+it('Farceur attend Prise sûre avant de reprendre Délestage', () => {
+  const state = origin(['trickster', 'dump-off', 'sure-hands'], { x: 13, y: 7 }, false);
+  state.ball = { x: 11, y: 6 };
+  const start = wait(launch(state), 'trickster');
+  const pickup = wait(answer(start, 'trickster:11,6'), 'trickster-pickup');
+  const choice = wait(answer(pickup, 'trickster-pick-up', rng(0)), 'sure-hands-reroll');
+  const reaction = wait(answer(choice, 'accept-reroll', rng(0.9)), 'dump-off');
+  expect(reaction.state.players[1].hasBall).toBe(true);
+  expect(diePurposes(reaction.replay.journal)).toEqual(['trickster-pickup', 'trickster-pickup']);
+});

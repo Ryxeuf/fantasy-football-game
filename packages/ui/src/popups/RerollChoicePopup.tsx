@@ -3,6 +3,7 @@ import React from "react";
 interface RerollChoicePopupProps {
   rollType: "dodge" | "pickup" | "gfi";
   playerName: string;
+  skill?: "dodge" | "sure-feet" | "sure-hands";
   teamRerollsLeft: number;
   onChoose: (useReroll: boolean) => void;
 }
@@ -16,6 +17,7 @@ const rollTypeLabels: Record<string, string> = {
 export default function RerollChoicePopup({
   rollType,
   playerName,
+  skill,
   teamRerollsLeft,
   onChoose,
 }: RerollChoicePopupProps) {
@@ -29,7 +31,9 @@ export default function RerollChoicePopup({
             <span className="font-semibold">{rollTypeLabels[rollType] || rollType}</span>
           </div>
           <div className="text-xs text-gray-500 mb-4">
-            Relances restantes : {teamRerollsLeft}
+            {skill ? (
+              <strong>Utiliser {({ dodge: "Esquive", "sure-feet": "Équilibre", "sure-hands": "Prise sûre" })[skill]} sans dépenser de relance d’équipe ?</strong>
+            ) : <>Relances restantes : {teamRerollsLeft}</>}
           </div>
 
           <div className="flex gap-3 justify-center">

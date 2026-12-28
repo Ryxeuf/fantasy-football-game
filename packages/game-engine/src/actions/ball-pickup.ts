@@ -1,3 +1,4 @@
+import { availableSkill } from './skill-choice';
 /**
  * S27.8.5 — Handler de ramassage de balle extrait de `actions.ts`.
  *
@@ -106,7 +107,8 @@ export function handleBallPickup(
   let newState: GameState = state;
 
   // Sure Hands : relance automatique du pickup rate (via skill registry)
-  const autoReroll = !secure && !pickupResult.success && canSkillReroll(player, 'on-pickup', state);
+  const skill = secure ? undefined : availableSkill(state, player, 'sure-hands');
+  const autoReroll = state.ruleset === 'season_2' && !secure && !pickupResult.success && canSkillReroll(player, 'on-pickup', state);
   if (autoReroll) {
     const rerollLog = createLogEntry(
       'dice',
@@ -169,11 +171,11 @@ export function handleBallPickup(
   }
 
   // Echec de pickup : offrir relance d'equipe si disponible
-  if (!autoReroll && canUseTeamReroll(newState, player.team)) {
+  if (!autoReroll && (skill || canUseTeamReroll(newState, player.team))) {
     return {
       ...newState,
       pendingReroll: {
-        rollType: 'pickup',
+        rollType: 'pickup', skill,
         playerId: player.id,
         team: player.team,
         targetNumber: pickupResult.targetNumber,
@@ -199,3 +201,4 @@ export function handleBallPickup(
   // Faire rebondir la balle
   return bounceBall(newState, rng);
 }
+

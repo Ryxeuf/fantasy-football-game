@@ -150,6 +150,7 @@ export function ChoicePopups({
       )}
       {shouldShowRerollPopup(state) && state.pendingReroll && isMyTurn && (
         <RerollChoicePopup
+          skill={state.pendingReroll.skill}
           rollType={state.pendingReroll.rollType}
           playerName={
             state.players.find((p) => p.id === state.pendingReroll!.playerId)

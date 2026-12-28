@@ -936,7 +936,7 @@ function resetPlayerPositions(state: GameState): GameState {
       stunned: false,
       pm: p.ma,
       gfiUsed: 0,
-      breakTackleUsed: false,
+      usedRerollSkills: [], breakTackleUsed: false,
       hasBall: false,
       pos: { x: -1, y: -1 }, // Hors terrain = en réserve
     };
@@ -2003,3 +2003,4 @@ export function resolveKickoffEvent(state: ExtendedGameState, rng: () => number)
     gameLog: [...applied.gameLog, logEntry],
   };
 }
+

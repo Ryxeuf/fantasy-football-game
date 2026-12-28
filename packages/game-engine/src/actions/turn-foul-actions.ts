@@ -91,7 +91,7 @@ export function handleEndTurn(state: GameState, rng: RNG): GameState {
         ...p,
         pm: p.ma,
         gfiUsed: 0,
-        breakTackleUsed: false,
+        usedRerollSkills: [], breakTackleUsed: false,
       })),
       isTurnover: false,
       declaredBlitzId: undefined, secureBallUsed: undefined, secureBallPlayerId: undefined,
@@ -149,8 +149,8 @@ export function handleEndTurn(state: GameState, rng: RNG): GameState {
     players: state.players.map((p) =>
       p.team === endingTeam && p.state === 'stunned' && p.pos.x >= 0
         ? { ...p, state: p.stunnedThisTurn ? 'stunned' as const : 'active' as const,
-            stunned: true, stunnedThisTurn: false, pm: p.ma, gfiUsed: 0, breakTackleUsed: false }
-        : { ...p, pm: p.ma, gfiUsed: 0, breakTackleUsed: false },
+            stunned: true, stunnedThisTurn: false, pm: p.ma, gfiUsed: 0, usedRerollSkills: [], breakTackleUsed: false }
+        : { ...p, pm: p.ma, gfiUsed: 0, usedRerollSkills: [], breakTackleUsed: false },
     ),
     isTurnover: false,
     lastDiceResult: undefined,
@@ -249,3 +249,4 @@ export function handleFoul(
   newState = checkPlayerTurnEnd(newState, attacker.id);
   return newState;
 }
+

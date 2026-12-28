@@ -30,6 +30,8 @@ import {
   awardTouchdown,
 } from '../mechanics/ball';
 import { samePos } from '../mechanics/movement';
+import { availableSkill } from './skill-choice';
+import { canUseTeamReroll } from '../core/game-state';
 import { hasSkill } from '../skills/skill-effects';
 import {
   performDodgeRollWithNotification,
@@ -77,7 +79,7 @@ export function handleRerollChoose(
   if (!state.pendingReroll) return state;
 
   const {
-    rollType,
+    skill, rushAfterDodge, rollType,
     playerId,
     team,
     modifiers,
@@ -115,7 +117,7 @@ export function handleRerollChoose(
 
   // Verification Loner : le joueur doit reussir un jet D6 >= seuil
   const lonerPlayer = newState.players[playerIndex];
-  const lonerThreshold = getLonerThreshold(lonerPlayer);
+  const lonerThreshold = skill ? null : getLonerThreshold(lonerPlayer);
   if (lonerThreshold !== null) {
     const lonerRoll = rollDie(rng, 6, 'loner', playerId);
     const lonerSuccess = lonerRoll >= lonerThreshold;
@@ -154,11 +156,17 @@ export function handleRerollChoose(
     }
   }
 
-  // Relance acceptee : consommer la relance
-  newState = consumeTeamReroll(newState, team);
+  if (skill) {
+    if (skill !== 'sure-hands') {
+      newState.players = newState.players.map(p => p.id === playerId
+        ? { ...p, usedRerollSkills: [...(p.usedRerollSkills ?? []), skill] } : p);
+    }
+  } else {
+    newState = consumeTeamReroll(newState, team);
+  }
   const rerollLog = createLogEntry(
     'action',
-    `Relance d'équipe utilisée !`,
+    skill ? 'Relance de compétence · ' + skill : `Relance d'équipe utilisée !`,
     playerId,
     team,
   );
@@ -170,7 +178,7 @@ export function handleRerollChoose(
       newState.players[playerIndex],
       rng,
       modifiers,
-      'dodge-team-reroll',
+      skill ? 'dodge-skill-reroll' : 'dodge-team-reroll',
     );
     newState.lastDiceResult = dodgeResult;
     const logEntry = createLogEntry(
@@ -189,6 +197,19 @@ export function handleRerollChoose(
     newState.gameLog = [...newState.gameLog, logEntry];
 
     if (dodgeResult.success) {
+      if (rushAfterDodge) {
+        const mover = newState.players[playerIndex];
+        const targetNumber = 2 - getWeatherModifiers(newState.weatherCondition).gfiModifier;
+        const diceRoll = rollDie(rng, 6, 'rush', playerId);
+        const success = diceRoll >= targetNumber;
+        newState.lastDiceResult = { type: 'gfi', playerId, playerName: mover.name, diceRoll, targetNumber, success, modifiers: 0 };
+        newState.gameLog = [...newState.gameLog, createLogEntry('dice', 'Sprint après esquive', playerId, team, { diceRoll, targetNumber, success })];
+        if (!success) {
+          const rushSkill = availableSkill(newState, mover, 'sure-feet');
+          if (!rushSkill && !canUseTeamReroll(newState, team)) return applyRollFailure(newState, playerIndex, rng);
+          return { ...newState, pendingReroll: { skill: rushSkill, rollType: 'gfi', playerId, playerIndex, team, targetNumber, modifiers: 0, to: mover.pos } };
+        }
+      }
       // Touchdown check
       const mover = newState.players[playerIndex];
       if (mover.hasBall && isInOpponentEndzone(newState, mover)) {
@@ -214,6 +235,7 @@ export function handleRerollChoose(
     const gfiTarget = 2 - weatherMods.gfiModifier;
     const gfiRoll = rollDie(rng, 6, 'rush');
     const gfiSuccess = gfiRoll >= gfiTarget;
+    newState.lastDiceResult = { type: 'gfi', playerId, playerName: lonerPlayer.name, diceRoll: gfiRoll, targetNumber: gfiTarget, success: gfiSuccess, modifiers: 0 };
     const logEntry = createLogEntry(
       'dice',
       `Relance GFI: ${gfiRoll}/${gfiTarget} ${gfiSuccess ? '✓' : '✗'}`,
@@ -286,3 +308,4 @@ export function handleRerollChoose(
 
   return newState;
 }
+

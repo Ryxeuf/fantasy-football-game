@@ -69,6 +69,7 @@ export interface Player {
   gfiUsed?: number; // nombre de GFI (Going For It) utilisés ce tour (max 2)
   /** Grande Gueule : ids des joueurs qui ont Croqué celui-ci (cf. `mechanics/chomp`). */
   chompedBy?: string[];
+  usedRerollSkills?: string[];
   breakTackleUsed?: boolean; // Break Tackle utilisé pendant cette activation (BB3 — reset chaque tour d'équipe)
   hasBall?: boolean; // indique si le joueur a la balle
   state?: PlayerState; // état du joueur pour les zones de dugout
@@ -298,6 +299,8 @@ export interface GameState {
   teamRerolls: { teamA: number; teamB: number };
   rerollUsedThisTurn: boolean;
   pendingReroll?: {
+    skill?: 'dodge' | 'sure-feet' | 'sure-hands';
+    rushAfterDodge?: boolean;
     rollType: 'dodge' | 'pickup' | 'gfi';
     playerId: string;
     team: TeamId;
@@ -566,3 +569,4 @@ export type RNG = (() => number) & {
   /** Resolution-owned dice are recorded by purpose and skip legacy notification callbacks. */
   rollDie?: (faces: number, purpose: string, actor?: string) => number;
 };
+
