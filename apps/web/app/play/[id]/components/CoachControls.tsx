@@ -1,3 +1,4 @@
+import { blockPreview } from "../utils/block-preview";
 import {
   canPlayerContinueMoving,
   placePlayerInSetup,
@@ -54,12 +55,14 @@ export function CoachControls({
   moves,
   select,
   planMove,
+  showBlockPreview,
   play,
   busy,
 }: {
   state: ExtendedGameState;
   moves: Move[];
   select: (id: string) => void;
+  showBlockPreview?: boolean;
   planMove?: (to: {x:number;y:number}) => void;
   play: (move: Move) => Promise<void>;
   busy: boolean;
@@ -92,6 +95,7 @@ export function CoachControls({
   const chosen = available.find(
     (m) => JSON.stringify(m) === JSON.stringify(choice),
   );
+  const preview = showBlockPreview && blockPreview(state, chosen);
   const pickup =
     chosen?.type === "MOVE" &&
     state.ball?.x === chosen.to.x &&
@@ -190,6 +194,11 @@ export function CoachControls({
         <div className="flex flex-wrap items-center gap-2 text-amber-200">
           <span>
             {describe(chosen)}
+            {preview && (
+              <span className="block text-sm text-slate-100" role="status">
+                {preview} · Estimation hors effets spéciaux
+              </span>
+            )
             {pickup && " · Ramassage"}
             {zones > 0 && " · Zones de tacle adverses : " + zones}
             {chosen.type === "MOVE" && marked && " · Esquive possible"}
