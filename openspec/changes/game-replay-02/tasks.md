@@ -1,0 +1,3 @@
+- [x] 1.1 Indexer les changements de possession du tour, score et turnovers.
+- [x] 1.2 Isoler les requêtes par match et couvrir les journaux anciens.
+- [ ] 2.1 Vérifier CI et Playwright avant intégration.
