@@ -204,6 +204,7 @@ export function handleBlock(
     baseAttackerStrength,
     targetStrength,
     rng,
+    options.blockPushChoices?.proActionChecks,
   );
   const stateAfterDauntless = dauntlessResult.newState;
   const attackerStrength = dauntlessResult.newAttackerStrength;
@@ -320,3 +321,4 @@ export function handleBlock(
     };
   }
 }
+

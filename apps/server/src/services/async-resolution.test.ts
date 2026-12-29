@@ -217,3 +217,39 @@ it("Pro V3 : Sur le ballon transmet la décision au défenseur puis la rend au p
   expect(done.state.players[0].usedRerollSkills).toEqual(["pro"]);
   expect(rng).toHaveBeenCalledTimes(4);
 });
+
+
+it("Pro V3 : reprise du sprint de Frénésie pendant un Blitz après rechargement", () => {
+  const origin = setup() as ExtendedGameState;
+  origin.ruleset = "season_3";
+  origin.ball = { x: 5, y: 5 };
+  origin.players = [
+    { ...origin.players[0], skills: ["pro", "frenzy"], st: 3, pos: { x: 10, y: 7 }, pm: 1, gfiUsed: 0 },
+    { ...origin.players[2], skills: [], st: 3, pos: { x: 11, y: 7 } },
+  ];
+  origin.playerActions = { A1: "MOVE" };
+  origin.declaredBlitzId = "A1";
+  origin.teamBlitzCount = { A: 1, B: 0 };
+  origin.teamRerolls = { teamA: 0, teamB: 0 };
+  const rng = vi.fn().mockReturnValueOnce(.35).mockReturnValueOnce(0).mockReturnValueOnce(.4)
+    .mockReturnValueOnce(.9).mockReturnValueOnce(.35);
+  const started = resolveAsync(origin, { type: "BLOCK", playerId: "A1", targetId: "B1" }, "A", rng, 1, 1, null);
+  const reply = (step: any, optionId: string, coach: "A"|"B" = "A") => {
+    const saved = JSON.parse(JSON.stringify(step));
+    const replay = saved.metadata.resolutionReplay;
+    return resolveAsync(saved.state, {type:"ANSWER_DECISION",decisionId:saved.state.asyncDecision.id,optionId} as unknown as Move,
+      coach, rng, replay.revision,replay.revision,replay);
+  };
+  const push = reply(started,"keep-block/PUSH_BACK");
+  const rush = reply(push,"push:1,0");
+  expect((rush.state as any).asyncDecision.rule).toBe("pro-reroll");
+  expect(rng).toHaveBeenCalledTimes(2);
+  expect(() => reply(rush,"accept-reroll","B")).toThrow();
+  const second = reply(rush,"accept-reroll");
+  expect((second.state as any).asyncDecision.rule).toBe("push-direction");
+  expect(second.state.players[0]).toMatchObject({pm:0,gfiUsed:1,usedRerollSkills:["pro"]});
+  expect(rng).toHaveBeenCalledTimes(5);
+  const done = reply(second,"push:1,0");
+  expect(done.state.players[0].pos).toEqual({x:12,y:7});
+  expect((done.state as any).asyncDecision).toBeUndefined();
+});

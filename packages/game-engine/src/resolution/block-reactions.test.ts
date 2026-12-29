@@ -405,3 +405,120 @@ it.each([false,true])('Frénésie : le second blocage ne propose Pro que si non 
     expect(diePurposes(secondPush.replay.journal)).toEqual(['block','block','pro-check','block-reroll']);
   }
 });
+
+function frenzyBlitz(skills: string[] = []) {
+  const state = origin([], { x: 15, y: 7 }, false);
+  state.ruleset = 'season_3';
+  state.players[0] = { ...state.players[0], skills: ['pro','frenzy',...skills], pm: 1, gfiUsed: 0 };
+  state.playerActions = { A1: 'MOVE' };
+  state.declaredBlitzId = 'A1';
+  state.teamBlitzCount = { A: 1, B: 0 };
+  state.teamRerolls = { teamA: 0, teamB: 0 };
+  return state;
+}
+function rushPause(state = frenzyBlitz(), value = 0) {
+  const first = wait(startBlockInjuryResolution(request(state), 'A', rng(.35)), 'block-skill-reroll', 'A');
+  const push = wait(answer(first,'keep-block/PUSH_BACK'), 'push-direction', 'A');
+  return answer(push,'push:1,0',rng(value));
+}
+
+it('Frénésie en Blitz : le sprint raté propose Pro avant le second bloc, sans repayer le mouvement', () => {
+  const rush = wait(rushPause(),'pro-reroll','A');
+  expect(rush.state.players[0]).toMatchObject({pm:0,gfiUsed:1,pos:{x:11,y:7}});
+  expect(rush.state.pendingFrenzyBlock?.rushPaid).toBe(true);
+  expect(diePurposes(rush.replay.journal)).toEqual(['block','rush']);
+  expect(answer(rush,'accept-reroll',rng(),'B')).toMatchObject({code:'wrong-coach'});
+  const push = wait(answer(rush,'accept-reroll',rng(.4,.9,.35)),'push-direction','A');
+  expect(push.state.players[0]).toMatchObject({pm:0,gfiUsed:1,usedRerollSkills:['pro']});
+  expect(diePurposes(push.replay.journal)).toEqual(['block','rush','pro-check','rush','block']);
+  const done = finish(answer(push,'push:1,0'));
+  expect(done.state.players[0].pos).toEqual({x:12,y:7});
+  expect(done.state.teamBlitzCount?.A).toBe(1);
+});
+
+it('Frénésie : refus d’Appuis sûrs puis Pro sur le même sprint', () => {
+  const native = wait(rushPause(frenzyBlitz(['sure-feet'])),'sure-feet-reroll','A');
+  const pro = wait(answer(native,'decline-reroll'),'pro-reroll','A');
+  expect(diePurposes(pro.replay.journal)).toEqual(['block','rush']);
+  const push = wait(answer(pro,'accept-reroll',rng(.4,.9,.35)), 'push-direction','A');
+  expect(push.state.players[0].usedRerollSkills).toEqual(['pro']);
+});
+
+it('Frénésie : réussite avec Appuis sûrs laisse Pro disponible sur le second bloc', () => {
+  const native = wait(rushPause(frenzyBlitz(['sure-feet'])),'sure-feet-reroll','A');
+  const second = wait(answer(native,'accept-reroll',rng(.9,.35)),'block-skill-reroll','A');
+  expect(second.state.players[0].usedRerollSkills).toEqual(['sure-feet']);
+  expect(diePurposes(second.replay.journal)).toEqual(['block','rush','rush','block']);
+});
+
+it.each([false,true])('Frénésie : un Pro raté ou une relance ratée interrompt le second bloc (%s)', proSuccess => {
+  const state = frenzyBlitz();
+  state.teamRerolls.teamA = 1;
+  const rush = wait(rushPause(state),'pro-reroll','A');
+  // Armure non percée ; aucune relance d'équipe ne doit suivre.
+  const done = finish(answer(rush,'accept-reroll',proSuccess ? rng(.4,0,0,0) : rng(0,0,0)));
+  expect(done.state.isTurnover).toBe(true);
+  expect(done.state.pendingFrenzyBlock).toBeUndefined();
+  expect(done.state.teamRerolls.teamA).toBe(1);
+  expect(done.state.players[0].usedRerollSkills).toEqual(['pro']);
+  expect(diePurposes(done.journal).filter(p=>p==='block')).toHaveLength(1);
+});
+
+it('Frénésie : un sprint réussi avec la relance d’équipe préserve Pro pour le second bloc', () => {
+  const state = frenzyBlitz();
+  state.teamRerolls.teamA = 1;
+  const rush = wait(rushPause(state),'pro-reroll','A');
+  const team = wait(answer(rush,'decline-reroll'),'team-reroll','A');
+  const second = wait(answer(team,'accept-reroll',rng(.9,.35)),'block-skill-reroll','A');
+  expect(second.state.teamRerolls.teamA).toBe(0);
+  expect(second.state.players[0].usedRerollSkills).toBeUndefined();
+});
+
+it('Intrépide : Pro peut relancer le dé avant le blocage, sans réutilisation', () => {
+  const state = origin([], {x:15,y:7}, false);
+  state.ruleset = 'season_3';
+  state.players[0].skills = ['pro','dauntless'];
+  state.players[0].st = 2;
+  state.players[1].st = 4;
+  const pending = wait(startBlockInjuryResolution(request(state),'A',rng(0)), 'pro-reroll','A');
+  const push = wait(answer(pending,'accept-reroll',rng(.4,.9,.35)), 'push-direction','A');
+  expect(push.state.players[0].usedRerollSkills).toEqual(['pro']);
+  expect(diePurposes(push.replay.journal)).toEqual(['dauntless','pro-check','dauntless','block']);
+});
+
+it('les anciens journaux block-v6 restent lisibles', () => {
+  const state = origin([], {x:15,y:7}, false);
+  state.ruleset = 'season_3';
+  state.players[0].skills = ['pro'];
+  const pending = wait(startBlockInjuryResolution(request(state),'A',rng(.35)), 'block-skill-reroll','A');
+  const saved = {...pending,replay:{...pending.replay,engineVersion:'block-v6'}};
+  const push = wait(answer(saved,'keep-block/PUSH_BACK'),'push-direction','A');
+  expect(diePurposes(push.replay.journal)).toEqual(['block']);
+});
+
+it('Frénésie : un jet Appuis sûrs relancé et raté ne propose ni Pro ni une relance d’équipe', () => {
+  const state = frenzyBlitz(['sure-feet']);
+  state.teamRerolls.teamA = 1;
+  const native = wait(rushPause(state),'sure-feet-reroll','A');
+  const done = finish(answer(native,'accept-reroll',rng(0,0,0)));
+  expect(done.state.isTurnover).toBe(true);
+  expect(done.state.players[0].usedRerollSkills).toEqual(['sure-feet']);
+  expect(done.state.teamRerolls.teamA).toBe(1);
+  expect(diePurposes(done.journal).filter(p=>p==='block')).toHaveLength(1);
+});
+
+it('Frénésie : Pro déjà utilisé pendant le déplacement n’est pas offert sur le bloc ou le sprint', () => {
+  const state = frenzyBlitz();
+  state.players[0].usedRerollSkills = ['pro'];
+  state.teamRerolls.teamA = 1;
+  const push = wait(startBlockInjuryResolution(request(state),'A',rng(.35)), 'push-direction','A');
+  const team = wait(answer(push,'push:1,0',rng(0)), 'team-reroll','A');
+  const secondPush = wait(answer(team,'accept-reroll',rng(.9,.35)), 'push-direction','A');
+  expect(secondPush.state.players[0].usedRerollSkills).toEqual(['pro']);
+});
+
+it('Frénésie V2 : conserve le parcours historique pour un Blitz déjà déclaré', () => {
+  const state = frenzyBlitz();
+  state.ruleset = 'season_2';
+  expect(startBlockInjuryResolution(request(state),'A',rng())).toEqual({status:'unsupported'});
+});

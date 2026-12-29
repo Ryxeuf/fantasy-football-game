@@ -1,4 +1,4 @@
-import { applyMove } from '../actions/actions';
+import { applyMove, getLegalMoves } from '../actions/actions';
 import type { BlockResult, GameState, Move, Position, RNG, TeamId } from '../core/types';
 import { applyApothecaryChoice } from '../mechanics/apothecary';
 import { checkTouchdowns, isInOpponentEndzone } from '../mechanics/ball';
@@ -36,7 +36,9 @@ const REACTION_RESOLUTION_VERSION = 'block-v3';
 const INJURY_RESOLUTION_VERSION = 'block-v4';
 const SKILL_VERSION = 'block-v5';
 const PRO_ACTIVATION_VERSION = 'block-v6';
+const PRO_CONTINUATION_VERSION = 'block-v7';
 type BlockVersion =
+  | typeof PRO_CONTINUATION_VERSION
   | typeof PRO_ACTIVATION_VERSION
   | typeof SKILL_VERSION
   | typeof BLOCK_RESOLUTION_VERSION
@@ -232,6 +234,8 @@ function bindPushChoices(
 
 function blockRunner(rng: RNG, engineVersion: BlockVersion): ResolutionRunner {
   const interactivePush = engineVersion !== BLOCK_RESOLUTION_VERSION;
+  const proContinuation = engineVersion === PRO_CONTINUATION_VERSION;
+  const proActivation = proContinuation || engineVersion === PRO_ACTIVATION_VERSION;
   return {
     engineVersion,
     // As with the dodge pilot, preserve bounded legacy chains of ball bounces.
@@ -241,7 +245,10 @@ function blockRunner(rng: RNG, engineVersion: BlockVersion): ResolutionRunner {
       return (
         command.type === 'BLOCK' &&
         state.gamePhase === 'playing' &&
-        validateMove(state, command).valid
+        validateMove(state, command).valid &&
+        (!proContinuation || !state.playerActions?.[command.playerId] ||
+          (state.playerActions[command.playerId] === 'MOVE' && getLegalMoves(state).some(m =>
+            m.type === 'BLOCK' && m.playerId === command.playerId && m.targetId === command.targetId)))
       );
     },
     execute(context, command) {
@@ -256,7 +263,7 @@ function blockRunner(rng: RNG, engineVersion: BlockVersion): ResolutionRunner {
           key: interactivePush ? `block/${spec.rule}/${decisionIndex++}` : 'block/die-choice',
         });
       const injuryTrace =
-        (engineVersion === INJURY_RESOLUTION_VERSION || engineVersion === SKILL_VERSION || engineVersion === PRO_ACTIVATION_VERSION)
+        (engineVersion === INJURY_RESOLUTION_VERSION || engineVersion === SKILL_VERSION || proActivation)
           ? createBlockInjuryTrace(context, decide)
           : undefined;
       let replacement = -1;
@@ -267,16 +274,17 @@ function blockRunner(rng: RNG, engineVersion: BlockVersion): ResolutionRunner {
           rolled.push({ id: die.id, result: blockResultFromRoll(die.value) });
         injuryTrace?.recordDie(die);
       });
-      if (engineVersion === PRO_ACTIVATION_VERSION) bindActionRerolls(context, dice, command.playerId);
+      if (proActivation) bindActionRerolls(context, dice, command.playerId);
       const choices = interactivePush ? bindPushChoices(context, decide) : undefined;
+      if (choices && proContinuation) choices.proActionChecks = true;
       if (choices && (engineVersion === REACTION_RESOLUTION_VERSION || injuryTrace)) {
         choices.reactions = bindReactionChoices(context, decide);
         choices.injuries = injuryTrace?.choices;
       }
-      if (choices && (engineVersion === SKILL_VERSION || engineVersion === PRO_ACTIVATION_VERSION)) {
+      if (choices && (engineVersion === SKILL_VERSION || proActivation)) {
         choices.rerollBlock = (state, attacker, blitz, faces) => {
           const current = state.players.find(p => p.id === attacker.id);
-          const pro = hasSkill(attacker, 'pro') && !(engineVersion === PRO_ACTIVATION_VERSION
+          const pro = hasSkill(attacker, 'pro') && !(proActivation
             ? current?.usedRerollSkills : attacker.usedRerollSkills)?.includes('pro');
           const brawler = !blitz && hasSkill(attacker, 'brawler');
           const options: DecisionOption[] = [];
@@ -308,8 +316,25 @@ function blockRunner(rng: RNG, engineVersion: BlockVersion): ResolutionRunner {
         };
       }
       context.state = applyMove(context.state, command, dice, choices);
-      while (context.state.pendingBlock) {
+      while (context.state.pendingBlock || (proContinuation && context.state.pendingFrenzyBlock && context.state.pendingReroll)) {
+        const rush = proContinuation && context.state.pendingFrenzyBlock && context.state.pendingReroll;
+        if (rush) {
+          const option = decide({
+            rule: rush.skill ? rush.skill + '-reroll' : 'team-reroll',
+            coach: rush.team,
+            required: false,
+            options: [
+              { id: 'accept-reroll', kind: 'accept' },
+              { id: 'decline-reroll', kind: 'decline' },
+            ],
+          });
+          context.state = applyMove(context.state, { type: 'REROLL_CHOOSE', useReroll: option.kind === 'accept' }, dice, choices);
+          if (context.state.pendingReroll === rush)
+            throw new ResolutionIntegrityError('trace-divergence', 'Frenzy sprint choice did not advance');
+          continue;
+        }
         const pending = context.state.pendingBlock;
+        if (!pending) break;
         // A second Frenzy block can add a new pool during the preceding applyMove.
         const pool = interactivePush
           ? rolled.slice(rolled.length - pending.options.length)
@@ -426,7 +451,7 @@ export function startBlockInjuryResolution(
   const optional = start.origin.ruleset !== 'season_2' && player &&
     (hasSkill(player, 'pro') || hasSkill(player, 'brawler'));
   const pro = start.origin.ruleset !== 'season_2' && player && hasSkill(player, 'pro');
-  return startBlock(start, actor, rng, pro ? PRO_ACTIVATION_VERSION : optional ? SKILL_VERSION : INJURY_RESOLUTION_VERSION);
+  return startBlock(start, actor, rng, pro ? PRO_CONTINUATION_VERSION : optional ? SKILL_VERSION : INJURY_RESOLUTION_VERSION);
 }
 
 function startBlock(
@@ -446,12 +471,12 @@ function startBlock(
       if (!attacker || !target) return false;
       unsupported =
         Boolean(
-          state.playerActions?.[attacker.id] ||
+          (state.playerActions?.[attacker.id] && !(engineVersion === PRO_CONTINUATION_VERSION && state.playerActions[attacker.id] === 'MOVE')) ||
             state.pendingFrenzyBlock ||
             state.pendingMultipleBlock
         ) ||
         (hasFrenzy(attacker) && engineVersion === BLOCK_RESOLUTION_VERSION) ||
-        (engineVersion !== PRO_ACTIVATION_VERSION && needsActivationRoll(state, attacker)) ||
+        (engineVersion !== PRO_ACTIVATION_VERSION && engineVersion !== PRO_CONTINUATION_VERSION && needsActivationRoll(state, attacker)) ||
         ((engineVersion === BLOCK_RESOLUTION_VERSION ||
           engineVersion === PUSH_RESOLUTION_VERSION) &&
           ((hasFrenzy(attacker) && hasSkill(target, 'dump-off')) ||
@@ -472,7 +497,7 @@ export function resumeBlockResolution(
   const version =
     savedVersion === PUSH_RESOLUTION_VERSION ||
     savedVersion === REACTION_RESOLUTION_VERSION ||
-    savedVersion === PRO_ACTIVATION_VERSION || savedVersion === SKILL_VERSION || savedVersion === INJURY_RESOLUTION_VERSION
+    savedVersion === PRO_CONTINUATION_VERSION || savedVersion === PRO_ACTIVATION_VERSION || savedVersion === SKILL_VERSION || savedVersion === INJURY_RESOLUTION_VERSION
       ? savedVersion
       : BLOCK_RESOLUTION_VERSION;
   return resumeResolution(saved, actor, answer, blockRunner(rng, version));
@@ -518,13 +543,13 @@ export function resumeLegacyBlockChoice(
   if (move.type === 'DUMP_OFF_CHOOSE') {
     if (
       (saved.engineVersion !== REACTION_RESOLUTION_VERSION &&
-        saved.engineVersion !== PRO_ACTIVATION_VERSION && saved.engineVersion !== SKILL_VERSION && saved.engineVersion !== INJURY_RESOLUTION_VERSION) ||
+        saved.engineVersion !== PRO_CONTINUATION_VERSION && saved.engineVersion !== PRO_ACTIVATION_VERSION && saved.engineVersion !== SKILL_VERSION && saved.engineVersion !== INJURY_RESOLUTION_VERSION) ||
       move.passerId !== saved.command.targetId
     ) {
       return { status: 'rejected', code: 'invalid-option' };
     }
   } else if (move.type === 'APOTHECARY_CHOOSE') {
-    if (saved.engineVersion !== PRO_ACTIVATION_VERSION && saved.engineVersion !== SKILL_VERSION && saved.engineVersion !== INJURY_RESOLUTION_VERSION) {
+    if (saved.engineVersion !== PRO_CONTINUATION_VERSION && saved.engineVersion !== PRO_ACTIVATION_VERSION && saved.engineVersion !== SKILL_VERSION && saved.engineVersion !== INJURY_RESOLUTION_VERSION) {
       return { status: 'rejected', code: 'invalid-option' };
     }
   } else if (move.playerId !== saved.command.playerId || move.targetId !== saved.command.targetId) {
@@ -535,4 +560,5 @@ export function resumeLegacyBlockChoice(
   }
   return resumeBlockResolution(saved, actor, { ...token, optionId }, rng);
 }
+
 
