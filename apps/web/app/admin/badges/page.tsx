@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { API_BASE } from "../../auth-client";
 import BadgeRuleEditor from "./BadgeRuleEditor";
+import BadgeIconSelect from "./BadgeIconSelect";
 
 type BadgeInput = {
   slug: string; title: string; description: string; icon: string; color: string;
@@ -145,7 +146,7 @@ export default function AdminBadgesPage() {
             <label className="block">Slug (stable)<input className={field} required disabled={!!editing} pattern="[a-z0-9]+(-[a-z0-9]+)*" maxLength={64} value={draft.slug} onChange={e => setDraft({ ...draft, slug: e.target.value })}/></label>
             <label className="block">Description<textarea className={field} maxLength={500} value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })}/></label>
             <div className="grid grid-cols-2 gap-3">
-              <label>Icône (emoji ou texte)<input className={field} required maxLength={16} value={draft.icon} onChange={e => setDraft({ ...draft, icon: e.target.value })}/></label>
+              <BadgeIconSelect value={draft.icon} onChange={icon => setDraft(current => ({ ...current, icon }))} disabled={disabled} className={field}/>
               <label>Couleur<input className="block w-full h-10" type="color" value={draft.color} onChange={e => setDraft({ ...draft, color: e.target.value })}/></label>
               <label>Catégorie<input className={field} required maxLength={50} value={draft.category} onChange={e => setDraft({ ...draft, category: e.target.value })}/></label>
               <label>Ordre<input className={field} required type="number" min={0} max={10000} value={draft.sortOrder} onChange={e => setDraft({ ...draft, sortOrder: Number(e.target.value) })}/></label>
