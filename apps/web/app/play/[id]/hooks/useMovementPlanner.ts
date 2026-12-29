@@ -1,3 +1,4 @@
+import { blockForecast } from "../utils/block-preview";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   getGfiCap,
@@ -55,6 +56,7 @@ export function useMovementPlanner(
     key: string;
     route: MovementRoute;
     opponent?: string;
+    targetId?: string;
     recovered?: boolean;
   }>();
   const [error, setError] = useState("");
@@ -141,6 +143,7 @@ export function useMovementPlanner(
     setDraft({
       key,
       route: path,
+      targetId: id,
       opponent: "#" + target.number + " " + target.name,
     });
     setError("");
@@ -267,6 +270,10 @@ export function useMovementPlanner(
     showBlockPreview: !!flag,
     blitz,
     approach,
+    forecast: blitz && state && player && route && draft?.targetId
+      ? blockForecast(state, { type: "BLOCK", playerId: player.id, targetId: draft.targetId }, route.steps[route.steps.length - 1])
+      : undefined,
+    ruleset: state?.ruleset,
     opponent: route ? draft?.opponent : undefined,
     frenzyHint,
     busy,

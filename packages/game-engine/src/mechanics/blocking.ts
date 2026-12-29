@@ -409,7 +409,8 @@ export function canBlitz(
 export function calculateOffensiveAssists(
   state: GameState,
   attacker: Player,
-  target: Player
+  target: Player,
+  onAssist?: (player: Player) => void,
 ): number {
   let assists = 0;
 
@@ -432,6 +433,7 @@ export function calculateOffensiveAssists(
         checkGuard(teammate, state) && !isGuardCancelledByDefensive(state, teammate);
       if (guardActive) {
         assists++;
+        onAssist?.(teammate);
       } else {
         // Vérifier que le coéquipier n'est pas marqué par un autre adversaire que la cible
         const opponentsMarkingTeammate = getAdjacentOpponents(state, teammate.pos, teammate.team);
@@ -439,6 +441,7 @@ export function calculateOffensiveAssists(
 
         if (!isMarkedByOtherThanTarget) {
           assists++;
+          onAssist?.(teammate);
         }
       }
     }
@@ -457,7 +460,8 @@ export function calculateOffensiveAssists(
 export function calculateDefensiveAssists(
   state: GameState,
   attacker: Player,
-  target: Player
+  target: Player,
+  onAssist?: (player: Player) => void,
 ): number {
   let assists = 0;
 
@@ -473,6 +477,7 @@ export function calculateDefensiveAssists(
       // Guard : un joueur avec Guard peut assister même s'il est marqué par d'autres adversaires
       if (checkGuard(teammate, state)) {
         assists++;
+        onAssist?.(teammate);
       } else {
         // Vérifier que le coéquipier n'est pas marqué par un autre adversaire que l'attaquant
         const opponentsMarkingTeammate = getAdjacentOpponents(state, teammate.pos, teammate.team);
@@ -482,6 +487,7 @@ export function calculateDefensiveAssists(
 
         if (!isMarkedByOtherThanAttacker) {
           assists++;
+          onAssist?.(teammate);
         }
       }
     }

@@ -27,6 +27,8 @@ it.each(["safe", "short", "manual"] as const)("keeps all five squares when targe
   act(() => { result.current.approach(receiver.id); });
   expect(result.current.route).toBe(planned);
   expect(result.current.opponent).toContain("#8");
+  expect(result.current.forecast?.attacker.pos).toMatchObject(path[path.length - 1]);
+  expect(result.current.forecast?.target.id).toBe(receiver.id);
   expect(result.current.frenzyHint).toContain("sprint 2+");
   const post = vi.fn(async (_url: string, _init: RequestInit) => ({
     ok: true, json: async () => ({ success: true, data: {
