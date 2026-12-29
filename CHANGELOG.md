@@ -1,3 +1,10 @@
+## [1.275.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.274.0...v1.275.0) (2026-12-29)
+
+
+### ✨ Features
+
+* **coach:** BADGE-02 — annuaire public et statistiques de carrière ([#1165](https://github.com/Ryxeuf/fantasy-football-game/issues/1165)) ([87c2e85](https://github.com/Ryxeuf/fantasy-football-game/commit/87c2e853cebe726cf15d7569165794afe74900a3))
+
 ## [1.274.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.273.0...v1.274.0) (2026-12-29)
 
 
