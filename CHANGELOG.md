@@ -1,3 +1,10 @@
+## [1.276.1](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.276.0...v1.276.1) (2026-12-29)
+
+
+### 🐛 Bug Fixes
+
+* **game:** ciblage du blitz, sprint de blocage et priorité des poussées ([#1169](https://github.com/Ryxeuf/fantasy-football-game/issues/1169)) ([28c1765](https://github.com/Ryxeuf/fantasy-football-game/commit/28c17654fad8206b4887f4f890695500e9719077))
+
 ## [1.276.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.275.0...v1.276.0) (2026-12-29)
 
 
