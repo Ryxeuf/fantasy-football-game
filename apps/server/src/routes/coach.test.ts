@@ -15,6 +15,8 @@ vi.mock("../services/coach-profile", () => ({
   getCoachEloHistory: vi.fn(),
 }));
 
+vi.mock("../services/coach-badges", () => ({ listPublicCoachBadges: vi.fn() }));
+
 vi.mock("../services/coach-championships", () => ({
   getCoachThemedChampionships: vi.fn(),
 }));
@@ -28,6 +30,7 @@ vi.mock("../services/coach-league-championships", () => ({
 }));
 
 import type { Request, Response } from "express";
+import { listPublicCoachBadges } from "../services/coach-badges";
 import {
   getCoachEloHistory,
   getCoachPublicProfile,
@@ -39,6 +42,7 @@ import { getCoachThemedChampionships } from "../services/coach-championships";
 import { getCoachCupChampionships } from "../services/cup-championships";
 import { getCoachLeagueChampionships } from "../services/coach-league-championships";
 import {
+  handleGetCoachBadges,
   handleGetCoachEloHistory,
   handleGetCoachPublicProfile,
   handleListPublicCoachSlugs,
@@ -466,5 +470,18 @@ describe("GET /coach/:slug/elo-history — handleGetCoachEloHistory (S26.3m)", (
 
     expect(res.statusCode).toBe(500);
     expect(res.body).toMatchObject({ success: false });
+  });
+});
+
+describe("GET /coach/:slug/badges", () => {
+  it("does not fetch or expose badges for a private or missing coach, and disables caching", async () => {
+    vi.clearAllMocks();
+    mockedGetProfile.mockResolvedValue(null);
+    const res = buildRes();
+    res.setHeader = vi.fn().mockReturnValue(res);
+    await handleGetCoachBadges({ params: { slug: "private" } } as unknown as Request, res);
+    expect(res.statusCode).toBe(404);
+    expect(res.setHeader).toHaveBeenCalledWith("Cache-Control", "no-store");
+    expect(listPublicCoachBadges).not.toHaveBeenCalled();
   });
 });

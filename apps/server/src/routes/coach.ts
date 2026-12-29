@@ -9,6 +9,7 @@ import {
 import { getCoachThemedChampionships } from "../services/coach-championships";
 import { getCoachCupChampionships } from "../services/cup-championships";
 import { getCoachLeagueChampionships } from "../services/coach-league-championships";
+import { listPublicCoachBadges } from "../services/coach-badges";
 import { serverLog } from "../utils/server-log";
 
 const DEFAULT_ELO_HISTORY_DAYS = 90;
@@ -140,6 +141,18 @@ const router = Router();
 // resout par ordre d'enregistrement).
 router.get("/", handleListPublicCoachSlugs);
 router.get("/:slug/elo-history", handleGetCoachEloHistory);
+export async function handleGetCoachBadges(req: Request, res: Response) {
+  res.setHeader("Cache-Control", "no-store");
+  try {
+    const profile = await getCoachPublicProfile(req.params.slug);
+    if (!profile) return res.status(404).json({ success: false, error: "Coach introuvable" });
+    return res.json({ success: true, data: { badges: await listPublicCoachBadges(profile.id) } });
+  } catch (error) {
+    serverLog.error("[GET /coach/:slug/badges]", error);
+    return res.status(500).json({ success: false, error: "Erreur serveur" });
+  }
+}
+router.get("/:slug/badges", handleGetCoachBadges);
 router.get("/:slug", handleGetCoachPublicProfile);
 
 export default router;

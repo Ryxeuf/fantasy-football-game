@@ -1105,6 +1105,9 @@ export default function AdminUsersPage() {
                 >
                   Gérer les cosmétiques
                 </a>
+                <a href={`/admin/badges?userId=${encodeURIComponent(userDetails.id)}`} className="inline-block px-3 py-1.5 ml-2 text-sm font-medium text-white bg-amber-600 hover:bg-amber-700 rounded-lg">
+                  Gérer les badges
+                </a>
               </div>
 
               <div>

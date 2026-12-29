@@ -7,6 +7,7 @@ import CoachLeagueChampionshipsBanner from "./CoachLeagueChampionshipsBanner";
 import CoachEloChart from "./CoachEloChart";
 import CoachExportPdfButton from "./CoachExportPdfButton";
 import CoachProfileHeader from "./CoachProfileHeader";
+import CoachBadges, { type PublicCoachBadge } from "./CoachBadges";
 import CoachRecentTeams from "./CoachRecentTeams";
 import type { CoachEloSnapshot, CoachPublicProfile } from "./types";
 
@@ -66,9 +67,12 @@ export default async function CoachProfilePage({
 }: CoachPageProps): Promise<JSX.Element> {
   // Parallelise les deux fetches : si le profil n'existe pas on rend un
   // 404 et l'historique vide est ignore. Pas de cout supplementaire.
-  const [profile, eloSnapshots] = await Promise.all([
+  const [profile, eloSnapshots, badgeResult] = await Promise.all([
     fetchCoachProfile(params.slug),
     fetchEloHistory(params.slug),
+    safeServerJson<{ success: boolean; data: { badges: PublicCoachBadge[] } }>(
+      getServerApiBase() + "/coach/" + encodeURIComponent(params.slug) + "/badges", { cache: "no-store" },
+    ),
   ]);
   if (!profile) {
     notFound();
@@ -84,6 +88,7 @@ export default async function CoachProfilePage({
   return (
     <main className="max-w-4xl mx-auto p-6 space-y-6">
       <CoachProfileHeader profile={profile} />
+      <CoachBadges badges={badgeResult?.success ? badgeResult.data.badges : []} />
       <CoachChampionshipsBanner championships={profile.championships} />
       <CoachCupChampionshipsBanner cupChampionships={profile.cupChampionships} />
       <CoachLeagueChampionshipsBanner
