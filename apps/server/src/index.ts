@@ -100,6 +100,7 @@ import emailDigestRoutes from "./routes/email-digest";
 import diceThemeRoutes from "./routes/dice-theme";
 import crownsRoutes from "./routes/crowns";
 import adminDiceThemesRoutes from "./routes/admin-dice-themes";
+import adminBadgesRoutes from "./routes/admin-badges";
 import { invalidateDiceThemeCache } from "./services/dice-theme-repository";
 import adminDigestRoutes from "./routes/admin-digest";
 import friendsRoutes from "./routes/friends";
@@ -378,6 +379,7 @@ app.use("/match", requireFeatureFlag(ONLINE_PLAY_FLAG), matchRoutes);
 app.use("/admin/team-journal", adminTeamJournalRoutes);
 // Clés API d'administration (change OpenSpec `admin-api-keys`).
 app.use("/admin/api-keys", adminApiKeysRoutes);
+app.use("/admin/badges", adminBadgesRoutes);
 app.use("/admin", adminRoutes);
 app.use("/admin/data", adminDataRoutes);
 app.use("/admin/data/tournament-rulesets", adminTournamentRulesetRoutes);

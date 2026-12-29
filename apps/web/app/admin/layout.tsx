@@ -54,6 +54,7 @@ function buildSections(): ReadonlyArray<NavSection> {
       icon: "👥",
       items: [
         { href: "/admin/users", label: "Utilisateurs", icon: "👥" },
+        { href: "/admin/badges", label: "Badges", icon: "🏅" },
         { href: "/admin/feedback", label: "Feedback", icon: "💬" },
         { href: "/admin/blog", label: "Blog", icon: "📝" },
         { href: "/admin/blog/images", label: "Médiathèque", icon: "🖼️" },

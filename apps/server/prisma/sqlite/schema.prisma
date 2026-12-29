@@ -27,6 +27,7 @@ enum Format {
 }
 
 model User {
+  coachBadges                 UserBadge[]
   id                          String                      @id @default(cuid())
   email                       String                      @unique
   passwordHash                String
@@ -2571,4 +2572,36 @@ model CrownsReward {
   @@index([userId, periodKey])
   @@index([userId, createdAt])
   @@index([transactionId])
+}
+
+model Badge {
+  id          String      @id @default(cuid())
+  slug        String      @unique
+  title       String
+  description String      @default("")
+  icon        String      @default("🏅")
+  color       String      @default("#C89B3C")
+  category    String      @default("community")
+  sortOrder   Int         @default(0)
+  isPublic    Boolean     @default(true)
+  archived    Boolean     @default(false)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  awards      UserBadge[]
+}
+
+model UserBadge {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badgeId     String
+  badge       Badge    @relation(fields: [badgeId], references: [id], onDelete: Restrict)
+  awardedAt   DateTime @default(now())
+  source      String   @default("manual")
+  awardedById String?
+  reason      String?
+  expiresAt   DateTime?
+
+  @@unique([userId, badgeId])
+  @@index([badgeId])
 }
