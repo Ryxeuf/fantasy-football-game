@@ -1,3 +1,10 @@
+## [1.274.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.273.0...v1.274.0) (2026-12-29)
+
+
+### ✨ Features
+
+* **roster:** duplicate independent teams and fix mobile fans selector ([479d133](https://github.com/Ryxeuf/fantasy-football-game/commit/479d1337f8aabe6614e1ef3fa6b04b569d1efedb))
+
 ## [1.273.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.272.0...v1.273.0) (2026-12-29)
 
 
