@@ -7,7 +7,7 @@
  * et repli programmatique (SVG inline dérivé du slug).
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import MyTeamsPage from "./page";
 
 // Identités STABLES : `useEffect` de la page dépend de `t` et `router`. Un
@@ -75,12 +75,19 @@ beforeEach(() => {
     configurable: true,
     value: { getItem: () => "token", setItem: vi.fn(), removeItem: vi.fn() },
   });
-  global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+  ROUTER.push.mockClear();
+  global.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (url.includes("/auth/me")) {
       return {
         ok: true,
         json: async () => ({ user: { id: "u1", createdAt: "2020-01-01" } }),
+      } as Response;
+    }
+    if (url.endsWith("/team/t1/duplicate") && init?.method === "POST") {
+      return {
+        ok: true,
+        json: async () => ({ success: true, data: { team: { id: "copy" } } }),
       } as Response;
     }
     if (url.includes("/team/mine")) {
@@ -120,6 +127,19 @@ describe("/me/teams — logos d'équipe", () => {
     // La 2e équipe n'a pas de logo uploadé : SVG inline, pas de <img>.
     expect(container.querySelectorAll("img").length).toBe(1);
     expect(container.querySelectorAll("svg").length).toBeGreaterThan(0);
+  });
+
+  it("duplique le roster et ouvre la nouvelle équipe", async () => {
+    render(<MyTeamsPage />);
+    fireEvent.click(await screen.findByTestId("duplicate-team-t1"));
+    await waitFor(() => expect(ROUTER.push).toHaveBeenCalledWith("/me/teams/copy"));
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringContaining("/team/t1/duplicate"),
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ name: "Reavers (Copie)" }),
+      }),
+    );
   });
 
   it("n'écrit le nom d'une équipe qu'UNE fois dans le texte de la page", () => {

@@ -107,7 +107,7 @@ export default function QuantityStepper({
 
   return (
     <div
-      className="inline-flex items-center gap-0 rounded-lg border border-gray-300 bg-white overflow-hidden select-none"
+      className="inline-flex shrink-0 items-center gap-0 rounded-lg border border-gray-300 bg-white overflow-hidden select-none"
       role="group"
       aria-label={ariaLabel ?? label}
     >
@@ -117,7 +117,7 @@ export default function QuantityStepper({
         disabled={!canDecrement}
         data-testid={decrementTestId}
         aria-label={decrementAriaLabel ?? label ?? "decrement"}
-        className={`${classes.button} flex items-center justify-center font-semibold text-gray-700 border-r border-gray-300 transition-colors active:bg-gray-200 hover:bg-gray-100 disabled:bg-gray-50 disabled:text-gray-300 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-inset`}
+        className={`${classes.button} shrink-0 flex items-center justify-center font-semibold text-gray-700 border-r border-gray-300 transition-colors active:bg-gray-200 hover:bg-gray-100 disabled:bg-gray-50 disabled:text-gray-300 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-inset`}
       >
         −
       </button>
@@ -151,7 +151,7 @@ export default function QuantityStepper({
         disabled={!canIncrement}
         data-testid={incrementTestId}
         aria-label={incrementAriaLabel ?? label ?? "increment"}
-        className={`${classes.button} flex items-center justify-center font-semibold text-gray-700 border-l border-gray-300 transition-colors active:bg-gray-200 hover:bg-gray-100 disabled:bg-gray-50 disabled:text-gray-300 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-inset`}
+        className={`${classes.button} shrink-0 flex items-center justify-center font-semibold text-gray-700 border-l border-gray-300 transition-colors active:bg-gray-200 hover:bg-gray-100 disabled:bg-gray-50 disabled:text-gray-300 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-inset`}
       >
         +
       </button>

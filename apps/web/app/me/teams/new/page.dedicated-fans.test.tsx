@@ -4,7 +4,7 @@
  * minimum est 0 et la règle est annoncée sur la ligne des Fans Dévoués.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
@@ -65,5 +65,20 @@ describe("Builder — Fans Dévoués sans fan offert", () => {
         "inscrite en ligue",
       ),
     );
+  });
+
+  it("le sélecteur conserve ses boutons et chaque fan modifie le budget", async () => {
+    renderBuilder();
+    const value = await screen.findByTestId("staff-dedicated-fans-value");
+    const inc = screen.getByTestId("staff-dedicated-fans-inc");
+    const dec = screen.getByTestId("staff-dedicated-fans-dec");
+    const initial = screen.getByTestId("staff-cost").textContent;
+    fireEvent.click(inc);
+    expect(value.textContent).toBe("1");
+    expect(screen.getByTestId("staff-cost").textContent).not.toBe(initial);
+    fireEvent.click(dec);
+    expect(value.textContent).toBe("0");
+    expect(screen.getByTestId("staff-cost").textContent).toBe(initial);
+    expect((dec as HTMLButtonElement).disabled).toBe(true);
   });
 });

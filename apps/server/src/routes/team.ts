@@ -26,6 +26,7 @@ import {
 import { handleGetBuildInducements } from "./team-build-inducements-handler";
 import { chooseTeamSchema } from "../schemas/match.schemas";
 import { handleSetTeamShare, shareTeamSchema } from "./team-share-handlers";
+import { handleDuplicateTeam } from "./team-duplicate-handler";
 import { handleUpdateTeamJersey } from "./team-jersey-handler";
 
 const router = Router();
@@ -44,7 +45,6 @@ router.post(
   validate(createFromRosterSchema),
   handleCreateFromRosterImpl,
 );
-
 
 // O.8a — Générateur de noms d'équipe par roster.
 // Public (pas d'auth) : aide à la création d'équipe, sans contenu sensible.
@@ -100,7 +100,6 @@ router.post(
 );
 router.get("/:id", authUser, handleGetTeamDetailImpl);
 
-
 // Endpoint pour creer une equipe via le team-builder (S25.5ad — ApiResponse<T>)
 // S27.8.27 — handleBuildTeam extrait dans
 // `routes/team-build-handler.ts`. Re-export pour preserver l'API
@@ -150,6 +149,8 @@ router.put(
   handleSaveRosterImpl,
 );
 router.delete("/:id", authUser, handleDeleteTeamImpl);
+// La copie est une nouvelle équipe libre, même si la source est engagée.
+router.post("/:id/duplicate", authUser, validate(renameTeamSchema), handleDuplicateTeam);
 
 // Renommage seul. Route dediee (et non `PUT /:id`, qui exige le roster
 // complet) et volontairement HORS verrou anti-triche : le nom est

@@ -74,6 +74,28 @@ export default function MyTeamsPage() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const isEn = language === "en";
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
+
+  async function duplicateRoster(team: Team) {
+    if (duplicatingId) return;
+    setDuplicatingId(team.id);
+    setError(null);
+    const suffix = isEn ? " (Copy)" : " (Copie)";
+    try {
+      const result = await apiRequest<{ team: { id: string } }>(
+        `/team/${team.id}/duplicate`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: team.name.slice(0, 100 - suffix.length) + suffix }),
+        },
+      );
+      router.push(`/me/teams/${result.team.id}`);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : isEn ? "Duplication failed" : "Échec de la duplication");
+      setDuplicatingId(null);
+    }
+  }
 
   async function confirmDelete() {
     if (!pendingDelete) return;
@@ -219,7 +241,7 @@ export default function MyTeamsPage() {
           {visibleTeams.map((team) => (
             <div key={team.id} className="relative">
               <a
-                className="block rounded border p-4 pr-12 bg-white hover:shadow transition-shadow active:scale-[0.98]"
+                className="block rounded border p-4 pr-14 bg-white hover:shadow transition-shadow active:scale-[0.98]"
                 href={`/me/teams/${team.id}`}
               >
                 <div className="flex items-start gap-3">
@@ -280,6 +302,20 @@ export default function MyTeamsPage() {
               </a>
               <button
                 type="button"
+                data-testid={`duplicate-team-${team.id}`}
+                aria-label={isEn ? "Duplicate roster" : "Dupliquer le roster"}
+                title={isEn ? "Duplicate roster" : "Dupliquer le roster"}
+                disabled={duplicatingId !== null}
+                onClick={() => void duplicateRoster(team)}
+                className="absolute top-3 right-3 inline-flex items-center justify-center min-h-[36px] min-w-[36px] rounded-lg text-gray-500 hover:text-emerald-700 hover:bg-emerald-50 disabled:opacity-50 transition-colors"
+              >
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="8" y="8" width="12" height="12" rx="2" />
+                  <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
+                </svg>
+              </button>
+              <button
+                type="button"
                 data-testid={`delete-team-${team.id}`}
                 aria-label={isEn ? "Delete team" : "Supprimer l'équipe"}
                 title={isEn ? "Delete team" : "Supprimer l'équipe"}
@@ -287,7 +323,7 @@ export default function MyTeamsPage() {
                   setDeleteError(null);
                   setPendingDelete(team);
                 }}
-                className="absolute top-3 right-3 inline-flex items-center justify-center min-h-[36px] min-w-[36px] rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                className="absolute top-12 right-3 inline-flex items-center justify-center min-h-[36px] min-w-[36px] rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors"
               >
                 🗑️
               </button>

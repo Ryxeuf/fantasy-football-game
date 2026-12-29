@@ -316,7 +316,8 @@ export default function TeamInfoEditor({
 
           <StaffRow
             label={t.teams.dedicatedFans}
-            unitCost={`${kpo(staff.dedicatedFanCost, unit)} · ${minFans} à ${staff.maxDedicatedFans} (${fansRule})`}
+            unitCost={kpo(staff.dedicatedFanCost, unit)}
+            hint={`${minFans} à ${staff.maxDedicatedFans} (${fansRule})`}
             testId="staff-dedicated-fans"
           >
             <QuantityStepper
