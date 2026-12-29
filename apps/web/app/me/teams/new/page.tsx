@@ -1772,7 +1772,8 @@ export default function NewTeamBuilder() {
 
             <StaffRow
               label={t.teams.dedicatedFans}
-              unitCost={`${staff.dedicatedFanCost / 1000}${t.teams.kpo} · ${t.teams.dedicatedFansBuildHint}`}
+              unitCost={`${staff.dedicatedFanCost / 1000}${t.teams.kpo}`}
+              hint={t.teams.dedicatedFansBuildHint}
               testId="staff-dedicated-fans"
             >
               <QuantityStepper

@@ -116,6 +116,41 @@ test.describe("E2E UI — team creation", () => {
     expect(new URL(page.url()).pathname).toMatch(/^\/me\/teams\/[^/]+$/);
   });
 
+  test("fans dévoués utilisables sur un écran étroit", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    const login = new LoginPage(page);
+    await login.goto();
+    await login.login("coach@playwright.test", "password-c");
+    await page.waitForURL(/\/(play|team|me)/, { timeout: 15_000 });
+    const builder = new TeamBuilderPage(page);
+    await builder.goto();
+    await expect(builder.rosterSelect).toBeVisible();
+    await builder.selectRoster("skaven");
+
+    const row = page.getByTestId("staff-dedicated-fans");
+    const inc = page.getByTestId("staff-dedicated-fans-inc");
+    const dec = page.getByTestId("staff-dedicated-fans-dec");
+    const value = page.getByTestId("staff-dedicated-fans-value");
+    const staff = await fetchStaffConfig("skaven", "bb11");
+    for (const width of [320, 360, 640]) {
+      await page.setViewportSize({ width, height: 800 });
+      await row.scrollIntoViewIfNeeded();
+      const bounds = await row.boundingBox();
+      for (const button of [inc, dec]) {
+        const rect = await button.boundingBox();
+        expect(rect).not.toBeNull();
+        expect(rect!.width).toBeGreaterThanOrEqual(44);
+        expect(rect!.x).toBeGreaterThanOrEqual(bounds!.x);
+        expect(rect!.x + rect!.width).toBeLessThanOrEqual(bounds!.x + bounds!.width);
+      }
+      await inc.click();
+      await expect(value).toHaveText("1");
+      await expect(builder.staffCost).toHaveText(new RegExp(`${staff.dedicatedFanCost / 1000}.*po`));
+      await dec.click();
+      await expect(value).toHaveText("0");
+    }
+  });
+
   test("la saison 3 est sélectionnée par défaut", async ({ page }) => {
     const login = new LoginPage(page);
     await login.goto();
@@ -237,5 +272,14 @@ test.describe("E2E UI — team creation", () => {
     // Revenir à la liste des équipes et vérifier la présence de l'équipe.
     await page.goto("/me/teams");
     await expect(page.getByText(teamName)).toBeVisible({ timeout: 10_000 });
+    const originalCard = page.getByText(teamName, { exact: true }).locator("xpath=ancestor::a");
+    const originalPath = await originalCard.getAttribute("href");
+    const teamId = originalPath!.split("/").pop();
+    await page.getByTestId(`duplicate-team-${teamId}`).click();
+    await page.waitForURL((url) => /^\/me\/teams\/[^/]+$/.test(url.pathname) && url.pathname !== originalPath);
+    await page.goto("/me/teams");
+    await expect(page.getByText(teamName, { exact: true })).toBeVisible();
+    await expect(page.getByText(`${teamName} (Copie)`, { exact: true })).toBeVisible();
+
   });
 });
