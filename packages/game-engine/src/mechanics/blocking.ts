@@ -39,6 +39,8 @@ import type { BlockInjuryChoices } from './block-injury';
 type PushSkillChoice = { kind: 'stand-firm' } | { kind: 'sidestep'; square: Position };
 
 export interface BlockPushChoices {
+  /** Opt-in to the versioned Pro continuation (rush and pre-block checks). */
+  proActionChecks?: boolean;
   rerollBlock?: (state: GameState, attacker: Player, blitz: boolean, faces: BlockResult[]) =>
     { state: GameState; index: number; value: number } | undefined;
   reactions?: BlockReactionChoices;
@@ -1597,3 +1599,4 @@ function handlePow(state: GameState, attacker: Player, target: Player, rng: RNG)
 
   return pushResult;
 }
+

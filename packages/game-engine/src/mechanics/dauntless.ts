@@ -14,6 +14,7 @@
 
 import type { GameState, Player, RNG } from '../core/types';
 import { hasSkill } from '../skills/skill-effects';
+import { rollActivationWithPro } from '../skills/action-pro';
 import { rollDie } from '../utils/dice';
 import { createLogEntry } from '../utils/logging';
 
@@ -46,7 +47,8 @@ export function checkDauntless(
   defender: Player,
   attackerStrength: number,
   defenderStrength: number,
-  rng: RNG
+  rng: RNG,
+  offerPro = false,
 ): DauntlessCheckResult {
   // BB2020 LRB Dauntless : « Roll a D6 and add the ST value of this player
   // (on his Card). If the result is equal to or greater than the ST value
@@ -63,7 +65,11 @@ export function checkDauntless(
     };
   }
 
-  const diceRoll = rollDie(rng, 6, 'dauntless', attacker.id);
+  const attempted = offerPro
+    ? rollActivationWithPro(state, attacker, rng, 'dauntless', defender.st - attacker.st)
+    : { state, roll: rollDie(rng, 6, 'dauntless', attacker.id) };
+  state = attempted.state;
+  const diceRoll = attempted.roll;
   // BB2020 : compare au ST de base de la cible, pas au total avec assists.
   const success = attacker.st + diceRoll >= defender.st;
 
@@ -104,3 +110,4 @@ export function checkDauntless(
     newState,
   };
 }
+

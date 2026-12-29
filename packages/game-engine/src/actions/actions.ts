@@ -362,7 +362,8 @@ function applyMoveInner(state: GameState, move: Move, rng: RNG, blockPushChoices
     case 'BLITZ':
       return handleBlitz(activeState, move, rng);
     case 'REROLL_CHOOSE':
-      return resolveMultipleBlock(resolveFrenzyBlock(handleRerollChoose(activeState, move, rng), rng), rng);
+      return resolveMultipleBlock(resolveFrenzyBlock(handleRerollChoose(activeState, move, rng), rng,
+        blockPushChoices?.proActionChecks ? blockPushChoices : undefined), rng);
     case 'APOTHECARY_CHOOSE':
       return resolveMultipleBlock(resolveFrenzyBlock(applyApothecaryChoice(activeState, move.useApothecary, rng), rng), rng);
     case 'PASS':
@@ -449,3 +450,4 @@ function applyMoveInner(state: GameState, move: Move, rng: RNG, blockPushChoices
 // S27.8.2 — handlePass / handleOnTheBallMove / handleOnTheBallDecline /
 // handleHandoff / handleThrowTeamMate extraits dans
 // `actions/pass-actions.ts` (re-importes en haut de ce fichier).
+

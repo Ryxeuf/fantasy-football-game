@@ -1,4 +1,4 @@
-import { availableSkill } from './skill-choice';
+import { availableSkill, movementRerollOffer } from './skill-choice';
 /**
  * S27.8.10 / S27.8.12 / S27.8.15 — Module dedie aux flux block-related
  * autres que `handleBlock` lui-meme :
@@ -112,13 +112,15 @@ export function resolveFrenzyBlock(
       if (rerolled) passed = attempt('relance de sprint');
       if (!passed) {
         const playerIndex = state.players.indexOf(attacker);
-        const skill = availableSkill(state, attacker, 'sure-feet');
-        if (!rerolled && (skill || canUseTeamReroll(state, attacker.team))) {
+        const offer = blockPushChoices?.proActionChecks
+          ? movementRerollOffer(next, attacker, rng, 'sure-feet')
+          : { skill: availableSkill(state, attacker, 'sure-feet') };
+        if (!rerolled && (offer.skill || canUseTeamReroll(state, attacker.team))) {
           return {
             ...next,
             frenzySecondBlockTriggered: state.frenzySecondBlockTriggered,
             pendingFrenzyBlock: { attackerId, targetId, rushPaid: true },
-            pendingReroll: { skill, rollType: 'gfi', playerId: attackerId, team: attacker.team,
+            pendingReroll: { ...offer, rollType: 'gfi', playerId: attackerId, team: attacker.team,
               targetNumber, modifiers: 0, playerIndex },
           };
         }
@@ -350,4 +352,5 @@ export function handleDumpOffChoose(
   // complète dans `handleBlitz`). Fallback : on renvoie l'état post-dump-off.
   return afterDumpOff;
 }
+
 
