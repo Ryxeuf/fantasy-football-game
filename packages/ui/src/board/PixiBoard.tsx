@@ -46,6 +46,7 @@ function getInitials(player: Player): string {
 
 
 type Props = {
+  replayPose?: { fall: Record<string, number>; impact?: Position; pulse: number };
   moving?: Position & {id:string};
   state: GameState;
   onCellClick?: (pos: Position) => void;
@@ -101,6 +102,7 @@ type Props = {
 export default function PixiBoard({
   state,
   moving,
+  replayPose,
   onCellClick,
   onPlayerClick,
   cellSize = 40,
@@ -166,10 +168,10 @@ export default function PixiBoard({
   const height = safeWidth * cs;
 
   /* ── Animation tweens ────────────────────────────────────────────── */
-  const anim = useAnimatedPositions(state.players ?? [], state.ball, moving?.id);
-  const blockFx = useBlockEffects(state.players ?? []);
+  const anim = useAnimatedPositions(replayPose ? [] : state.players ?? [], replayPose ? undefined : state.ball, moving?.id);
+  const blockFx = useBlockEffects(replayPose ? [] : state.players ?? []);
   const tdFx = useTouchdownEffects(state.gameLog ?? [], safeWidth, safeHeight);
-  const injuryFx = useInjuryEffects(state.players ?? [], state.casualtyResults ?? {});
+  const injuryFx = useInjuryEffects(replayPose ? [] : state.players ?? [], state.casualtyResults ?? {});
   const diceFx = useDiceEffects(showDiceOverlay ? state.gameLog ?? [] : []);
   // Dé animé dessiné dans le thème de dés du coach (dé original sinon).
   const diceSkin = useDiceSkin();
@@ -423,7 +425,7 @@ export default function PixiBoard({
                     <Container
                       x={cs / 2} y={grounded ? cs * .37 : cs / 2}
                       pivot={{ x: cs / 2, y: cs / 2 }}
-                      rotation={pose === "prone" ? Math.PI / 2 : pose === "stunned" ? -Math.PI / 2 : 0}
+                      rotation={(replayPose?.fall[player.id] ?? 1) * (pose === "prone" ? Math.PI / 2 : pose === "stunned" ? -Math.PI / 2 : 0)}
                       scale={{ x: grounded ? .72 : 1, y: grounded ? .72 : 1 }}
                       alpha={pose === "stunned" ? .68 : 1}
                     >
@@ -576,6 +578,15 @@ export default function PixiBoard({
             );
           })}
 
+          {replayPose?.impact && replayPose.pulse > 0 && (
+            <Graphics draw={(g: PixiGraphics) => {
+              const { impact, pulse } = replayPose;
+              g.clear();
+              if (!impact) return;
+              g.lineStyle(cs * .08, 0xffd66b, pulse);
+              g.drawCircle((impact.y + .5) * cs, (impact.x + .5) * cs, cs * (.45 + .32 * pulse));
+            }} />
+          )}
           {/* Loose ball only. A carrier has its own moving leather-ball marker. */}
           {state.ball && !state.players?.some(player => player.hasBall) && (
             <Graphics
