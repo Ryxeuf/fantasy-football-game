@@ -1,3 +1,10 @@
+## [1.273.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.272.0...v1.273.0) (2026-12-29)
+
+
+### ✨ Features
+
+* **coach:** BADGE-01 — badges communautaires administrables ([#1162](https://github.com/Ryxeuf/fantasy-football-game/issues/1162)) ([dbd9dc1](https://github.com/Ryxeuf/fantasy-football-game/commit/dbd9dc13ef6e3bc3158f678eb9ca796327242c49))
+
 ## [1.272.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.271.0...v1.272.0) (2026-12-27)
 
 
