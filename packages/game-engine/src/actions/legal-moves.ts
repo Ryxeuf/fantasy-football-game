@@ -23,6 +23,7 @@ import {
   canPlayerContinueMoving,
   shouldAutoEndTurn,
   canTeamBlitz,
+  getGfiCap,
   canPlayerStandUp,
   getPlayerAction,
 } from '../core/game-state';
@@ -236,7 +237,8 @@ export function getLegalMoves(state: GameState): Move[] {
 
     // Blitz au contact : un joueur qui a commencé à se déplacer peut bloquer
     // un adversaire adjacent si l'équipe peut encore blitzer
-    if (playerAction === 'MOVE' && (state.declaredBlitzId === p.id || canTeamBlitz(state, p.team)) && p.pm > 0) {
+    if (playerAction === 'MOVE' && (state.declaredBlitzId === p.id || canTeamBlitz(state, p.team)) &&
+        (p.pm > 0 || (state.declaredBlitzId === p.id && (p.gfiUsed ?? 0) < getGfiCap(state, p)))) {
       for (const opponent of adjacentOpponents) {
         // Éviter les doublons si canBlock a déjà ajouté ce BLOCK
         const alreadyHasBlock = moves.some(

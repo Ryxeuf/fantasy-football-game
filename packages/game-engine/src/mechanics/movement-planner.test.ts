@@ -19,13 +19,15 @@ it("respects occupied cells, first-step legality, rush budget and loose ball", (
   expect(movementRoutes(state, player, first, "manual").size).toBe(1);
 });
 
-it("reserves the final regular point before a blitz block", () => {
+it("reserves the final point, including available sprints, before a blitz block", () => {
   const player = makePlayer({ pm: 3 });
   const state = baseState([player], { ball: { x: 15, y: 7 } });
   const first = [{ x: 6, y: 5 }];
   const routes = movementRoutes(state, player, first, "safe", undefined, true);
   expect(routes.has("7,5")).toBe(true);
-  expect(routes.has("8,5")).toBe(false);
+  expect(routes.has("8,5")).toBe(true);
+  expect(routes.get("9,5")?.steps.at(-1)?.rolls).toContainEqual({ kind: "Sprint", target: 2 });
+  expect(routes.has("10,5")).toBe(false);
   expect(movementRoutes(state, player, first, "safe").has("8,5")).toBe(true);
 });
 
@@ -38,7 +40,7 @@ it.each(["safe", "short", "manual"] as const)("keeps chosen steps in %s, includi
     const paths = movementRoutes(state, player, first, mode, prefix, blitz);
     expect(paths.get("10,5")?.steps).toEqual([...prefix.steps, { x: 10, y: 5, rolls: [] }]);
     expect(paths.has("8,6")).toBe(false);
-    if (blitz) expect(paths.has("11,5")).toBe(false);
+    if (blitz && mode === "manual") expect(paths.has("11,5")).toBe(false);
   }
   expect(prefix.steps).toHaveLength(4);
 });

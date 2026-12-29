@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { getPushDirections } from '../index';
+import { getPushDirections, handlePushWithChoice } from './blocking';
+import { baseState, makePlayer } from '../__tests__/helpers';
 
 describe('Règles de poussée Blood Bowl', () => {
   describe('Directions de poussée selon la position relative', () => {
@@ -87,4 +88,21 @@ describe('Règles de poussée Blood Bowl', () => {
       expect(directions).toContainEqual({ x: 1, y: 0 }); // Est
     });
   });
+});
+
+it.each([1, 2, 3])('only proposes occupied push squares when all three are occupied (%s)', occupied => {
+  const attacker = makePlayer();
+  const target = makePlayer({ id: 'B1', team: 'B', pos: { x: 6, y: 5 } });
+  const blockers = [4, 5, 6].slice(0, occupied).map(y =>
+    makePlayer({ id: 'blocker-' + y, pos: { x: 7, y } }));
+  const state = baseState([attacker, target, ...blockers]);
+  const result = handlePushWithChoice(state, attacker, target, 'PUSH_BACK', () => 0.8);
+  if (occupied === 2) {
+    expect(result.players.find(p => p.id === target.id)?.pos).toEqual({ x: 7, y: 6 });
+    expect(result.pendingPushChoice).toBeUndefined();
+  } else {
+    const directions = result.pendingPushChoice?.availableDirections;
+    expect(directions).toHaveLength(occupied === 3 ? 3 : 2);
+    if (occupied === 1) expect(directions).not.toContainEqual({ x: 1, y: -1 });
+  }
 });

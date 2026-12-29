@@ -1307,6 +1307,7 @@ export function checkPlayerTurnEnd(state: GameState, playerId: string): GameStat
     (action === 'PASS' || action === 'HANDOFF');
   if (
     player.pm <= 0 &&
+    (state.declaredBlitzId !== player.id || (player.gfiUsed ?? 0) >= getGfiCap(state, player)) &&
     hasPlayerActed(state, playerId) &&
     (action === 'MOVE' || action === 'BLITZ' || runningPassActive)
   ) {
@@ -1343,7 +1344,7 @@ export function shouldAutoEndTurn(state: GameState): boolean {
     player =>
       (hasPlayerActed(state, player.id) && !canPlayerContinueMoving(state, player.id)) ||
       (player.stunned && !isProne(player)) ||
-      player.pm <= 0
+      (player.pm <= 0 && (state.declaredBlitzId !== player.id || !canPlayerContinueMoving(state, player.id)))
   );
 }
 

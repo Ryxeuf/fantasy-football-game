@@ -176,8 +176,18 @@ export function applyChainPush(
       pushed.team === 'A' ? 'B' : 'A'
     );
     newState = { ...newState, gameLog: [...newState.gameLog, chainLog] };
+    // Historical (non-interactive) resolution has no secondary coach choice.
+    // Keep its straight direction when possible, but never chain into another
+    // occupied square while a legal free square exists.
+    const freeChainDirections = interactive ? [] : getPushDirections(pushed.pos, occupant.pos)
+      .filter(dir => {
+        const square = { x: occupant.pos.x + dir.x, y: occupant.pos.y + dir.y };
+        return inBounds(state, square) && !isPositionOccupied(state, square);
+      });
+    const chainDirection = freeChainDirections.find(dir => samePos(dir, direction))
+      ?? freeChainDirections[0] ?? direction;
     newState = applyChainPush(
-      newState, occupant.id, direction, rng, interactive && {
+      newState, occupant.id, chainDirection, rng, interactive && {
         ...interactive,
         pusher: pushed,
         ancestors: new Set([...(interactive.ancestors ?? []), pushed.id]),
@@ -330,7 +340,8 @@ export function canBlock(state: GameState, playerId: string, targetId: string): 
   if (player.stunned || player.pm <= 0) return false;
 
   // La cible doit être debout et non étourdie
-  if (target.stunned || target.pm <= 0) return false;
+  if (target.stunned || target.pos.x < 0 || target.pos.y < 0 ||
+      (target.state && target.state !== 'active')) return false;
 
   // Les joueurs doivent être adjacents
   if (!isAdjacent(player.pos, target.pos)) return false;
@@ -682,7 +693,7 @@ export function handlePushWithChoice(
   }
 
   const pushDirections = getPushDirections(attacker.pos, target.pos);
-  const availableDirections: Position[] = [];
+  let availableDirections: Position[] = [];
   let hasOutOfBounds = false;
 
   for (const dir of pushDirections) {
@@ -697,6 +708,11 @@ export function handlePushWithChoice(
       availableDirections.push(dir);
     }
   }
+
+  const freeDirections = availableDirections.filter(dir => !isPositionOccupied(state, {
+    x: target.pos.x + dir.x, y: target.pos.y + dir.y,
+  }));
+  if (freeDirections.length) availableDirections = freeDirections;
 
   if (availableDirections.length === 0 && hasOutOfBounds) {
     // Surf! Le joueur est poussé dans la foule
@@ -1312,7 +1328,7 @@ function handlePushBack(state: GameState, attacker: Player, target: Player, rng:
 
   // La cible est repoussée d'une case - vérifier les directions disponibles
   const pushDirections = getPushDirections(attacker.pos, target.pos);
-  const availableDirections: Position[] = [];
+  let availableDirections: Position[] = [];
   let hasOutOfBounds = false;
 
   for (const pushDirection of pushDirections) {
@@ -1328,6 +1344,11 @@ function handlePushBack(state: GameState, attacker: Player, target: Player, rng:
       availableDirections.push(pushDirection);
     }
   }
+
+  const freeDirections = availableDirections.filter(dir => !isPositionOccupied(state, {
+    x: target.pos.x + dir.x, y: target.pos.y + dir.y,
+  }));
+  if (freeDirections.length) availableDirections = freeDirections;
 
   if (availableDirections.length === 0 && hasOutOfBounds) {
     // Surf! Le joueur est poussé dans la foule

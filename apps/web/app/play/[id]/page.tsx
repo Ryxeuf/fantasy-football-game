@@ -418,7 +418,8 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
       (p) => p.pos.x === pos.x && p.pos.y === pos.y,
     );
     if (player && plan.blitz && player.team !== state.currentPlayer &&
-        (plan.route || !blockTargets.some(p => p.x === pos.x && p.y === pos.y)) && plan.approach(player.id)) return;
+        (plan.route || !legal.some(m => m.type === "BLOCK" && m.playerId === state.selectedPlayerId &&
+          m.targetId === player.id)) && plan.approach(player.id)) return;
     if (!started && state.selectedPlayerId && player &&
         (currentAction === "PASS" ||
          currentAction === "HANDOFF" || currentAction === "FOUL")) {
@@ -882,12 +883,11 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
               }
               if (started && state.declaredBlitzId === state.selectedPlayerId) {
                 const target = state.players.find(p => p.id === playerId);
-                if (target && blockTargets.some(pos => pos.x === target.pos.x && pos.y === target.pos.y)) {
+                if (target && target.team !== state.currentPlayer) {
                   onCellClick(target.pos);
                   return;
                 }
               }
-              if (plan.approach(playerId)) return;
               if (started && movesForSelected.length && currentAction !== "BLITZ" && currentAction !== "BLOCK") return;
               handlePlayerClick({
                 state: state as ExtendedGameState,

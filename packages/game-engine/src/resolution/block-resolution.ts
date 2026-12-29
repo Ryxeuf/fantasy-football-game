@@ -316,8 +316,10 @@ function blockRunner(rng: RNG, engineVersion: BlockVersion): ResolutionRunner {
         };
       }
       context.state = applyMove(context.state, command, dice, choices);
-      while (context.state.pendingBlock || (proContinuation && context.state.pendingFrenzyBlock && context.state.pendingReroll)) {
-        const rush = proContinuation && context.state.pendingFrenzyBlock && context.state.pendingReroll;
+      while (context.state.pendingBlock || (proContinuation && context.state.pendingReroll &&
+        (context.state.pendingFrenzyBlock || context.state.pendingReroll.blitzTargetId))) {
+        const rush = proContinuation && (context.state.pendingFrenzyBlock || context.state.pendingReroll?.blitzTargetId)
+          && context.state.pendingReroll;
         if (rush) {
           const option = decide({
             rule: rush.skill ? rush.skill + '-reroll' : 'team-reroll',
