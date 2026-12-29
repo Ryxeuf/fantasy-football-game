@@ -361,9 +361,17 @@ function applyMoveInner(state: GameState, move: Move, rng: RNG, blockPushChoices
       return resolveMultipleBlock(resolveFrenzyBlock(handleFollowUpChoose(activeState, move), rng), rng);
     case 'BLITZ':
       return handleBlitz(activeState, move, rng);
-    case 'REROLL_CHOOSE':
-      return resolveMultipleBlock(resolveFrenzyBlock(handleRerollChoose(activeState, move, rng), rng,
+    case 'REROLL_CHOOSE': {
+      const pending = activeState.pendingReroll;
+      let next = handleRerollChoose(activeState, move, rng);
+      if (pending?.blitzTargetId && !next.pendingReroll && !next.isTurnover &&
+          next.lastDiceResult?.type === 'gfi' && next.lastDiceResult.success) {
+        next = handleBlock(next, { type: 'BLOCK', playerId: pending.playerId,
+          targetId: pending.blitzTargetId }, rng, { rushPaid: true, skipDumpOff: true, blockPushChoices });
+      }
+      return resolveMultipleBlock(resolveFrenzyBlock(next, rng,
         blockPushChoices?.proActionChecks ? blockPushChoices : undefined), rng);
+    }
     case 'APOTHECARY_CHOOSE':
       return resolveMultipleBlock(resolveFrenzyBlock(applyApothecaryChoice(activeState, move.useApothecary, rng), rng), rng);
     case 'PASS':

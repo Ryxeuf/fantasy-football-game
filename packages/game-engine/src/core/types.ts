@@ -303,6 +303,8 @@ export interface GameState {
     /** Refusing the native skill may offer Pro on the original, unrerolled die. */
     proFallback?: true;
     rushAfterDodge?: boolean;
+    /** A sprint paid in place for the declared blitz block, not a movement step. */
+    blitzTargetId?: string;
     rollType: 'dodge' | 'pickup' | 'gfi';
     playerId: string;
     team: TeamId;

@@ -31,9 +31,8 @@ export function movementRoutes(
 ) {
   const occupied = new Set(state.players.map((p) => squareKey(p.pos)));
   const first = new Set(legal.map(squareKey));
-  const cap = reserveBlock
-    ? Math.max(0, player.pm - 1)
-    : player.pm + Math.max(0, getGfiCap(state, player) - (player.gfiUsed ?? 0));
+  const budget = player.pm + Math.max(0, getGfiCap(state, player) - (player.gfiUsed ?? 0));
+  const cap = Math.max(0, budget - (reserveBlock ? 1 : 0));
   const manual = mode === "manual";
   const rush = 2 - getWeatherModifiers(state.weatherCondition).gfiModifier;
   const ball = !state.players.some((p) => p.hasBall) ? state.ball : undefined;

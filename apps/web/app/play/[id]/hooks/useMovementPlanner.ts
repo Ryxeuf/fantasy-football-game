@@ -57,6 +57,8 @@ export function useMovementPlanner(
     route: MovementRoute;
     opponent?: string;
     targetId?: string;
+    /** Explicitly plotted waypoints, before automatic approach to a target. */
+    approachPrefix?: MovementRoute;
     recovered?: boolean;
   }>();
   const [error, setError] = useState("");
@@ -111,7 +113,7 @@ export function useMovementPlanner(
   const frenzyHint = blitz && state && player && route && draft?.opponent && hasFrenzy(player)
     ? route.steps.length + 1 < player.pm
       ? "Frénésie · 1 PM de plus si un second blocage est nécessaire."
-      : (player.gfiUsed ?? 0) < getGfiCap(state, player)
+      : (player.gfiUsed ?? 0) + Math.max(0, route.steps.length + 1 - player.pm) < getGfiCap(state, player)
         ? `Frénésie · sprint ${2 - getWeatherModifiers(state.weatherCondition).gfiModifier}+ si un second blocage est nécessaire.`
         : "Frénésie · aucun sprint disponible pour un second blocage."
     : undefined;
@@ -123,20 +125,23 @@ export function useMovementPlanner(
       setError("Choisis un adversaire debout.");
       return true;
     }
-    // A square already chosen in contact is itself the approach.
-    const contact = prefix && prefix.steps.length < player.pm
-      ? blitzApproach([prefix], target.pos, mode === "short")
+    // Re-target from the coach's waypoints, not the automatically appended
+    // approach of the previously selected opponent.
+    const approachPrefix = draft?.key === key && draft.targetId ? draft.approachPrefix : prefix;
+    const budget = player.pm + Math.max(0, getGfiCap(state, player) - (player.gfiUsed ?? 0));
+    const contact = approachPrefix && approachPrefix.steps.length < budget
+      ? blitzApproach([approachPrefix], target.pos, mode === "short")
       : undefined;
     const path = contact ?? blitzApproach(
-      movementRoutes(state, player, legal, mode, prefix, true).values(),
+      movementRoutes(state, player, legal, mode, approachPrefix, true).values(),
       target.pos,
       mode === "short",
     );
     if (!path) {
       setError(
         mode === "manual"
-          ? "Approche-toi case par case en gardant 1 PM."
-          : "Hors de portée avec 1 PM réservé au blocage.",
+          ? "Approche-toi case par case en gardant 1 PM ou sprint."
+          : "Hors de portée avec 1 PM ou sprint réservé au blocage.",
       );
       return true;
     }
@@ -144,6 +149,7 @@ export function useMovementPlanner(
       key,
       route: path,
       targetId: id,
+      approachPrefix,
       opponent: "#" + target.number + " " + target.name,
     });
     setError("");
@@ -274,7 +280,11 @@ export function useMovementPlanner(
       ? blockForecast(state, { type: "BLOCK", playerId: player.id, targetId: draft.targetId }, route.steps[route.steps.length - 1])
       : undefined,
     ruleset: state?.ruleset,
-    opponent: route ? draft?.opponent : undefined,
+    opponent: route && draft?.opponent
+      ? draft.opponent + (player && state && route.steps.length >= player.pm
+        ? ` · sprint ${2 - getWeatherModifiers(state.weatherCondition).gfiModifier}+ avant le blocage`
+        : "")
+      : undefined,
     frenzyHint,
     busy,
     error,

@@ -266,6 +266,7 @@ export function handleRerollChoose(
     newState.gameLog = [...newState.gameLog, logEntry];
 
     if (gfiSuccess) {
+      if (state.pendingReroll.blitzTargetId) return newState;
       // Touchdown check
       const mover = newState.players[playerIndex];
       if (mover.hasBall && isInOpponentEndzone(newState, mover)) {

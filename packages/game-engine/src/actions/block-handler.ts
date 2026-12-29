@@ -29,6 +29,8 @@ import type { GameState, RNG } from '../core/types';
 import {
   setPlayerAction,
   canTeamBlitz,
+  getGfiCap,
+  canUseTeamReroll,
 } from '../core/game-state';
 import { isAdjacent } from '../mechanics/movement';
 import {
@@ -45,10 +47,13 @@ import { resolveBlockReactions } from '../mechanics/block-reactions';
 import { checkFoulAppearance } from '../mechanics/negative-traits';
 import { checkDauntless } from '../mechanics/dauntless';
 import { collectModifiers } from '../skills/skill-registry';
-import { consumeOncePerMatchSkills } from '../skills/skill-bridge';
+import { canSkillReroll, consumeOncePerMatchSkills } from '../skills/skill-bridge';
 import { blockResultFromRoll, rollDie } from '../utils/dice';
 import { rollBlockDiceManyWithNotification } from '../utils/dice-notifications';
 import { createLogEntry } from '../utils/logging';
+import { getWeatherModifiers } from '../mechanics/weather-effects';
+import { movementRerollOffer } from './skill-choice';
+import { applyRollFailure } from './failure-helpers';
 
 /**
  * Gere une action de blocage (BLOCK ou Blitz pendant un mouvement).
@@ -60,7 +65,7 @@ export function handleBlock(
   state: GameState,
   move: { type: 'BLOCK'; playerId: string; targetId: string },
   rng: RNG,
-  options: { frenzy?: boolean; skipDumpOff?: boolean; blockPushChoices?: BlockPushChoices } = {},
+  options: { frenzy?: boolean; skipDumpOff?: boolean; rushPaid?: boolean; blockPushChoices?: BlockPushChoices } = {},
 ): GameState {
   const attacker = state.players.find((p) => p.id === move.playerId);
   let target = state.players.find((p) => p.id === move.targetId);
@@ -81,7 +86,9 @@ export function handleBlock(
   } else if (isBlitzDuringMove) {
     // Verifier manuellement les conditions du blitz-block (sans
     // canBlock qui exige pm > 0)
-    if (attacker.pm < 1 || attacker.stunned || target.stunned || attacker.team === target.team)
+    const canRush = state.declaredBlitzId === attacker.id &&
+      ((attacker.gfiUsed ?? 0) < getGfiCap(state, attacker) || options.rushPaid);
+    if ((attacker.pm < 1 && !canRush) || attacker.stunned || target.stunned || attacker.team === target.team)
       return state;
     if (!isAdjacent(attacker.pos, target.pos)) return state;
   } else {
@@ -121,6 +128,37 @@ export function handleBlock(
           },
         },
       };
+    }
+  }
+
+  // The declared blitz reserves one movement point for the block itself.
+  // When regular movement is exhausted, pay it with a sprint on the
+  // attacker's current square before resolving any block dice.
+  if (!options.frenzy && !options.rushPaid && state.declaredBlitzId === attacker.id && attacker.pm <= 0) {
+    const playerIndex = state.players.indexOf(attacker);
+    const targetNumber = 2 - getWeatherModifiers(state.weatherCondition).gfiModifier;
+    state = { ...state, players: state.players.map(p => p.id === attacker.id
+      ? { ...p, gfiUsed: (p.gfiUsed ?? 0) + 1 } : p) };
+    const attempt = () => {
+      const diceRoll = rollDie(rng, 6, 'rush', attacker.id);
+      const success = diceRoll >= targetNumber;
+      state = { ...state,
+        lastDiceResult: { type: 'gfi', playerId: attacker.id, playerName: attacker.name,
+          diceRoll, targetNumber, success, modifiers: 0 },
+        gameLog: [...state.gameLog, createLogEntry('dice', 'Sprint avant le blocage de Blitz',
+          attacker.id, attacker.team, { diceRoll, targetNumber, success })] };
+      return success;
+    };
+    let success = attempt();
+    const autoReroll = !success && state.ruleset === 'season_2' && canSkillReroll(attacker, 'on-gfi', state);
+    if (autoReroll) success = attempt();
+    if (!success) {
+      const offer = movementRerollOffer(state, attacker, rng, 'sure-feet');
+      if (!autoReroll && (offer.skill || canUseTeamReroll(state, attacker.team))) {
+        return { ...state, pendingReroll: { ...offer, rollType: 'gfi', playerId: attacker.id,
+          team: attacker.team, targetNumber, modifiers: 0, playerIndex, blitzTargetId: target.id } };
+      }
+      return applyRollFailure(state, playerIndex, rng);
     }
   }
 
@@ -220,7 +258,7 @@ export function handleBlock(
     newState = setPlayerAction(stateAfterDauntless, attacker.id, 'BLITZ');
     if (state.declaredBlitzId === attacker.id) {
       newState = { ...newState, declaredBlitzId: undefined,
-        players: newState.players.map(p => p.id === attacker.id ? { ...p, pm: p.pm - 1 } : p) };
+        players: newState.players.map(p => p.id === attacker.id ? { ...p, pm: Math.max(0, p.pm - 1) } : p) };
     } else if (!frenzyBlitz) newState.teamBlitzCount = {
       ...newState.teamBlitzCount,
       [attacker.team]: (newState.teamBlitzCount[attacker.team] || 0) + 1,

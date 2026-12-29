@@ -159,3 +159,49 @@ it.each([true, false])("restores an exact route once on a fresh planner (local a
     localStorage.removeItem("auth_token");
   }
 });
+
+
+it("keeps the selected rush approach and shows the extra sprint for the block", () => {
+  const state = setup() as ExtendedGameState;
+  const [rat, , receiver] = state.players;
+  state.players = [
+    { ...rat, pm: 1, gfiUsed: 0, pos: { x: 5, y: 7 } },
+    { ...receiver, number: 8, pos: { x: 8, y: 7 } },
+  ];
+  state.selectedPlayerId = rat.id;
+  state.declaredBlitzId = rat.id;
+  state.playerActions = { [rat.id]: "MOVE" };
+  const { result } = renderHook(() => useMovementPlanner("m", state, [{ x: 6, y: 7 }], true, vi.fn()));
+  act(() => result.current.setMode("short"));
+  act(() => { result.current.pick({ x: 6, y: 7 }); });
+  act(() => { result.current.pick({ x: 7, y: 7 }); });
+  const planned = result.current.route;
+  act(() => { result.current.approach(receiver.id); });
+  expect(result.current.route).toBe(planned);
+  expect(result.current.route?.steps[1].rolls).toContainEqual({ kind: "Sprint", target: 2 });
+  expect(result.current.opponent).toContain("sprint 2+ avant le blocage");
+  expect(result.current.forecast?.target.id).toBe(receiver.id);
+});
+
+
+it("changes the blitz target from the coach's original waypoint, not the old approach", () => {
+  const state = setup() as ExtendedGameState;
+  const [rat, , receiver] = state.players;
+  const other = { ...receiver, id: "other", pos: { x: 5, y: 3 } };
+  state.players = [
+    { ...rat, pm: 3, pos: { x: 5, y: 7 } },
+    { ...receiver, pos: { x: 9, y: 7 } }, other,
+  ];
+  state.selectedPlayerId = rat.id;
+  state.declaredBlitzId = rat.id;
+  state.playerActions = { [rat.id]: "MOVE" };
+  const waypoint = { x: 6, y: 6 };
+  const { result } = renderHook(() => useMovementPlanner("m", state, [waypoint], true, vi.fn()));
+  act(() => result.current.setMode("short"));
+  act(() => { result.current.pick(waypoint); });
+  act(() => { result.current.approach(receiver.id); });
+  expect(result.current.forecast?.target.id).toBe(receiver.id);
+  act(() => { result.current.approach(other.id); });
+  expect(result.current.route?.steps[0]).toMatchObject(waypoint);
+  expect(result.current.forecast?.target.id).toBe(other.id);
+});
