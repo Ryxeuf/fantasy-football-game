@@ -60,8 +60,8 @@ vi.mock("@bb/game-engine", () => ({
   makeRNG: vi.fn(),
   applyMove: mocks.apply,
   getLegalMoves: mocks.legal,
-  PRO_ACTION_VERSION: "pro-action-v1",
-  isProActionMove: (move: { type: string }) => ["DECLARE_MOVE", "STAND_UP", "MOVE", "LEAP", "PASS"].includes(move.type),
+  PRO_ACTION_VERSION: "pro-action-v2",
+  isProActionMove: (move: { type: string }) => ["DECLARE_MOVE", "STAND_UP", "MOVE", "LEAP", "PASS", "HANDOFF", "HYPNOTIC_GAZE", "PROJECTILE_VOMIT", "CHOMP", "THROW_TEAM_MATE"].includes(move.type),
   startProActionResolution: mocks.proStart,
   resumeProActionResolution: mocks.proResume,
   startDodgeResolution: mocks.dodge,
@@ -273,10 +273,10 @@ describe("GAME-01 — commandes asynchrones", () => {
     expect(mocks.apply).not.toHaveBeenCalled();
   });
 
-  it("reprend une activation Pro sans basculer dans le moteur historique", async () => {
+  it.each(["pro-action-v1", "pro-action-v2"])("reprend une activation Pro sans basculer dans le moteur historique (%s)", async (engineVersion) => {
     const activation = { type: "DECLARE_MOVE", playerId: "p" } as const;
     const decision = { id: "pro", coach: "A", rule: "pro-reroll", options: [{ id: "accept-reroll" }] };
-    const replay = { engineVersion: "pro-action-v1", revision: 1, command: activation, journal: [{ kind: "die", value: 1 }] };
+    const replay = { engineVersion, revision: 1, command: activation, journal: [{ kind: "die", value: 1 }] };
     mocks.proStart.mockReturnValue({ status: "waiting", state, decision, replay });
     mocks.proResume.mockReturnValue({ status: "completed", state, journal: replay.journal });
     expect(await processMove("m", "alice", activation, command)).toMatchObject({
@@ -406,3 +406,4 @@ describe("GAME-01 — commandes asynchrones", () => {
     ]);
   });
 });
+

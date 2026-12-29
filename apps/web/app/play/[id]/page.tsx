@@ -578,7 +578,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
       isActiveMatch, submitMove, setState, setIsMyTurn, createRNG,
     });
   }
-  const pushDecision = decision && ["push-direction", "chain-push-direction", "push-skill"].includes(decision.rule)
+  const pushDecision = decision && ["push-direction", "chain-push-direction", "push-skill", "on-the-ball-square"].includes(decision.rule)
     ? decision : undefined;
   const pendingPush = decision ? undefined : state.pendingPushChoice;
   const victim = state.players.find(p => p.id === pendingPush?.targetId);
@@ -603,6 +603,8 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
   const prompts: Record<string,string> = {
     "pro-reroll":"Tenter Pro (3+) pour relancer ce dé ?",
     "pass-reroll":"Utiliser Passe pour relancer ce dé ?",
+    "on-the-ball-player":"Sur le ballon : choisissez un joueur ou refusez la réaction",
+    "on-the-ball-square":"Sur le ballon : choisissez la case de destination",
     "sure-feet-reroll":"Utiliser Équilibre sans dépenser de relance d’équipe ?",
     "dodge-reroll":"Utiliser Esquive sans dépenser de relance d’équipe ?",
     "block-skill-reroll":"Relancer un dé ou conserver le jet ?",
@@ -913,3 +915,4 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
     </ToastProvider>
   );
 }
+

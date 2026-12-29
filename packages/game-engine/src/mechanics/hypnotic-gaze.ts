@@ -14,6 +14,7 @@
 import { GameState, Player, RNG, DiceResult } from '../core/types';
 import { cloneGameState } from '../core/clone-state';
 import { hasSkill } from '../skills/skill-effects';
+import { rollActivationWithPro } from '../skills/action-pro';
 import { rollD6 } from '../utils/dice';
 import { createLogEntry } from '../utils/logging';
 import { isAdjacent, getAdjacentOpponents } from './movement';
@@ -82,7 +83,11 @@ export function executeHypnoticGaze(
   // gazer AG3+ obtenait 3+ par accident, mais un AG4+ obtenait un seuil
   // 2+ injuste, ET les TZ adverses penalisaient le jet contre la regle BB3.
   const modifiers = calculateGazeModifiers(newState, gazer, target);
-  const diceRoll = rollD6(rng);
+  const attempted = rng.chooseActionReroll
+    ? rollActivationWithPro(newState, gazer, rng, 'hypnotic-gaze', 3)
+    : { state: newState, roll: rollD6(rng) };
+  newState = attempted.state;
+  const diceRoll = attempted.roll;
   // BB3 S3 : flat 3+, ignore marking modifier. `modifiers` n'est plus
   // applique au seuil (log conserve pour traçabilite).
   const targetNumber = 3;
@@ -142,3 +147,4 @@ export function executeHypnoticGaze(
 
   return newState;
 }
+

@@ -16,7 +16,8 @@
 import { GameState, Player, Position, RNG, DiceResult } from '../core/types';
 import { cloneGameState } from '../core/clone-state';
 import { hasSkill } from '../skills/skill-effects';
-import { rollD6 } from '../utils/dice';
+import { tryActionPro } from '../skills/action-pro';
+import { rollD6, rollDie } from '../utils/dice';
 import { createLogEntry } from '../utils/logging';
 import { isAdjacent, inBounds, samePos } from './movement';
 import { getRandomDirection, bounceBall, checkTouchdowns, isInOpponentEndzone, awardTouchdown } from './ball';
@@ -101,7 +102,7 @@ function calculateThrowModifiers(
  * Effectue un jet de lancer (PA du lanceur)
  */
 function performThrowRoll(thrower: Player, rng: RNG, modifiers: number): DiceResult & { naturalRoll: number } {
-  const diceRoll = rollD6(rng);
+  const diceRoll = rng.rollDie ? rollDie(rng, 6, 'throw-team-mate', thrower.id) : rollD6(rng);
   const targetNumber = Math.max(2, Math.min(6, thrower.pa - modifiers));
   const success = diceRoll >= targetNumber && diceRoll !== 1; // Natural 1 is always a fumble
 
@@ -125,7 +126,7 @@ function performLandingRoll(
   landingPos: Position,
   rng: RNG,
 ): DiceResult {
-  const diceRoll = rollD6(rng);
+  const diceRoll = rng.rollDie ? rollDie(rng, 6, 'landing', player.id) : rollD6(rng);
 
   // Modificateurs d'atterrissage
   let modifiers = 0;
@@ -206,7 +207,12 @@ export function executeThrowTeamMate(
 
   // --- Jet de passe ---
   const throwModifiers = calculateThrowModifiers(newState, thrower, thrown, targetPos);
-  const throwResult = performThrowRoll(thrower, rng, throwModifiers);
+  const first = performThrowRoll(thrower, rng, throwModifiers);
+  const attempt = first.success ? { state: newState, result: first } :
+    tryActionPro(newState, thrower, rng, 'throw-team-mate', first, first.diceRoll, first.targetNumber,
+      () => performThrowRoll(thrower, rng, throwModifiers));
+  newState = attempt.state;
+  const throwResult = attempt.result;
   newState.lastDiceResult = throwResult;
 
   const throwLog = createLogEntry(
@@ -398,3 +404,4 @@ function handleCrashLanding(state: GameState, playerId: string, rng: RNG): GameS
 
   return checkTouchdowns(newState);
 }
+

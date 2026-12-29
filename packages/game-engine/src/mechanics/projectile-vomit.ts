@@ -14,6 +14,7 @@
 import { GameState, Player, RNG, DiceResult } from '../core/types';
 import { cloneGameState } from '../core/clone-state';
 import { hasSkill } from '../skills/skill-effects';
+import { rollActivationWithPro } from '../skills/action-pro';
 import { rollD6 } from '../utils/dice';
 import { performArmorRoll } from '../utils/dice';
 import { performInjuryRoll } from './injury';
@@ -63,7 +64,11 @@ export function executeProjectileVomit(
   newState.gameLog = [...newState.gameLog, actionLog];
 
   // Jet de D6 : 2+ = succès, 1 = échec
-  const diceRoll = rollD6(rng);
+  const attempted = rng.chooseActionReroll
+    ? rollActivationWithPro(newState, vomiter, rng, 'projectile-vomit', 2)
+    : { state: newState, roll: rollD6(rng) };
+  newState = attempted.state;
+  const diceRoll = attempted.roll;
   const targetNumber = 2;
   const success = diceRoll >= targetNumber;
 
@@ -163,3 +168,4 @@ export function executeProjectileVomit(
 
   return newState;
 }
+

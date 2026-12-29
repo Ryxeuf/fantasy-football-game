@@ -54,7 +54,9 @@ function isCommand(value: unknown): value is ResolutionStart['command'] {
   if (!isRecord(value) || !isId(value.playerId)) return false;
   return (
     ((value.type === 'MOVE' || value.type === 'LEAP') && isPosition(value.to)) ||
-    ((value.type === 'BLOCK' || value.type === 'PASS') && isId(value.targetId)) ||
+    ((value.type === 'BLOCK' || value.type === 'PASS' || value.type === 'HANDOFF' ||
+      value.type === 'HYPNOTIC_GAZE' || value.type === 'PROJECTILE_VOMIT' || value.type === 'CHOMP') && isId(value.targetId)) ||
+    (value.type === 'THROW_TEAM_MATE' && isId(value.thrownPlayerId) && isPosition(value.targetPos)) ||
     ((value.type === 'DECLARE_MOVE' || value.type === 'STAND_UP') &&
       (value.blitz === undefined || typeof value.blitz === 'boolean') &&
       (value.secureBall === undefined || typeof value.secureBall === 'boolean'))
@@ -361,4 +363,5 @@ export function resumeResolution(
     return run({ ...replay, journal }, runner);
   });
 }
+
 

@@ -134,12 +134,9 @@ it('l’activation dépense Pro avant le saut et la passe, et les receveurs ne p
   expect(done.state.players[1].usedRerollSkills).toBeUndefined();
 });
 
-it('ne modifie pas une partie V2 ni le flux de réaction Sur le ballon', () => {
+it('ne modifie pas une partie V2', () => {
   const origin = passFixture();
   origin.ruleset = 'season_2';
-  expect(start(origin, pass, samples())).toEqual({ status: 'unsupported' });
-  origin.ruleset = 'season_3';
-  origin.players[2].skills = ['on-the-ball'];
   expect(start(origin, pass, samples())).toEqual({ status: 'unsupported' });
 });
 
@@ -161,4 +158,88 @@ it('Pro consommé à l’activation ne peut pas être offert de nouveau au saut'
   if (done.status !== 'completed') throw Error(done.status);
   expect(done.state.players[0].usedRerollSkills).toEqual(['pro']);
   expect(done.journal.filter(entry => entry.kind === 'decision' && entry.spec.rule === 'pro-reroll')).toHaveLength(1);
+});
+
+
+function choose(result: ResolutionResult | { status: 'unsupported' }, coach: 'A' | 'B', optionId: string, rng = samples()) {
+  if (result.status !== 'waiting') throw Error(result.status);
+  return resumeProActionResolution(JSON.parse(JSON.stringify(result.replay)), coach, {
+    decisionId: result.decision.id, expectedRevision: result.revision, optionId,
+  }, rng);
+}
+
+it.each([false, true])('Sur le ballon (%s) appartient au défenseur, Pro au passeur, sans rejouer les dés', moveDefender => {
+  const origin = passFixture(['bone-head']);
+  origin.players[2].skills = ['on-the-ball', 'pro'];
+  const first = samples(.9);
+  const reaction = start(origin, pass, first);
+  if (reaction.status !== 'waiting') throw Error(reaction.status);
+  expect(reaction.decision).toMatchObject({ rule: 'on-the-ball-player', coach: 'B' });
+  expect(first).toHaveBeenCalledTimes(1);
+  expect(choose(reaction, 'A', 'decline-on-the-ball')).toMatchObject({ status: 'rejected', code: 'wrong-coach' });
+  const interceptor = origin.players[2].id;
+  let next = reaction;
+  if (moveDefender) {
+    const square = choose(reaction, 'B', 'on-the-ball:' + interceptor);
+    if (square.status !== 'waiting') throw Error(square.status);
+    expect(square.decision).toMatchObject({ rule: 'on-the-ball-square', coach: 'B' });
+    next = square;
+  }
+  const passDice = samples(0);
+  const pending = waiting(choose(next, 'B', moveDefender ? 'on-the-ball:19,10' : 'decline-on-the-ball', passDice));
+  expect(passDice).toHaveBeenCalledTimes(1);
+  expect(pending.state.players[0].hasBall).toBe(true);
+  if (moveDefender) expect(pending.state.players[2].pos).toEqual({x:19,y:10});
+  const done = completed(resume(pending, true, samples(.4,.9,.9)));
+  expect(done.state.players[1].hasBall).toBe(true);
+  expect(done.state.players[0].usedRerollSkills).toEqual(['pro']);
+  expect(done.state.players[2].usedRerollSkills).toBeUndefined();
+  expect(done.journal.flatMap(entry => entry.kind === 'die' ? [entry.spec.purpose] : [])).toEqual(['bone-head','pass','pro-check','pass','catch']);
+});
+
+it('reprend un journal pro-action-v1 déjà sauvegardé', () => {
+  const initial = waiting(start(passFixture(), pass, samples(0)));
+  const saved = {...initial.replay, engineVersion:'pro-action-v1'};
+  const done = completed(resumeProActionResolution(saved, 'A', {
+    decisionId: initial.decision.id, expectedRevision: initial.revision, optionId:'accept-reroll',
+  }, samples(.4,.9,.9)));
+  expect(done.state.players[1].hasBall).toBe(true);
+});
+
+it.each([
+  ['HYPNOTIC_GAZE','hypnotic-gaze','hypnotic-gaze'],
+  ['PROJECTILE_VOMIT','projectile-vomit','projectile-vomit'],
+  ['CHOMP','monstrous-mouth','chomp'],
+] as const)('Pro sur %s avant les conséquences', (type, skill, purpose) => {
+  const origin = fixture([skill]);
+  origin.players[2].pos = {x:7,y:5};
+  const command = {type, playerId:'A1', targetId:'B1'} as ProActionMove;
+  const pending = waiting(start(origin, command, samples(0)));
+  const done = completed(resume(pending, true, () => .9));
+  expect(done.state.players[0].usedRerollSkills).toEqual(['pro']);
+  expect(done.journal.flatMap(entry => entry.kind === 'die' ? [entry.spec.purpose] : []).slice(0,3)).toEqual([purpose,'pro-check',purpose]);
+});
+
+it('Pro sur Animosité à la remise, pas sur la réception du coéquipier', () => {
+  const origin = passFixture(['animosity-all']);
+  origin.players[1].pos = {x:7,y:5};
+  origin.players[1].skills = ['pro'];
+  const pending = waiting(start(origin, {type:'HANDOFF',playerId:'A1',targetId:'A2'}, samples(0)));
+  const done = completed(resume(pending, true, samples(.4,.9,.9)));
+  expect(done.state.players[1].hasBall).toBe(true);
+  expect(done.state.players[1].usedRerollSkills).toBeUndefined();
+  expect(done.state.players[0].usedRerollSkills).toEqual(['pro']);
+});
+
+it.each([false,true])('Lancer de coéquipier : Pro sur le jet du lanceur (Toujours affamé %s)', hungry => {
+  const origin = fixture(['throw-team-mate', ...(hungry ? ['always-hungry'] : [])]);
+  origin.players[1].skills = ['right-stuff','pro'];
+  origin.players[1].pos = {x:7,y:5};
+  const command = {type:'THROW_TEAM_MATE',playerId:'A1',thrownPlayerId:'A2',targetPos:{x:10,y:5}} as const;
+  const pending = waiting(start(origin,command,samples(0)));
+  const done = completed(resume(pending,true,hungry ? samples(.4,.9,.9,.3,.9) : samples(.4,.9,.3,.9)));
+  expect(done.state.players[0].usedRerollSkills).toEqual(['pro']);
+  expect(done.state.players[1].usedRerollSkills).toBeUndefined();
+  expect(done.journal.flatMap(entry=>entry.kind==='die'?[entry.spec.purpose]:[]).slice(0,3))
+    .toEqual([hungry?'always-hungry':'throw-team-mate','pro-check',hungry?'always-hungry':'throw-team-mate']);
 });
