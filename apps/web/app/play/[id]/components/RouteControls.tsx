@@ -1,3 +1,4 @@
+import { BlockForecast } from "./BlockForecast";
 import { routeSummary } from "../utils/route-summary";
 import type { useMovementPlanner } from "../hooks/useMovementPlanner";
 
@@ -50,6 +51,7 @@ export function RouteControls({
                   : "Blitz · Touche un adversaire distant pour préparer ton approche."}
               </p>
             )}
+            {plan.forecast && <BlockForecast info={plan.forecast} ruleset={plan.ruleset}/> }
             {plan.frenzyHint && (
               <p className="text-center text-sm text-amber-200">{plan.frenzyHint}</p>
             )}

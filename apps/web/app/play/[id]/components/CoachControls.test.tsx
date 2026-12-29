@@ -127,6 +127,7 @@ it.each(["BLOCK", "BLITZ", "PASS", "HANDOFF", "MOVE"] as const)(
         moves={moves}
         play={play}
         select={vi.fn()}
+        showBlockPreview
         busy={false}
       />,
     );
@@ -135,6 +136,10 @@ it.each(["BLOCK", "BLITZ", "PASS", "HANDOFF", "MOVE"] as const)(
       fireEvent.click(view.getByText("Déplacement · 12, 9"));
       expect(view.getByText(/Ramassage.*Esquive/)).toBeTruthy();
     } else fireEvent.click(view.getAllByTestId("action-" + type)[0]);
+    if (type === "BLOCK" || type === "BLITZ") {
+      expect(view.getByText("Cible seule au sol")).toBeTruthy();
+      expect(play).not.toHaveBeenCalled();
+    }
     fireEvent.click(view.getByText("Confirmer"));
     expect(play).toHaveBeenCalledTimes(1);
     expect(moves).toContain(play.mock.calls[0][0]);

@@ -1,4 +1,6 @@
 "use client";
+import { blockForecast } from "./utils/block-preview";
+import { BlockDialog } from "./components/BlockForecast";
 import { useMemo, useState, useRef, useCallback, useEffect } from "react";
 import {
   GameScoreboard,
@@ -353,7 +355,17 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
   };
 
   // Modifier onCellClick pour ignorer si dragging (déjà géré par drop)
-  function onCellClick(pos: Position) {
+  const [blockIntent, setBlockIntent] = useState<{ move: Extract<Move, { type: "BLOCK" }>; rev: number }>();
+  const candidate = blockIntent?.move;
+  const forecast = state && blockIntent && candidate && plan.showBlockPreview && isMyTurn && !moveSubmitting &&
+    revision(state) === blockIntent.rev && state.selectedPlayerId === candidate.playerId &&
+    legal.some(m => m.type === "BLOCK" && m.playerId === candidate.playerId && m.targetId === candidate.targetId)
+    ? blockForecast(state, candidate) : undefined;
+  useEffect(() => {
+    if (blockIntent && !forecast) setBlockIntent(undefined);
+  }, [blockIntent, forecast]);
+
+  function onCellClick(pos: Position, confirmed = false) {
     if (draggedPlayerId) return; // Ignorer clic si dragging en cours
     if (!state) return;
     const extState = state as ExtendedGameState;
@@ -463,6 +475,15 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
         return;
       }
 
+      if (!confirmed && plan.showBlockPreview && player && isActiveMatch &&
+          (currentAction === "BLOCK" || currentAction === "BLITZ" || state.declaredBlitzId === state.selectedPlayerId)) {
+        const move = legal.find((m): m is Extract<Move, {type:"BLOCK"}> =>
+          m.type === "BLOCK" && m.playerId === state.selectedPlayerId && m.targetId === player.id);
+        if (move && blockForecast(extState, move)) {
+          setBlockIntent({ move, rev: revision(extState) });
+          return;
+        }
+      }
       // Handle BLOCK action: clicking an opponent to initiate a block (S26.0r — extracted)
       if (
         handleBlockClick({
@@ -623,6 +644,9 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
 
   return (
     <ToastProvider>
+    {forecast && !decision && <BlockDialog info={forecast} ruleset={state.ruleset}
+      cancel={() => setBlockIntent(undefined)}
+      confirm={() => { setBlockIntent(undefined); onCellClick(forecast.target.pos, true); }} />}
     {decision && !motion && <div role="dialog" aria-label="Décision en cours" className="fixed inset-x-3 bottom-5 z-[9999] mx-auto max-h-[60dvh] overflow-y-auto max-w-lg rounded-xl border border-amber-400 bg-slate-950 p-5 text-white shadow-xl">
       <p className="text-sm text-amber-300">{decision.coach === "A" ? state.teamNames.teamA : state.teamNames.teamB} · {decision.coach === myTeamSide ? "À vous de choisir" : "En attente de l’autre coach"}</p>
       <h2 className="my-2 text-lg font-bold">{prompts[decision.rule] ?? decision.rule}</h2>

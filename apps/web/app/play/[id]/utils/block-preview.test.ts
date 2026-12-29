@@ -1,18 +1,29 @@
 import { expect, it } from "vitest";
 import type { ExtendedGameState, Move } from "@bb/game-engine";
-import { blockPreview } from "./block-preview";
+import { blockPreview, blockForecast } from "./block-preview";
 
 const player = (id: string, team: "A" | "B", x: number) => ({
-  id, team, pos: { x, y: 5 }, skills: [], st: 3, pm: 0, state: "active",
+  id,
+  team,
+  pos: { x, y: 5 },
+  skills: [],
+  st: 3,
+  pm: 0,
+  state: "active",
 });
 const a = player("a", "A", 5);
 const b = player("b", "B", 6);
 const board = (...players: (typeof a)[]) =>
-  ({ players, currentPlayer: "A" }) as unknown as ExtendedGameState;
+  ({
+    players: players.map((p) => ({ ...p })),
+    currentPlayer: "A",
+  }) as unknown as ExtendedGameState;
 const move = { type: "BLOCK", playerId: "a", targetId: "b" } as Move;
 
 it("shows one die without implying a choice", () => {
-  expect(blockPreview(board(a, b), move)).toBe("Force 3 (+0) contre 3 (+0) · 1 dé");
+  expect(blockPreview(board(a, b), move)).toBe(
+    "Force 3 (+0) contre 3 (+0) · 1 dé",
+  );
 });
 it("counts a stationary assist on either side", () => {
   expect(blockPreview(board(a, b, player("c", "A", 7)), move)).toContain(
@@ -26,4 +37,50 @@ it("ignores absent choices, missing targets and distant approaches", () => {
   expect(blockPreview(board(a, b))).toBeUndefined();
   expect(blockPreview(board(a), move)).toBeUndefined();
   expect(blockPreview(board(a, player("b", "B", 8)), move)).toBeUndefined();
+});
+
+it("accounts for the chooser and the two push faces", () => {
+  const ordinary = blockForecast(board(a, b), move)!;
+  expect(ordinary.success).toBeCloseTo(2 / 6);
+  expect(ordinary.risk).toBeCloseTo(2 / 6);
+  const own = blockForecast(board({ ...a, st: 4 }, b), move)!;
+  expect(own.success).toBeCloseTo(1 - (4 / 6) ** 2);
+  expect(own.risk).toBeCloseTo((2 / 6) ** 2);
+  const against = blockForecast(board(a, { ...b, st: 6 }), move)!;
+  expect(against.success).toBeCloseTo((2 / 6) ** 3);
+  expect(against.risk).toBeCloseTo(1 - (4 / 6) ** 3);
+});
+
+it("applies Block and Tackle against Dodge, and shows the right assistants", () => {
+  const state = board(a, b, player("helper", "A", 7));
+  state.players[0].skills = ["block"];
+  state.players[1].skills = ["dodge"];
+  const before = blockForecast(state, move)!;
+  expect(before.offensive.map((p) => p.id)).toEqual(["helper"]);
+  expect(before.success).toBeCloseTo(1 - (4 / 6) ** 2);
+  expect(before.risk).toBeCloseTo(1 / 36);
+  state.players[0].skills.push("tackle");
+  const after = blockForecast(state, move)!;
+  expect(after.tackle).toBe(true);
+  expect(after.success).toBeCloseTo(0.75);
+});
+
+it("projects Horns and defensive assists at contact without changing the route or board", () => {
+  const state = board(a, player("b", "B", 9), player("support", "B", 7));
+  state.players[0].skills = ["horns"];
+  const original = JSON.stringify(state);
+  const projected = blockForecast(state, move, { x: 8, y: 5 })!;
+  expect(projected.defensive.map((p) => p.id)).toEqual(["support"]);
+  expect(projected.attack).toBe(4);
+  expect(projected.defend).toBe(4);
+  expect(projected.summary).toContain("1 dé");
+  expect(JSON.stringify(state)).toBe(original);
+});
+
+it("weights Dauntless outcomes without rolling", () => {
+  const state = board(a, { ...b, st: 6 });
+  state.players[0].skills = ["dauntless"];
+  const info = blockForecast(state, move)!;
+  expect(info.dauntless?.chance).toBeCloseTo(4 / 6);
+  expect(info.success).toBeCloseTo(((4 / 6) * 2) / 6 + (2 / 6) * (2 / 6) ** 3);
 });

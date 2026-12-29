@@ -1,4 +1,5 @@
-import { blockPreview } from "../utils/block-preview";
+import { BlockForecast } from "./BlockForecast";
+import { blockForecast } from "../utils/block-preview";
 import {
   canPlayerContinueMoving,
   placePlayerInSetup,
@@ -99,7 +100,7 @@ export function CoachControls({
   const chosen = available.find(
     (m) => JSON.stringify(m) === JSON.stringify(choice),
   );
-  const preview = showBlockPreview && blockPreview(state, chosen);
+  const preview = showBlockPreview && blockForecast(state, chosen);
   const pickup =
     chosen?.type === "MOVE" &&
     state.ball?.x === chosen.to.x &&
@@ -196,13 +197,9 @@ export function CoachControls({
       </div>
       {chosen && (
         <div className="flex flex-wrap items-center gap-2 text-amber-200">
+          {preview && <BlockForecast info={preview} ruleset={state.ruleset}/>}
           <span>
             {describe(chosen)}
-            {preview && (
-              <span className="block text-sm text-slate-100" role="status">
-                {preview} · Estimation hors effets spéciaux
-              </span>
-            )}
             {pickup && " · Ramassage"}
             {zones > 0 && " · Zones de tacle adverses : " + zones}
             {chosen.type === "MOVE" && marked && " · Esquive possible"}
