@@ -1,4 +1,5 @@
 "use client";
+import { AwayReplay, type Recap } from "./AwayReplay";
 import type { RestoredRoute } from "../hooks/useMovementPlanner";
 import type { RouteMotion } from "../utils/route-motion";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -43,7 +44,9 @@ export function Scene({
   next,
   previous,
   exitReplay,
+  highlights,
 }: {
+  highlights?: React.ReactNode;
   chooseDie?: ChooseDie;
   busy?: boolean;
   step: Step;
@@ -93,6 +96,7 @@ export function Scene({
         <div className="text-xs font-bold uppercase tracking-widest text-amber-300">
           {exitReplay ? "Relecture" : "Journal"} · {index + 1} / {total}
         </div>
+        {highlights}
         <h2 className="mt-4 font-heading text-2xl font-bold">{step.title}</h2>
         <p className="break-words text-sm text-emerald-100">{step.actor}</p>
         <div className="flex flex-wrap justify-center gap-5 py-7">
@@ -191,6 +195,7 @@ export function RollTheatre({
   onSteps,
   onComplete,
   onRestore,
+  asyncReturn,
   onPortraits,
   state,
 }: {
@@ -200,6 +205,7 @@ export function RollTheatre({
   busy?: boolean;
   side: string | null;
   onPortraits?: (images: Record<string, string>) => void;
+  asyncReturn?: boolean;
   onRestore?: (route?: RestoredRoute) => void;
   onComplete?: (revision: number) => void;
   onSteps?: (steps: Step[]) => void;
@@ -212,10 +218,23 @@ export function RollTheatre({
   const [loadedRevision, setLoadedRevision] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [recap, setRecap] = useState<Recap>();
+  const lastVisit = useRef(0);
+  const [foreground, setForeground] = useState(true);
   const key = "arena-rolls:" + matchId + ":" + side;
   const revision = (state as ExtendedGameState & { commandRevision?: number })
     .commandRevision;
   useEffect(() => {
+    setRecap(undefined);
+    const visibility = () => {
+      if (!document.hidden) {
+        try { lastVisit.current = Number(localStorage.getItem(key + ":visible")); }
+        catch { lastVisit.current = 0; }
+      }
+      setForeground(!document.hidden);
+    };
+    visibility();
+    document.addEventListener("visibilitychange", visibility);
     setReplay(null);
     setSteps([]);
     setLoadedRevision(null);
@@ -224,13 +243,25 @@ export function RollTheatre({
     } catch {
       setCursor(null);
     }
+    return () => document.removeEventListener("visibilitychange", visibility);
   }, [key]);
   useEffect(() => {
     if (!side) return;
     let active = true;
-    apiRequest<{ restoredRoute?: Omit<RestoredRoute, "matchId">; portraits?: Record<string, string>; steps: Step[]; logTimes?: { id: string; timestamp: number }[] }>(`/match/${matchId}/sequence`)
+    let after = "";
+    const marker = key + ":visible";
+    if (foreground && asyncReturn && !motion) {
+      const seen = lastVisit.current;
+      if (revision !== undefined && seen < revision) after = "?after=" + seen;
+    }
+    apiRequest<{ recap?: Recap; restoredRoute?: Omit<RestoredRoute, "matchId">; portraits?: Record<string, string>; steps: Step[]; logTimes?: { id: string; timestamp: number }[] }>(`/match/${matchId}/sequence${after}`)
       .then((data) => {
         if (active) {
+          if (foreground && !document.hidden && revision !== undefined) {
+            if (after) lastVisit.current = revision;
+            if (data.recap?.frames.length && data.recap.revision === revision) setRecap(data.recap);
+            try { localStorage.setItem(marker, String(revision)); } catch { /* optional */ }
+          }
           onLogTimes?.(data.logTimes ?? []);
           onPortraits?.(data.portraits ?? {});
           onSteps?.(data.steps);
@@ -249,6 +280,8 @@ export function RollTheatre({
   }, [
     matchId,
     side,
+    foreground,
+    asyncReturn,
     revision,
     state.preMatch?.phase,
     state.preMatch?.kickoffStep,
@@ -291,8 +324,10 @@ export function RollTheatre({
       />
     );
   }
+  const highlights = asyncReturn && recap && recap.revision === revision && !motion
+    ? <AwayReplay key={revision} recap={recap} dismiss={() => setRecap(undefined)} /> : null;
   if (!step)
-    return steps.length ? (
+    return <div className="flex flex-col items-center gap-1">{highlights}{steps.length ? (
       <button
         data-rolls-complete={loadedRevision}
         className="block mx-auto py-2 text-sm font-bold text-slate-700"
@@ -300,9 +335,10 @@ export function RollTheatre({
       >
         Revoir les jets ({steps.length})
       </button>
-    ) : null;
+    ) : null}</div>;
   return (
     <Scene
+      highlights={highlights}
       key={step.id}
       busy={busy}
       chooseDie={loadedRevision === (revision ?? 0) && index === steps.length - 1 ? chooseDie : undefined}
