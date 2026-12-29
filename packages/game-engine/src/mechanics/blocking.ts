@@ -411,6 +411,7 @@ export function calculateOffensiveAssists(
   attacker: Player,
   target: Player,
   onAssist?: (player: Player) => void,
+  onMarked?: (player: Player) => void,
 ): number {
   let assists = 0;
 
@@ -442,7 +443,7 @@ export function calculateOffensiveAssists(
         if (!isMarkedByOtherThanTarget) {
           assists++;
           onAssist?.(teammate);
-        }
+        } else onMarked?.(teammate);
       }
     }
   }
@@ -462,6 +463,7 @@ export function calculateDefensiveAssists(
   attacker: Player,
   target: Player,
   onAssist?: (player: Player) => void,
+  onMarked?: (player: Player) => void,
 ): number {
   let assists = 0;
 
@@ -488,7 +490,7 @@ export function calculateDefensiveAssists(
         if (!isMarkedByOtherThanAttacker) {
           assists++;
           onAssist?.(teammate);
-        }
+        } else onMarked?.(teammate);
       }
     }
   }
@@ -1120,6 +1122,24 @@ function stripBallOnPushBack(
   return state;
 }
 
+export function standardPushDirections(
+  state: GameState, pusher: Player, target: Player, ancestors?: InteractiveChainPush['ancestors'],
+): Position[] {
+  const square = (dir: Position) => ({ x: target.pos.x + dir.x, y: target.pos.y + dir.y });
+  const directions = getPushDirections(pusher.pos, target.pos).filter(dir =>
+    !state.players.some(player => ancestors?.has(player.id) && samePos(player.pos, square(dir))),
+  );
+  if (!directions.length) return [];
+  const onPitch = (dir: Position) => inBounds(state, square(dir));
+  const playable = directions.filter(onPitch);
+  const free = playable.filter(dir => !isPositionOccupied(state, square(dir)));
+  const crowd = directions.find(dir => !onPitch(dir));
+  if (!free.length && crowd && (!isSeason2Rules(state.ruleset) || playable.length < 2)) {
+    return [crowd];
+  }
+  return free.length ? free : playable;
+}
+
 function chooseStandardPush(
   state: GameState,
   pusher: Player,
@@ -1127,19 +1147,8 @@ function chooseStandardPush(
   { attacker, block, choices, ancestors }: InteractiveChainPush,
   chained: boolean,
 ): { state: GameState; direction?: Position } {
-  const square = (dir: Position) => ({ x: target.pos.x + dir.x, y: target.pos.y + dir.y });
-  const directions = getPushDirections(pusher.pos, target.pos).filter(dir =>
-    !state.players.some(player => ancestors?.has(player.id) && samePos(player.pos, square(dir))),
-  );
-  if (!directions.length) return { state };
-  const onPitch = (dir: Position) => inBounds(state, square(dir));
-  const playable = directions.filter(onPitch);
-  const free = playable.filter(dir => !isPositionOccupied(state, square(dir)));
-  const crowd = directions.find(dir => !onPitch(dir));
-  if (!free.length && crowd && (!isSeason2Rules(state.ruleset) || playable.length < 2)) {
-    return { state, direction: crowd };
-  }
-  const availableDirections = free.length ? free : playable;
+  const availableDirections = standardPushDirections(state, pusher, target, ancestors);
+  if (!availableDirections.length) return { state };
   if (availableDirections.length === 1) return { state, direction: availableDirections[0] };
   const log = createLogEntry(
     'action', `${attacker.name} doit choisir la direction de poussée pour ${target.name}`,

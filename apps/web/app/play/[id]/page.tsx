@@ -849,6 +849,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
           <div className={state.preMatch?.phase === "setup" && myTeamSide === state.preMatch.currentCoach ? "hidden lg:block" : ""}>
           <RouteControls plan={plan} />
           <BoardSection
+            tactics={!decision && !motion && isMyTurn && plan.showBlockPreview ? forecast ?? plan.forecast : undefined}
             motion={motion}
             path={plan.route?.steps}
             portraits={portraits}

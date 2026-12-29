@@ -17,6 +17,8 @@ const board = (...players: (typeof a)[]) =>
   ({
     players: players.map((p) => ({ ...p })),
     currentPlayer: "A",
+    width: 26,
+    height: 15,
   }) as unknown as ExtendedGameState;
 const move = { type: "BLOCK", playerId: "a", targetId: "b" } as Move;
 
@@ -83,4 +85,30 @@ it("weights Dauntless outcomes without rolling", () => {
   const info = blockForecast(state, move)!;
   expect(info.dauntless?.chance).toBeCloseTo(4 / 6);
   expect(info.success).toBeCloseTo(((4 / 6) * 2) / 6 + (2 / 6) * (2 / 6) ** 3);
+});
+
+it("distinguishes marked helpers from active Guard", () => {
+  const helper = player("c", "A", 7),
+    marker = player("d", "B", 8);
+  const state = board(a, b, helper, marker);
+  expect(blockForecast(state, move)?.marked.map((p) => p.id)).toEqual(["c"]);
+  state.players[2].skills = ["guard"];
+  const info = blockForecast(state, move)!;
+  expect(info.marked).toEqual([]);
+  expect(info.offensive.map((p) => p.id)).toEqual(["c"]);
+  expect(info.pushes.map((p) => p.y).sort()).toEqual([4, 6]);
+});
+
+it("shows chain pushes only without free squares and flags a surf", () => {
+  const occupied = [4, 5, 6].map((y) => ({
+    ...player(String(y), "B", 7),
+    pos: { x: 7, y },
+  }));
+  const info = blockForecast(board(a, b, ...occupied), move)!;
+  expect(info.pushes).toHaveLength(3);
+  expect(info.pushes.every((p) => p.chain)).toBe(true);
+  expect(
+    blockForecast(board(player("a", "A", 24), player("b", "B", 25)), move)
+      ?.pushes,
+  ).toEqual([{ x: 26, y: 5, crowd: true, chain: false }]);
 });

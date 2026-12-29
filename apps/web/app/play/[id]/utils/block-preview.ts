@@ -1,4 +1,5 @@
 import {
+  standardPushDirections,
   calculateOffensiveAssists,
   calculateDefensiveAssists,
   calculateBlockDiceCount,
@@ -56,6 +57,7 @@ export function blockForecast(
   )
     return;
 
+  const marked: Player[] = [];
   const offensive: Player[] = [],
     defensive: Player[] = [];
   const fans =
@@ -64,11 +66,19 @@ export function blockForecast(
       ? 1
       : 0;
   const offense =
-    calculateOffensiveAssists(state, attacker, target, (p) =>
-      offensive.push(p),
+    calculateOffensiveAssists(
+      state,
+      attacker,
+      target,
+      (p) => offensive.push(p),
+      (p) => marked.push(p),
     ) + fans;
-  const defense = calculateDefensiveAssists(state, attacker, target, (p) =>
-    defensive.push(p),
+  const defense = calculateDefensiveAssists(
+    state,
+    attacker,
+    target,
+    (p) => defensive.push(p),
+    (p) => marked.push(p),
   );
   const bonus =
     move.type === "BLITZ"
@@ -121,6 +131,19 @@ export function blockForecast(
   const summary = `Force ${attacker.st} (+${offense}${bonus ? " " + (bonus > 0 ? "+" : "") + bonus : ""}) contre ${target.st} (+${defense}) · ${base.label}`;
   return {
     summary,
+    marked,
+    pushes: standardPushDirections(state, attacker, target).map((dir) => {
+      const x = target.pos.x + dir.x,
+        y = target.pos.y + dir.y;
+      return {
+        x,
+        y,
+        crowd: x < 0 || y < 0 || x >= state.width || y >= state.height,
+        chain: state.players.some(
+          (p) => p.pos.x === x && p.pos.y === y && x >= 0 && y >= 0,
+        ),
+      };
+    }),
     attacker,
     target,
     blitz,
