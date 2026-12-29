@@ -9,7 +9,7 @@ import { getSoundManager, type SoundEffect } from "./sound-manager";
  * Maps a game log entry to a sound effect based on its type and message content.
  * Returns null if no sound should play for this entry.
  */
-export function mapLogEntryToSound(entry: GameLogEntry): SoundEffect | null {
+export function mapLogEntryToSound(entry: Pick<GameLogEntry, "message" | "type">): SoundEffect | null {
   const msg = entry.message.toLowerCase();
 
   if (entry.type === "turnover") return "turnover";
@@ -66,15 +66,19 @@ export function mapLogEntryToSound(entry: GameLogEntry): SoundEffect | null {
 interface UseSoundEffectsOptions {
   state: ExtendedGameState | null;
   enabled?: boolean;
+  waitForResults?: boolean;
+  animatedMove?: boolean;
+  theatre?: boolean;
 }
 
 /**
  * Hook that watches gameLog changes and triggers corresponding sound effects.
  * Only plays sounds for NEW log entries added since the last render.
  */
-export function useSoundEffects({ state, enabled = true }: UseSoundEffectsOptions): void {
+export function useSoundEffects({ state, enabled = true, waitForResults, animatedMove, theatre }: UseSoundEffectsOptions): void {
   const lastLog = useRef<GameLogEntry[]>([]);
   const prevIsTurnover = useRef<boolean>(false);
+  const heardSteps = useRef(false);
   const initialized = useRef(false);
 
   useEffect(() => {
@@ -90,6 +94,8 @@ export function useSoundEffects({ state, enabled = true }: UseSoundEffectsOption
       return;
     }
 
+    if (animatedMove) heardSteps.current = true;
+    if (waitForResults) return;
     const sm = getSoundManager();
 
     // Process only new log entries
@@ -131,6 +137,7 @@ export function useSoundEffects({ state, enabled = true }: UseSoundEffectsOption
       let bestPriority = turnover ? priority.turnover : -1;
       for (const entry of newEntries) {
         const sound = mapLogEntryToSound(entry);
+        if ((theatre && sound === "dice-roll") || (heardSteps.current && sound === "step")) continue;
         if (sound && (priority[sound] ?? 0) > bestPriority) {
           bestSound = sound;
           bestPriority = priority[sound] ?? 0;
@@ -142,7 +149,8 @@ export function useSoundEffects({ state, enabled = true }: UseSoundEffectsOption
       }
     }
 
+    heardSteps.current = false;
     lastLog.current = currentLog;
     prevIsTurnover.current = !!state.isTurnover;
-  }, [state, enabled]);
+  }, [state, enabled, waitForResults, animatedMove, theatre]);
 }

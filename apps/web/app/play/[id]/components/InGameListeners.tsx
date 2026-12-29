@@ -14,7 +14,6 @@
  */
 
 import { useState, useCallback, useEffect, useRef } from "react";
-import { type ExtendedGameState } from "@bb/game-engine";
 import { useTurnNotification } from "../hooks/useTurnNotification";
 import { useSoundEffects } from "../hooks/useSoundEffects";
 import { getSoundManager } from "../hooks/sound-manager";
@@ -32,12 +31,10 @@ export function TurnNotificationListener({
   return null;
 }
 
-interface SoundEffectsListenerProps {
-  state: ExtendedGameState | null;
-}
+type SoundEffectsListenerProps = Parameters<typeof useSoundEffects>[0];
 
-export function SoundEffectsListener({ state }: SoundEffectsListenerProps) {
-  useSoundEffects({ state });
+export function SoundEffectsListener(options: SoundEffectsListenerProps) {
+  useSoundEffects(options);
   return null;
 }
 

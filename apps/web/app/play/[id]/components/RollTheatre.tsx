@@ -1,4 +1,5 @@
 "use client";
+import { playCue, ROLL_MS } from "./match-timeline";
 import { AwayReplay, type Recap } from "./AwayReplay";
 import type { RestoredRoute } from "../hooks/useMovementPlanner";
 import type { RouteMotion } from "../utils/route-motion";
@@ -8,16 +9,12 @@ import {
   blockResultNameFr,
   type ExtendedGameState,
 } from "@bb/game-engine";
-import {
-  getDiceSkin,
-  OUTCOME_BY_BLOCK_RESULT,
-  SkinnedBlockFace,
-  SkinnedNumberFace,
-  SkinnedPipFace,
-} from "@bb/ui";
+import { TimelineDie } from "./TimelineDie";
 import { apiRequest } from "../../../lib/api-client";
 
 export interface Step {
+  commandRevision?: number;
+  consequence?: boolean;
   movementRevision?: number;
   playerId?: string;
   rollIds?: string[];
@@ -45,7 +42,9 @@ export function Scene({
   previous,
   exitReplay,
   highlights,
+  soundPack,
 }: {
+  soundPack?: ExtendedGameState["soundPack"];
   highlights?: React.ReactNode;
   chooseDie?: ChooseDie;
   busy?: boolean;
@@ -60,16 +59,21 @@ export function Scene({
   const choosing = choices.some(Boolean);
   const [settled, setSettled] = useState(false);
   const [frame, setFrame] = useState(0);
+  const sounded = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const node = dialog.current;
     if (node && !node.open) {
       try { node.showModal(); } catch { node.setAttribute("open", ""); }
     }
+    if (step.dice.length && !sounded.current) {
+      sounded.current = true;
+      playCue("dice-roll", soundPack);
+    }
     const animation = setInterval(() => setFrame(f => f + 1), 90);
     const timer = setTimeout(
       () => { setSettled(true); clearInterval(animation); },
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 0 : 850,
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 0 : ROLL_MS,
     );
     return () => {
       clearTimeout(timer);
@@ -80,7 +84,7 @@ export function Scene({
       }
     };
   }, []);
-  const skin = getDiceSkin(step.skin);
+
   const face = step.block
     ? BLOCK_DIE_FACES[(step.dice[0]?.value ?? 0) - 1]
     : undefined;
@@ -114,25 +118,9 @@ export function Scene({
             </div>
           ) : null}
           {step.dice.map(({ value, sides }, i) => {
-            const displayValue = settled ? value : ((frame + i * 2) % Math.max(1, sides)) + 1;
-            const displayFace = face ? BLOCK_DIE_FACES[displayValue - 1] : undefined;
-            const props = {
-              skin,
-              label: settled ? `D${sides} · ${value}` : `D${sides} en mouvement`,
-              style: { width: 74, height: 74 },
-            };
             const content = (
               <span className="arena-die block">
-                {displayFace ? (
-                  <SkinnedBlockFace
-                    {...props}
-                    outcome={OUTCOME_BY_BLOCK_RESULT[displayFace]}
-                  />
-                ) : sides === 6 ? (
-                  <SkinnedPipFace {...props} value={displayValue} />
-                ) : (
-                  <SkinnedNumberFace {...props} value={displayValue} sides={sides} />
-                )}
+                <TimelineDie step={step} index={i} tick={frame} settled={settled} size={74} />
                 <span className="mt-2 block text-xs text-slate-300">
                   {face ? "Blocage" : sides === 8 && step.title === "Déviation" ? "D8 · direction" : "D" + sides}
                 </span>
@@ -314,6 +302,7 @@ export function RollTheatre({
   if (!step && replay !== null && steps[replay]) {
     return (
       <Scene
+        soundPack={state.soundPack}
         key={"review-" + steps[replay].id}
         step={steps[replay]}
         index={replay}
@@ -325,7 +314,7 @@ export function RollTheatre({
     );
   }
   const highlights = asyncReturn && recap && recap.revision === revision && !motion
-    ? <AwayReplay state={state} key={revision} recap={recap} dismiss={() => setRecap(undefined)} /> : null;
+    ? <AwayReplay steps={steps} state={state} key={revision} recap={recap} dismiss={() => setRecap(undefined)} /> : null;
   if (!step)
     return <div className="flex flex-col items-center gap-1">{highlights}{steps.length ? (
       <button
@@ -338,6 +327,7 @@ export function RollTheatre({
     ) : null}</div>;
   return (
     <Scene
+      soundPack={state.soundPack}
       highlights={highlights}
       key={step.id}
       busy={busy}

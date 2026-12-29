@@ -2,6 +2,8 @@ import type { Position } from "@bb/game-engine";
 
 type Piece = Position & { id: string; n: number; team: string; down: boolean; carrier: boolean; stunned?: boolean; pm?: number };
 type Frame = {
+  commandRevision?: number;
+  noteTypes?: import("@bb/game-engine").GameLogEntry["type"][];
   label: string;
   notes: string[];
   players: Piece[];
@@ -19,14 +21,14 @@ function blend(a: Position, b: Position, t: number) {
 }
 
 // Sample absolute time so pause, seek and speed changes never apply a move twice.
-export function replayPose(from: Frame, to: Frame, t: number) {
+export function replayPose(from: Frame, to: Frame, t: number, arrival?: number) {
   const old = new Map(from.players.map(p => [p.id, p]));
   const attacker = old.get(to.contact?.attacker ?? "");
   const target = old.get(to.contact?.target ?? "");
   const impact = attacker && target && Math.max(Math.abs(attacker.x-target.x), Math.abs(attacker.y-target.y)) === 1
     ? target : undefined;
   const pulse = impact && t > .18 && t < .55 ? Math.sin(Math.PI * (t - .18) / .37) : 0;
-  const progress = impact ? ease((t - .29) / .5) : ease(t / .78);
+  const progress = impact ? ease((t - .29) / .5) : ease(arrival ?? t / .78);
   const fall: Record<string, number> = {};
   const before = from.players.find(p => p.carrier);
   const after = to.players.find(p => p.carrier);
