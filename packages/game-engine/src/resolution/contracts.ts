@@ -5,7 +5,7 @@ import type { GameFormat } from '../rosters/formats';
 export const REPLAY_SCHEMA = 1;
 
 // Responses use the separate DecisionAnswer contract.
-export type ResolutionMove = Extract<Move, { type: 'MOVE' | 'BLOCK' | 'DECLARE_MOVE' | 'STAND_UP' | 'LEAP' | 'PASS' }>;
+export type ResolutionMove = Extract<Move, { type: 'MOVE' | 'BLOCK' | 'DECLARE_MOVE' | 'STAND_UP' | 'LEAP' | 'PASS' | 'HANDOFF' | 'HYPNOTIC_GAZE' | 'PROJECTILE_VOMIT' | 'CHOMP' | 'THROW_TEAM_MATE' }>;
 
 export type DecisionOption = { id: string } & (
   | { kind: 'accept' }
@@ -153,4 +153,5 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 export function isPosition(value: unknown): value is Position {
   return isRecord(value) && Number.isSafeInteger(value.x) && Number.isSafeInteger(value.y);
 }
+
 

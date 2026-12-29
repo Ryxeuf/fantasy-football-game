@@ -773,7 +773,9 @@ export function checkAlwaysHungry(
   }
 
   // Roll D6: succeed on 2+
-  const hungerRoll = rollDie(rng, 6, 'always-hungry', thrower.id);
+  const attempted = rollActivationWithPro(state, thrower, rng, 'always-hungry', 2);
+  state = attempted.state;
+  const hungerRoll = attempted.roll;
   const success = hungerRoll >= 2;
 
   const rollLog = createLogEntry(
@@ -1118,4 +1120,5 @@ export function logInstablePrevention(
     gameLog: [...state.gameLog, entry],
   };
 }
+
 

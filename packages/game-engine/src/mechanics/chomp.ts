@@ -15,6 +15,7 @@
 import type { GameState, Move, Player, RNG } from '../core/types';
 import { isSeason2Rules } from '../core/ruleset';
 import { hasSkill } from '../skills/skill-effects';
+import { rollActivationWithPro } from '../skills/action-pro';
 import { rollD6 } from '../utils/dice';
 import { createLogEntry } from '../utils/logging';
 import { getAdjacentOpponents } from './movement';
@@ -88,7 +89,11 @@ export function executeChomp(
   target: Player,
   rng: RNG,
 ): GameState {
-  const roll = rollD6(rng);
+  const attempted = rng.chooseActionReroll
+    ? rollActivationWithPro(state, chomper, rng, 'chomp', CHOMP_TARGET)
+    : { state: state, roll: rollD6(rng) };
+  state = attempted.state;
+  const roll = attempted.roll;
   const success = roll >= CHOMP_TARGET;
   const log = createLogEntry(
     'dice',
@@ -126,3 +131,4 @@ export function clearExpiredChomps(state: GameState): GameState {
   });
   return changed ? { ...state, players } : state;
 }
+

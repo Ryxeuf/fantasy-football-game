@@ -49,7 +49,7 @@ export function resolveAsync(
         throw new Error("Décision périmée ou choix invalide.");
       }
       const token = { decisionId: pending.id, expectedRevision };
-      if (replay.engineVersion === PRO_ACTION_VERSION)
+      if (replay.engineVersion === PRO_ACTION_VERSION || replay.engineVersion === "pro-action-v1")
         return resumeProActionResolution(replay, actor, { ...token, optionId: answer.optionId }, rng);
       if (replay.command.type === "MOVE") {
         return resumeDodgeResolution(
@@ -125,4 +125,5 @@ export function finishTurnover(state: ExtendedGameState, rng: Input[2]) {
   if (moves.length !== 1 || moves[0].type !== "END_TURN") return state;
   return applyMove(state, { type: "END_TURN" }, rng) as ExtendedGameState;
 }
+
 

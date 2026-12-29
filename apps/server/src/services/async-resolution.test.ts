@@ -186,3 +186,34 @@ it("Pro V3 : une activation en attente est reprise par le serveur sans rejouer l
   expect(rng).toHaveBeenCalledTimes(3);
   expect((done.state as any).asyncDecision).toBeUndefined();
 });
+
+
+it("Pro V3 : Sur le ballon transmet la décision au défenseur puis la rend au passeur", () => {
+  const origin = setup() as ExtendedGameState;
+  origin.ruleset = "season_3";
+  origin.players = [
+    { ...origin.players[0], skills: ["pro"], pos: { x: 6, y: 5 }, pa: 3, hasBall: true },
+    { ...origin.players[1], skills: [], pos: { x: 10, y: 5 }, ag: 3 },
+    { ...origin.players[2], skills: ["on-the-ball"], pos: { x: 20, y: 10 } },
+  ];
+  origin.ball = origin.players[0].pos;
+  const rng = vi.fn().mockReturnValueOnce(0).mockReturnValueOnce(.4).mockReturnValueOnce(.9).mockReturnValueOnce(.9);
+  const started = resolveAsync(origin, { type: "PASS", playerId: origin.players[0].id, targetId: origin.players[1].id }, "A", rng, 1, 1, null);
+  const saved = JSON.parse(JSON.stringify(started));
+  expect(actingCoach(saved.state)).toBe("B");
+  expect(rng).not.toHaveBeenCalled();
+  const reply = (step: any, coach: "A"|"B", optionId: string) => {
+    const replay = step.metadata.resolutionReplay;
+    return resolveAsync(step.state, {type:"ANSWER_DECISION",decisionId:step.state.asyncDecision.id,optionId} as unknown as Move,
+      coach, rng, replay.revision,replay.revision,replay);
+  };
+  expect(() => reply(saved, "A", "decline-on-the-ball")).toThrow();
+  const pending = JSON.parse(JSON.stringify(reply(saved, "B", "decline-on-the-ball")));
+  expect(actingCoach(pending.state)).toBe("A");
+  expect(pending.state.asyncDecision.rule).toBe("pro-reroll");
+  expect(rng).toHaveBeenCalledTimes(1);
+  const done = reply(pending, "A", "accept-reroll");
+  expect(done.state.players[1].hasBall).toBe(true);
+  expect(done.state.players[0].usedRerollSkills).toEqual(["pro"]);
+  expect(rng).toHaveBeenCalledTimes(4);
+});

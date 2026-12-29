@@ -385,3 +385,23 @@ it('Pro sur Répulsion avant les dés du blocage', () => {
   expect(next.state.players[0].usedRerollSkills).toEqual(['pro']);
   expect(diePurposes(next.replay.journal)).toEqual(['foul-appearance', 'pro-check', 'foul-appearance', 'block', 'block']);
 });
+
+it.each([false,true])('Frénésie : le second blocage ne propose Pro que si non consommé (%s)', useFirst => {
+  const state = origin([], { x: 15, y: 7 }, false);
+  state.ruleset = 'season_3';
+  state.players[0].skills = ['pro', 'frenzy'];
+  const choice = wait(startBlockInjuryResolution(request(state), 'A', rng(.35)), 'block-skill-reroll', 'A');
+  const push = wait(answer(choice, useFirst ? 'pro/0/PUSH_BACK' : 'keep-block/PUSH_BACK',
+    useFirst ? rng(.4,.35) : rng()), 'push-direction', 'A');
+  const next = answer(push, 'push:1,0', rng(.35));
+  if (useFirst) {
+    const secondPush = wait(next,'push-direction','A');
+    expect(secondPush.state.players[0].usedRerollSkills).toEqual(['pro']);
+    expect(diePurposes(secondPush.replay.journal)).toEqual(['block','pro-check','block-reroll','block']);
+  } else {
+    const optional = wait(next,'block-skill-reroll','A');
+    const secondPush = wait(answer(optional,'pro/0/PUSH_BACK',rng(.4,.35)),'push-direction','A');
+    expect(secondPush.state.players[0].usedRerollSkills).toEqual(['pro']);
+    expect(diePurposes(secondPush.replay.journal)).toEqual(['block','block','pro-check','block-reroll']);
+  }
+});
