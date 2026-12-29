@@ -2587,6 +2587,8 @@ model Badge {
   archived    Boolean     @default(false)
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
+  ruleDefinition String?
+  ruleEnabled    Boolean     @default(false)
   awards      UserBadge[]
 }
 
@@ -2601,6 +2603,7 @@ model UserBadge {
   awardedById String?
   reason      String?
   expiresAt   DateTime?
+  revokedAt   DateTime?
 
   @@unique([userId, badgeId])
   @@index([badgeId])

@@ -11,7 +11,7 @@ describe("public badges", () => {
     expect(await listPublicCoachBadges("coach-1", now)).toEqual([{ ...badge, awardedAt: now.toISOString() }]);
     expect(prisma.userBadge.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: {
-        userId: "coach-1", user: { valid: true, privateProfile: false, deletedAt: null },
+        userId: "coach-1", revokedAt: null, user: { valid: true, privateProfile: false, deletedAt: null },
         badge: { isPublic: true, archived: false },
         OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
       },

@@ -2321,3 +2321,16 @@ if (!inTestNflFantasyCronEnv && nflFantasyCronTickMs > 0) {
     },
   );
 }
+
+// BADGE-03 — balayage borné des coachs, sans effet de bord sur les lectures publiques.
+const badgeRuleTickMs = Number(process.env.BADGE_RULE_TICK_MS ?? 60000);
+if (process.env.NODE_ENV !== "test" && process.env.TEST_SQLITE !== "1" &&
+    Number.isFinite(badgeRuleTickMs) && badgeRuleTickMs > 0) {
+  void import("./services/badge-rules").then(({ sweepAutomaticBadges }) => {
+    const tick = runOnceAtATime("badge-rules", async () => {
+      try { await sweepAutomaticBadges(); }
+      catch (e) { serverLog.error("[badge-rules] sweep failed", e); }
+    });
+    setInterval(() => void tick(), badgeRuleTickMs).unref();
+  });
+}

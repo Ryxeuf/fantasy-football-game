@@ -14,6 +14,7 @@ export async function listPublicCoachBadges(userId: string, now = new Date()): P
   const rows = await prisma.userBadge.findMany({
     where: {
       userId,
+      revokedAt: null,
       user: { valid: true, privateProfile: false, deletedAt: null },
       badge: { isPublic: true, archived: false },
       OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],

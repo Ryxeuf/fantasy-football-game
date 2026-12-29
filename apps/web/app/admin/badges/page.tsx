@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { API_BASE } from "../../auth-client";
+import BadgeRuleEditor from "./BadgeRuleEditor";
 
 type BadgeInput = {
   slug: string; title: string; description: string; icon: string; color: string;
   category: string; sortOrder: number; isPublic: boolean; archived: boolean;
 };
-type Badge = BadgeInput & { id: string; _count?: { awards: number } };
-type Award = { id: string; badgeId: string; badge: Badge; awardedAt: string; reason: string | null; expiresAt: string | null };
+type Badge = BadgeInput & { id: string; ruleDefinition?: string | null; ruleEnabled?: boolean; _count?: { awards: number } };
+type Award = { id: string; badgeId: string; badge: Badge; awardedAt: string; source?: string; reason: string | null; expiresAt: string | null };
 type Coach = { id: string; coachName: string };
 type CoachDetail = { user: Coach; awards: Award[] };
 const EMPTY: BadgeInput = { slug: "", title: "", description: "", icon: "🏅", color: "#C89B3C", category: "community", sortOrder: 0, isPublic: true, archived: false };
@@ -130,7 +131,7 @@ export default function AdminBadgesPage() {
               <div className="min-w-0">
                 <span style={{ borderColor: b.color }} className="inline-block border-2 rounded-full p-1 mr-2">{b.icon}</span>
                 <strong>{b.title}</strong>
-                <p className="text-sm break-words">{b.slug} · {b._count?.awards ?? 0} attribution(s){b.archived ? " · Archivé" : ""}{!b.isPublic ? " · Privé" : ""}</p>
+                <p className="text-sm break-words">{b.slug} · {b._count?.awards ?? 0} attribution(s){b.archived ? " · Archivé" : ""}{!b.isPublic ? " · Privé" : ""}{b.ruleEnabled ? " · Règle active" : ""}</p>
               </div>
               <button type="button" className={secondary} disabled={disabled} onClick={() => edit(b)}>Modifier</button>
             </div>
@@ -158,6 +159,7 @@ export default function AdminBadgesPage() {
           </form>
         </section>
       </div>
+      <BadgeRuleEditor badges={badges} request={request} refresh={refresh} disabled={disabled}/>
       <section className="rounded border p-4 space-y-3">
         <h2 className="text-lg font-bold">Attribution manuelle</h2>
         <form className="flex flex-wrap gap-2" onSubmit={find}>
@@ -169,7 +171,7 @@ export default function AdminBadgesPage() {
           <h3 className="font-semibold">{detail.user.coachName}</h3>
           {detail.awards.length === 0 && <p>Aucun badge attribué.</p>}
           {detail.awards.map(a => <div key={a.id} className="flex justify-between gap-2 border-b py-2">
-            <div><p>{a.badge.icon} <strong>{a.badge.title}</strong></p><p className="text-sm">Attribué le {new Date(a.awardedAt).toLocaleDateString("fr-FR")}{a.expiresAt ? " · Expiration " + new Date(a.expiresAt).toLocaleDateString("fr-FR") : " · Permanent"}{a.badge.archived ? " · Archivé" : ""}</p>{a.reason && <p className="text-sm">{a.reason}</p>}</div>
+            <div><p>{a.badge.icon} <strong>{a.badge.title}</strong></p><p className="text-sm">{a.source === "rule" ? "Automatique" : "Manuel"} · Attribué le {new Date(a.awardedAt).toLocaleDateString("fr-FR")}{a.expiresAt ? " · Expiration " + new Date(a.expiresAt).toLocaleDateString("fr-FR") : " · Permanent"}{a.badge.archived ? " · Archivé" : ""}</p>{a.reason && <p className="text-sm">{a.reason}</p>}</div>
             <button className={secondary} disabled={disabled} onClick={() => revoke(a)}>Retirer</button>
           </div>)}
           <form onSubmit={grant} className="space-y-2">
