@@ -1,3 +1,10 @@
+## [1.276.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.275.0...v1.276.0) (2026-12-29)
+
+
+### ✨ Features
+
+* **badges:** BADGE-03 — règles d’attribution automatiques ([#1168](https://github.com/Ryxeuf/fantasy-football-game/issues/1168)) ([09dc25a](https://github.com/Ryxeuf/fantasy-football-game/commit/09dc25a31873c864fd4276c87253e718d3c14479))
+
 ## [1.275.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.274.0...v1.275.0) (2026-12-29)
 
 
