@@ -60,7 +60,7 @@ vi.mock("@bb/game-engine", () => ({
   makeRNG: vi.fn(),
   applyMove: mocks.apply,
   getLegalMoves: mocks.legal,
-  PRO_ACTION_VERSION: "pro-action-v2",
+  PRO_ACTION_VERSION: "pro-action-v3",
   isProActionMove: (move: { type: string }) => ["DECLARE_MOVE", "STAND_UP", "MOVE", "LEAP", "PASS", "HANDOFF", "HYPNOTIC_GAZE", "PROJECTILE_VOMIT", "CHOMP", "THROW_TEAM_MATE"].includes(move.type),
   startProActionResolution: mocks.proStart,
   resumeProActionResolution: mocks.proResume,
@@ -273,7 +273,7 @@ describe("GAME-01 — commandes asynchrones", () => {
     expect(mocks.apply).not.toHaveBeenCalled();
   });
 
-  it.each(["pro-action-v1", "pro-action-v2"])("reprend une activation Pro sans basculer dans le moteur historique (%s)", async (engineVersion) => {
+  it.each(["pro-action-v1", "pro-action-v2", "pro-action-v3"])("reprend une activation Pro sans basculer dans le moteur historique (%s)", async (engineVersion) => {
     const activation = { type: "DECLARE_MOVE", playerId: "p" } as const;
     const decision = { id: "pro", coach: "A", rule: "pro-reroll", options: [{ id: "accept-reroll" }] };
     const replay = { engineVersion, revision: 1, command: activation, journal: [{ kind: "die", value: 1 }] };

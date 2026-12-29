@@ -208,7 +208,7 @@ export function executeThrowTeamMate(
   // --- Jet de passe ---
   const throwModifiers = calculateThrowModifiers(newState, thrower, thrown, targetPos);
   const first = performThrowRoll(thrower, rng, throwModifiers);
-  const attempt = first.success ? { state: newState, result: first } :
+  const attempt = first.success && !rng.optionalSpecialPro ? { state: newState, result: first } :
     tryActionPro(newState, thrower, rng, 'throw-team-mate', first, first.diceRoll, first.targetNumber,
       () => performThrowRoll(thrower, rng, throwModifiers));
   newState = attempt.state;

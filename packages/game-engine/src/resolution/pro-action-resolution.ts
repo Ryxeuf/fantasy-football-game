@@ -11,8 +11,9 @@ import { isRecord, ResolutionIntegrityError, type DecisionOption, type Resolutio
 import { createReplayDice } from './replay-dice';
 
 const LEGACY_PRO_ACTION_VERSION = 'pro-action-v1';
-export const PRO_ACTION_VERSION = 'pro-action-v2';
-type ProActionVersion = typeof LEGACY_PRO_ACTION_VERSION | typeof PRO_ACTION_VERSION;
+const PREVIOUS_PRO_ACTION_VERSION = 'pro-action-v2';
+export const PRO_ACTION_VERSION = 'pro-action-v3';
+type ProActionVersion = typeof LEGACY_PRO_ACTION_VERSION | typeof PREVIOUS_PRO_ACTION_VERSION | typeof PRO_ACTION_VERSION;
 export type ProActionMove = Extract<Move, { type: 'DECLARE_MOVE' | 'STAND_UP' | 'MOVE' | 'LEAP' | 'PASS' | 'HANDOFF' | 'HYPNOTIC_GAZE' | 'PROJECTILE_VOMIT' | 'CHOMP' | 'THROW_TEAM_MATE' }>;
 export type ProActionStart = Omit<ResolutionStart, 'command'> & { command: ProActionMove };
 
@@ -27,11 +28,11 @@ function eligible(state: GameState, command: ProActionMove, version: ProActionVe
   const player = state.players.find(p => p.id === command.playerId);
   if (!player || state.ruleset === 'season_2' || !hasSkill(player, 'pro') ||
       player.team !== state.currentPlayer || state.pendingFrenzyBlock || state.pendingMultipleBlock) return false;
-  if (command.type === 'PASS') return version === PRO_ACTION_VERSION ||
+  if (command.type === 'PASS') return version !== LEGACY_PRO_ACTION_VERSION ||
     getOnTheBallReactivePlayers(state, player.team).length === 0;
   if (command.type === 'HANDOFF' || command.type === 'HYPNOTIC_GAZE' ||
       command.type === 'PROJECTILE_VOMIT' || command.type === 'CHOMP' ||
-      command.type === 'THROW_TEAM_MATE') return version === PRO_ACTION_VERSION;
+      command.type === 'THROW_TEAM_MATE') return version !== LEGACY_PRO_ACTION_VERSION;
   return command.type === 'LEAP' || needsActivationRoll(state, player);
 }
 
@@ -101,8 +102,9 @@ function runner(rng: RNG, version: ProActionVersion): ResolutionRunner {
       if (!isProActionMove(command)) throw new ResolutionIntegrityError('invalid-context', 'Expected a Pro action');
       const dice = createReplayDice(context, [command.playerId, command.type]);
       bindActionRerolls(context, dice, command.playerId);
+      dice.optionalSpecialPro = version === PRO_ACTION_VERSION;
       context.state = applyMove(context.state, command, dice);
-      if (version === PRO_ACTION_VERSION && command.type === 'PASS') resolvePassReaction(context, dice);
+      if (version !== LEGACY_PRO_ACTION_VERSION && command.type === 'PASS') resolvePassReaction(context, dice);
       // A successful activation or leap may lead to a distinct movement or
       // pickup roll. Keep subsequent choices in the same journal.
       let index = 0;
@@ -133,7 +135,9 @@ export function startProActionResolution(start: ProActionStart, actor: TeamId, r
 
 export function resumeProActionResolution(saved: unknown, actor: TeamId, answer: unknown, rng: RNG): ResolutionResult {
   const version = isRecord(saved) && saved.engineVersion === LEGACY_PRO_ACTION_VERSION
-    ? LEGACY_PRO_ACTION_VERSION : PRO_ACTION_VERSION;
+    ? LEGACY_PRO_ACTION_VERSION
+    : isRecord(saved) && saved.engineVersion === PREVIOUS_PRO_ACTION_VERSION
+      ? PREVIOUS_PRO_ACTION_VERSION : PRO_ACTION_VERSION;
   return resumeResolution(saved, actor, answer, runner(rng, version));
 }
 

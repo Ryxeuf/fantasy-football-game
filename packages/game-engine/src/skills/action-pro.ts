@@ -34,10 +34,10 @@ export function tryActionPro<T>(
 }
 
 export function rollActivationWithPro(
-  state: GameState, player: Player, rng: RNG, purpose: string, target: number,
+  state: GameState, player: Player, rng: RNG, purpose: string, target: number, optionalSuccess = false,
 ): { state: GameState; roll: number } {
   const roll = rollDie(rng, 6, purpose, player.id);
-  if (roll >= target) return { state, roll };
+  if (roll >= target && !(optionalSuccess && rng.optionalSpecialPro)) return { state, roll };
   const result = tryActionPro(state, player, rng, purpose, roll, roll, target,
     () => rollDie(rng, 6, purpose, player.id));
   return { state: result.state, roll: result.result };

@@ -90,7 +90,7 @@ export function executeChomp(
   rng: RNG,
 ): GameState {
   const attempted = rng.chooseActionReroll
-    ? rollActivationWithPro(state, chomper, rng, 'chomp', CHOMP_TARGET)
+    ? rollActivationWithPro(state, chomper, rng, 'chomp', CHOMP_TARGET, true)
     : { state: state, roll: rollD6(rng) };
   state = attempted.state;
   const roll = attempted.roll;
