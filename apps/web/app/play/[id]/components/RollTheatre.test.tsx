@@ -21,7 +21,10 @@ it("choisit le deuxième dé du jet même si les faces sont identiques", async (
 });
 
 vi.mock("../../../lib/api-client", () => ({
-  apiRequest: async () => ({
+  apiRequest: async (url: string) => ({
+    recap: url === "/match/away/sequence?after=7"
+      ? { revision: 10, frames: [{ label: "Blocage", players: [], notes: [] }] }
+      : undefined,
     steps: ["first", "last"].map((id) => ({
       id, title: id, actor: "Coach", skin: "nuffle", result: "OK",
       movementRevision: id === "first" ? 11 : 12,
@@ -90,5 +93,27 @@ it("attend le serveur puis présente chaque jet sur la bonne case avant de repar
     view.unmount();
     localStorage.removeItem("arena-rolls:walk:A");
     vi.unstubAllGlobals();
+  }
+});
+
+it("offers the missed actions once when returning to an async turn", async () => {
+  const key = "arena-rolls:away:A";
+  localStorage.setItem(key, "last");
+  localStorage.setItem(key + ":visible", "7");
+  const props = { matchId: "away", side: "A" as const, asyncReturn: true,
+    state: { commandRevision: 10 } as unknown as import("@bb/game-engine").ExtendedGameState };
+  const view = render(<RollTheatre {...props} />);
+  try {
+    expect(await within(view.container).findByText("Revoir les actions adverses")).toBeTruthy();
+    expect(localStorage.getItem(key)).toBe("last");
+    expect(localStorage.getItem(key + ":visible")).toBe("10");
+    view.unmount();
+    const next = render(<RollTheatre {...props} />);
+    await within(next.container).findByText(/Revoir les jets/);
+    expect(within(next.container).queryByText("Revoir les actions adverses")).toBeNull();
+    next.unmount();
+  } finally {
+    localStorage.removeItem(key);
+    localStorage.removeItem(key + ":visible");
   }
 });
