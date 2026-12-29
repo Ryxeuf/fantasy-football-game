@@ -66,6 +66,7 @@ export {
   getBlockDiceChooser,
   getPushDirection,
   getPushDirections,
+  standardPushDirections,
   handlePushWithChoice,
   resolveBlockResult,
   applyChainPush,

@@ -1,3 +1,4 @@
+import { TacticalMarks, type Tactics } from "./TacticalMarks";
 import type { MovementRoute } from "@bb/game-engine";
 import { pitchPaint } from "./pitchPalette";
 import { PlayerDetails } from "@bb/ui";
@@ -18,6 +19,7 @@ export class PitchBoundary extends Component<{
 }
 
 export function LitePitch({
+  tactics,
   state,
   moving,
   path = [], targets, portraits, resolveSkill,
@@ -25,6 +27,7 @@ export function LitePitch({
   cell,
   player,
 }: {
+  tactics?: Tactics;
   moving?: Position & {id:string};
   state: ExtendedGameState;
   portraits?: Record<string, string>;
@@ -68,11 +71,12 @@ export function LitePitch({
         onClose={() => setShow(false)} />}
       <div className="overflow-auto">
         <div
-          className="grid min-w-[345px] gap-px bg-emerald-950"
+          className="relative grid min-w-[345px] gap-px bg-emerald-950"
           style={{
             gridTemplateColumns: "repeat(" + state.height + ",minmax(0,1fr))",
           }}
         >
+          {tactics && <svg className="pointer-events-none absolute inset-0 z-20 h-full w-full" preserveAspectRatio="none" viewBox={`0 0 ${state.height*10} ${state.width*10}`}><TacticalMarks info={tactics}/></svg>}
           {Array.from({ length: state.width * state.height }, (_, i) => {
             const x = Math.floor(i / state.height),
               y = i % state.height;

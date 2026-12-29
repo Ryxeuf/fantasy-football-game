@@ -138,6 +138,8 @@ it.each(["BLOCK", "BLITZ", "PASS", "HANDOFF", "MOVE"] as const)(
     } else fireEvent.click(view.getAllByTestId("action-" + type)[0]);
     if (type === "BLOCK" || type === "BLITZ") {
       expect(view.getByText("Cible seule au sol")).toBeTruthy();
+      const diagram = view.getByRole("img", { name: /Placement au contact/ });
+      expect(within(diagram).getByText("C").parentElement?.parentElement?.getAttribute("transform")).toBe(type === "BLITZ" ? "translate(70 130)" : "translate(70 120)");
       expect(play).not.toHaveBeenCalled();
     }
     fireEvent.click(view.getByText("Confirmer"));

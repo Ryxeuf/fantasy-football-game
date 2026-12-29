@@ -1,3 +1,4 @@
+import { TacticalKey } from "./TacticalMarks";
 import { useEffect, useRef } from "react";
 import { hasSkill, type Player } from "@bb/game-engine";
 import { getSkillDescription } from "../../../me/teams/skills-data";
@@ -79,6 +80,7 @@ export function BlockForecast({
       <strong>
         {info.blitz ? "Blitz" : "Blocage"} · {info.summary}
       </strong>
+      <TacticalKey info={info}/>
       <div className="grid grid-cols-2 gap-3">
         {line(info.attacker, info.offensive, true)}
         {line(info.target, info.defensive, false)}
