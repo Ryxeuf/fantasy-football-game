@@ -3,6 +3,7 @@ import { z } from "zod";
 export const BADGE_METRICS = [
   "matchesPlayed", "wins", "draws", "losses", "touchdowns", "casualties",
   "onlineMatches", "leagueMatches", "cupMatches", "rostersPlayed", "accountDays", "elo",
+  "kofiDonations", "kofiSubscriptionPayments", "kofiSupportPayments",
 ] as const;
 export type BadgeMetric = typeof BADGE_METRICS[number];
 export const conditionSchema = z.object({

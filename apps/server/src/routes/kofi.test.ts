@@ -8,6 +8,8 @@ vi.mock("../prisma", () => ({
   },
 }));
 
+vi.mock("../services/badge-rules", () => ({ safelyEvaluateKofiBadges: vi.fn() }));
+import { safelyEvaluateKofiBadges } from "../services/badge-rules";
 import type { Request, Response } from "express";
 import { prisma } from "../prisma";
 import { handleKofiWebhook, mergeCurrencyTotals } from "./kofi";
@@ -110,6 +112,7 @@ describe("Rule: POST /webhooks/kofi", () => {
     expect(res.statusCode).toBe(200);
     expect(res.payload).toMatchObject({ status: "duplicate" });
     expect(mockPrisma.kofiTransaction.create).not.toHaveBeenCalled();
+    expect(safelyEvaluateKofiBadges).not.toHaveBeenCalled();
   });
 
   it("stores a donation as orphan when no user matches", async () => {
@@ -128,6 +131,7 @@ describe("Rule: POST /webhooks/kofi", () => {
     };
     expect(createCall.data.userId).toBeNull();
     expect(createCall.data.matchedVia).toBeNull();
+    expect(safelyEvaluateKofiBadges).not.toHaveBeenCalled();
     expect(mockPrisma.user.update).not.toHaveBeenCalled();
   });
 
@@ -169,6 +173,8 @@ describe("Rule: POST /webhooks/kofi", () => {
     expect(createArg.data.matchedVia).toBe("email");
     expect(createArg.data.amountCents).toBe(500);
     expect(createArg.data.kofiTimestamp).toBeInstanceOf(Date);
+    expect(safelyEvaluateKofiBadges).toHaveBeenCalledWith("user-1");
+    expect(vi.mocked(safelyEvaluateKofiBadges).mock.invocationCallOrder[0]).toBeGreaterThan(mockPrisma.user.update.mock.invocationCallOrder[0]);
 
     const updateArg = mockPrisma.user.update.mock.calls[0]?.[0] as {
       where: { id: string };

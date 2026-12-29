@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../prisma", () => ({ prisma: {
   user: { findMany: vi.fn(), findFirst: vi.fn() },
-  badge: { findFirst: vi.fn() },
+  badge: { findFirst: vi.fn(), findMany: vi.fn() },
+  kofiTransaction: { findMany: vi.fn() },
   userBadge: { create: vi.fn() },
   $transaction: vi.fn(),
 } }));
@@ -11,7 +12,7 @@ import { prisma } from "../prisma";
 import { computeCoachMatchStats } from "./achievements";
 import { recordAdminAction } from "./audit-log";
 import { matchesBadgeRule } from "./badge-rule-evaluation";
-import { parseBadgeRule, scanBadgeRules, awardRuleBadge } from "./badge-rules";
+import { parseBadgeRule, scanBadgeRules, awardRuleBadge, evaluateKofiBadgesForCoach, safelyEvaluateKofiBadges } from "./badge-rules";
 import { badgeRuleUpdateSchema, type BadgeRule } from "../schemas/badge-rule.schemas";
 
 const rule: BadgeRule = { mode: "all", conditions: [{ metric: "accountDays", operator: "gte", value: 10 }] };
@@ -73,5 +74,47 @@ describe("badge rule persistence", () => {
     prisma.badge.findFirst.mockResolvedValue(null);
     expect(await awardRuleBadge(config, "u", null)).toBe(false);
     expect(prisma.userBadge.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("Ko-fi badge recognition", () => {
+  const supportRule: BadgeRule = { mode: "all", conditions: [{ metric: "kofiSupportPayments", operator: "gte", value: 1 }] };
+  const supportBadge = { ...badge, ruleDefinition: JSON.stringify(supportRule) };
+  const payment = { type: "Donation", isSubscriptionPayment: false, amountCents: 500 };
+
+  it("historical linked one-off donations qualify without subscription, preview remains read-only", async () => {
+    prisma.user.findMany.mockResolvedValue([coach]);
+    prisma.kofiTransaction.findMany.mockResolvedValue([payment]);
+    const preview = await scanBadgeRules([{ badge: supportBadge, rule: supportRule }]);
+    expect(preview.eligible).toEqual([{ userId: "u", coachName: "Coach", badgeId: "b" }]);
+    expect(prisma.kofiTransaction.findMany).toHaveBeenCalledWith({
+      where: { userId: "u", type: { in: ["Donation", "Subscription"] }, amountCents: { gt: 0 } },
+      select: { type: true, isSubscriptionPayment: true, amountCents: true },
+    });
+    expect(prisma.userBadge.create).not.toHaveBeenCalled();
+    expect(computeCoachMatchStats).not.toHaveBeenCalled();
+  });
+
+  it("requires actual positive support even for a zero threshold or an OR rule", async () => {
+    prisma.user.findMany.mockResolvedValue([coach]);
+    prisma.kofiTransaction.findMany.mockResolvedValue([{ type: "Shop Order", amountCents: 500, isSubscriptionPayment: false }]);
+    const zero: BadgeRule = { mode: "any", conditions: [{ metric: "kofiSupportPayments", operator: "gte", value: 0 }, { metric: "elo", operator: "gte", value: 0 }] };
+    expect((await scanBadgeRules([{ badge: supportBadge, rule: zero }])).eligible).toEqual([]);
+  });
+
+  it("webhook evaluation awards with privacy-sensitive provenance, skips existing and revoked awards", async () => {
+    prisma.badge.findMany.mockResolvedValue([supportBadge, badge]);
+    prisma.user.findFirst.mockResolvedValue(coach);
+    prisma.kofiTransaction.findMany.mockResolvedValue([payment]);
+    await evaluateKofiBadgesForCoach("u");
+    expect(prisma.userBadge.create).toHaveBeenCalledWith({ data: expect.objectContaining({ source: "kofi", userId: "u", badgeId: "b" }) });
+    prisma.user.findFirst.mockResolvedValue({ ...coach, coachBadges: [{ badgeId: "b" }] });
+    await evaluateKofiBadgesForCoach("u");
+    expect(prisma.userBadge.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not propagate post-payment badge failures", async () => {
+    prisma.badge.findMany.mockRejectedValue(new Error("db"));
+    await expect(safelyEvaluateKofiBadges("u")).resolves.toBeUndefined();
   });
 });
