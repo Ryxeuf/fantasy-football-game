@@ -7,6 +7,8 @@ const METRICS = {
   touchdowns: "Touchdowns", casualties: "Éliminations", onlineMatches: "Matchs en ligne hors ligue",
   leagueMatches: "Matchs de ligue validés", cupMatches: "Matchs de coupe terminés",
   rostersPlayed: "Types de roster joués", accountDays: "Ancienneté du compte (jours)", elo: "ELO (coach classé)",
+  kofiDonations: "Ko-fi — dons ponctuels", kofiSubscriptionPayments: "Ko-fi — paiements d’abonnement",
+  kofiSupportPayments: "Ko-fi — total des soutiens (dons + abonnements)",
 } as const;
 type Metric = keyof typeof METRICS;
 type Condition = { metric: Metric; operator: "gte" | "lte" | "eq"; value: number };
@@ -98,6 +100,7 @@ export default function BadgeRuleEditor({ badges, request, refresh, disabled }: 
       </div>)}
       <button type="button" className={button} disabled={locked || rule.conditions.length >= 10} onClick={() => change({ ...rule, conditions: [...rule.conditions, defaultCondition()] })}>Ajouter une condition</button>
       <label className="flex gap-2"><input type="checkbox" checked={enabled} disabled={locked || badge.archived} onChange={e => { setEnabled(e.target.checked); setDirty(true); setPreview(null); }}/>Activer l’attribution automatique</label>
+      {rule.conditions.some(c => c.metric.startsWith("kofi")) && <p className="text-sm">Les soutiens Ko-fi rattachés au compte sont comptés, y compris les anciens dons. Au moins un paiement de soutien positif est requis, même avec une règle OU. Les achats ne comptent pas. Le coach doit autoriser l’affichage public depuis son espace Supporter.</p>}
       <p className="text-sm">Les attributions par règle sont permanentes. Un badge retiré manuellement ou déjà attribué ne sera pas remis automatiquement. Enregistrez une règle désactivée pour la tester sans déclencher le traitement de fond.</p>
       <div className="flex flex-wrap gap-2">
         <button type="button" className={button} disabled={locked || (badge.archived && enabled) || rule.conditions.some(c => !Number.isInteger(c.value) || c.value < 0 || c.value > 10000000)} onClick={() => save()}>Enregistrer la règle</button>

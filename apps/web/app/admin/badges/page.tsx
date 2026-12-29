@@ -171,7 +171,7 @@ export default function AdminBadgesPage() {
           <h3 className="font-semibold">{detail.user.coachName}</h3>
           {detail.awards.length === 0 && <p>Aucun badge attribué.</p>}
           {detail.awards.map(a => <div key={a.id} className="flex justify-between gap-2 border-b py-2">
-            <div><p>{a.badge.icon} <strong>{a.badge.title}</strong></p><p className="text-sm">{a.source === "rule" ? "Automatique" : "Manuel"} · Attribué le {new Date(a.awardedAt).toLocaleDateString("fr-FR")}{a.expiresAt ? " · Expiration " + new Date(a.expiresAt).toLocaleDateString("fr-FR") : " · Permanent"}{a.badge.archived ? " · Archivé" : ""}</p>{a.reason && <p className="text-sm">{a.reason}</p>}</div>
+            <div><p>{a.badge.icon} <strong>{a.badge.title}</strong></p><p className="text-sm">{a.source === "kofi" ? "Soutien Ko-fi (consentement public requis)" : a.source === "rule" ? "Automatique" : "Manuel"} · Attribué le {new Date(a.awardedAt).toLocaleDateString("fr-FR")}{a.expiresAt ? " · Expiration " + new Date(a.expiresAt).toLocaleDateString("fr-FR") : " · Permanent"}{a.badge.archived ? " · Archivé" : ""}</p>{a.reason && <p className="text-sm">{a.reason}</p>}</div>
             <button className={secondary} disabled={disabled} onClick={() => revoke(a)}>Retirer</button>
           </div>)}
           <form onSubmit={grant} className="space-y-2">

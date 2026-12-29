@@ -11,12 +11,14 @@ vi.mock("../prisma", () => ({
   prisma: {
     user: {
       update: vi.fn(),
+      updateMany: vi.fn(),
+      findFirst: vi.fn(),
     },
   },
 }));
 
 import { prisma } from "../prisma";
-import { handleUpdatePrivacy } from "./auth-privacy";
+import { handleUpdatePrivacy, handleUpdateSupporterBadgePrivacy, supporterBadgePrivacySchema } from "./auth-privacy";
 import type { AuthenticatedRequest } from "../middleware/authUser";
 import type { Response } from "express";
 
@@ -108,5 +110,18 @@ describe("handleUpdatePrivacy (S26.3j)", () => {
 
     expect(res.statusCode).toBe(500);
     expect(res.body).toMatchObject({ success: false });
+  });
+});
+
+describe("supporter badge privacy", () => {
+  it("only updates the authenticated coach and supports withdrawing consent", async () => {
+    prisma.user.updateMany.mockResolvedValue({ count: 1 });
+    const res = buildRes();
+    await handleUpdateSupporterBadgePrivacy({ user: { id: "me" }, body: { publicSupporterBadges: false } } as unknown as AuthenticatedRequest, res);
+    expect(prisma.user.updateMany).toHaveBeenCalledWith({
+      where: { id: "me", valid: true, deletedAt: null }, data: { publicSupporterBadges: false },
+    });
+    expect(res.body).toEqual({ publicSupporterBadges: false });
+    expect(supporterBadgePrivacySchema.safeParse({ userId: "someone", publicSupporterBadges: true }).success).toBe(false);
   });
 });

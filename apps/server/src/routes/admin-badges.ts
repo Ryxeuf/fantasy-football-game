@@ -6,6 +6,7 @@ import { validate } from "../middleware/validate";
 import { badgeCreateSchema, badgeUpdateSchema, badgeGrantSchema } from "../schemas/badge.schemas";
 import { badgeRuleUpdateSchema, badgeRulePreviewSchema, badgeRuleApplySchema } from "../schemas/badge-rule.schemas";
 import { parseBadgeRule, processBadgeRulePage } from "../services/badge-rules";
+import { isKofiBadgeRule } from "../services/kofi-badge-metrics";
 import { safeRecordAdminActionFromRequest } from "../services/audit-log";
 import { serverLog } from "../utils/server-log";
 
@@ -98,14 +99,16 @@ router.post("/coaches/:userId/:badgeId", validate(badgeGrantSchema), async (req:
   try {
     const { userId, badgeId } = req.params;
     const user = await prisma.user.findFirst({ where: { id: userId, valid: true, deletedAt: null }, select: { id: true } });
-    const badge = await prisma.badge.findUnique({ where: { id: badgeId }, select: { id: true, archived: true } });
+    const badge = await prisma.badge.findUnique({ where: { id: badgeId }, select: { id: true, archived: true, ruleDefinition: true } });
     if (!user || !badge) return res.status(404).json({ error: "Badge ou coach introuvable" });
     if (badge.archived) return res.status(409).json({ error: "Ce badge est archivé." });
-    const data = { awardedById: req.user!.id, source: "manual", awardedAt: new Date(),
+    const rule = parseBadgeRule(badge.ruleDefinition);
+    const data = { awardedById: req.user!.id, source: rule && isKofiBadgeRule(rule) ? "kofi" : "manual", awardedAt: new Date(),
       reason: req.body.reason || null, expiresAt: req.body.expiresAt ? new Date(req.body.expiresAt) : null, revokedAt: null };
     // A manual grant can explicitly restore a revoked badge, unlike automatic rules.
     const award = await prisma.$transaction(async (tx: any) => {
-      const restored = await tx.userBadge.updateMany({ where: { userId, badgeId, revokedAt: { not: null } }, data });
+      const prior = await tx.userBadge.findUnique({ where: { userId_badgeId: { userId, badgeId } }, select: { source: true } });
+      const restored = await tx.userBadge.updateMany({ where: { userId, badgeId, revokedAt: { not: null } }, data: { ...data, ...(prior?.source === "kofi" ? { source: "kofi" } : {}) } });
       if (restored.count) return tx.userBadge.findUnique({ where: { userId_badgeId: { userId, badgeId } } });
       return tx.userBadge.create({ data: { userId, badgeId, ...data } });
     });

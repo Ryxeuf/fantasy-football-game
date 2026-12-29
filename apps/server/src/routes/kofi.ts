@@ -37,6 +37,7 @@ import {
   normaliseEmail,
 } from "../services/kofi";
 import { serverLog } from "../utils/server-log";
+import { safelyEvaluateKofiBadges } from "../services/badge-rules";
 
 const router = Router();
 
@@ -211,6 +212,9 @@ export async function handleKofiWebhook(
         });
       }
     });
+
+    // Le paiement est commité avant tout traitement de badge.
+    if (match) await safelyEvaluateKofiBadges(match.userId);
 
     return res.status(200).json({
       status: "ok",

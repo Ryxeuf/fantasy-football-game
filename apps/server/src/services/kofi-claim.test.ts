@@ -8,6 +8,8 @@ vi.mock("../prisma", () => ({
   },
 }));
 
+vi.mock("./badge-rules", () => ({ safelyEvaluateKofiBadges: vi.fn() }));
+import { safelyEvaluateKofiBadges } from "./badge-rules";
 import { prisma } from "../prisma";
 import {
   claimOrphanKofiTransactions,
@@ -79,6 +81,7 @@ describe("Rule: kofi claim service", () => {
 
       expect(result).toEqual({ claimed: 0 });
       expect(mockPrisma.user.update).not.toHaveBeenCalled();
+      expect(safelyEvaluateKofiBadges).not.toHaveBeenCalled();
     });
 
     it("attaches orphans and recomputes the supporter aggregate by currency", async () => {
@@ -109,6 +112,8 @@ describe("Rule: kofi claim service", () => {
       );
 
       expect(result).toEqual({ claimed: 2 });
+      expect(safelyEvaluateKofiBadges).toHaveBeenCalledWith("user-1");
+      expect(vi.mocked(safelyEvaluateKofiBadges).mock.invocationCallOrder[0]).toBeGreaterThan(mockPrisma.user.update.mock.invocationCallOrder[0]);
       // Audit round 8 : WHERE inclut maintenant `userId: null, email`
       // pour eviter le hijack d'orphan deja claimed par un autre login.
       expect(mockPrisma.kofiTransaction.updateMany).toHaveBeenCalledWith({

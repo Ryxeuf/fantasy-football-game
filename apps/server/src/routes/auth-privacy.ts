@@ -1,4 +1,5 @@
 import { Router, type Response } from "express";
+import { z } from "zod";
 import { prisma } from "../prisma";
 import { authUser, type AuthenticatedRequest } from "../middleware/authUser";
 import { validate } from "../middleware/validate";
@@ -8,6 +9,7 @@ import {
 } from "../schemas/auth.schemas";
 import { exportUserData } from "../services/gdpr-export";
 import { serverLog } from "../utils/server-log";
+import { listOwnKofiBadges } from "../services/coach-badges";
 
 /**
  * S26.3j — Toggle "Profil prive" RGPD pour `/coach/{slug}`.
@@ -76,7 +78,39 @@ export async function handleGdprExport(
   }
 }
 
+export const supporterBadgePrivacySchema = z.object({ publicSupporterBadges: z.boolean() }).strict();
+
+export async function handleGetSupporterBadgePrivacy(req: AuthenticatedRequest, res: Response): Promise<void> {
+  try {
+    const user = await prisma.user.findFirst({ where: { id: req.user!.id, valid: true, deletedAt: null },
+      select: { publicSupporterBadges: true } });
+    if (!user) { res.status(404).json({ error: "Coach introuvable" }); return; }
+    const badges = await listOwnKofiBadges(req.user!.id);
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ publicSupporterBadges: user.publicSupporterBadges, badges });
+  } catch {
+    serverLog.error("[supporter-badges] lecture impossible");
+    res.status(500).json({ error: "Erreur serveur" });
+  }
+}
+
+export async function handleUpdateSupporterBadgePrivacy(req: AuthenticatedRequest, res: Response): Promise<void> {
+  try {
+    const { publicSupporterBadges } = req.body as z.infer<typeof supporterBadgePrivacySchema>;
+    const updated = await prisma.user.updateMany({
+      where: { id: req.user!.id, valid: true, deletedAt: null }, data: { publicSupporterBadges },
+    });
+    if (!updated.count) { res.status(404).json({ error: "Coach introuvable" }); return; }
+    res.json({ publicSupporterBadges });
+  } catch {
+    serverLog.error("[supporter-badges] enregistrement impossible");
+    res.status(500).json({ error: "Erreur serveur" });
+  }
+}
+
 const router = Router();
+router.get("/me/supporter-badges", authUser, handleGetSupporterBadgePrivacy);
+router.put("/me/supporter-badges", authUser, validate(supporterBadgePrivacySchema), handleUpdateSupporterBadgePrivacy);
 router.put(
   "/me/privacy",
   authUser,

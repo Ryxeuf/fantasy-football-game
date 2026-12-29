@@ -58,6 +58,7 @@ export interface GdprAccount {
   readonly isSupporter: boolean;
   readonly supporterTier: string | null;
   readonly privateProfile: boolean;
+  readonly publicSupporterBadges: boolean;
   readonly createdAt: string;
   readonly lastLoginAt: string | null;
 }
@@ -147,6 +148,7 @@ export async function exportUserData(
       supporterTier: true,
       supporterActiveUntil: true,
       privateProfile: true,
+      publicSupporterBadges: true,
       createdAt: true,
       lastLoginAt: true,
     },
@@ -257,6 +259,7 @@ export async function exportUserData(
     }),
     supporterTier: user.supporterTier ?? null,
     privateProfile: !!user.privateProfile,
+    publicSupporterBadges: !!user.publicSupporterBadges,
     createdAt: user.createdAt.toISOString(),
     lastLoginAt:
       user.lastLoginAt instanceof Date

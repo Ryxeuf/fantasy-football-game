@@ -12,6 +12,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { apiRequest } from "../../lib/api-client";
+import SupporterBadges from "./SupporterBadges";
 
 interface SupporterBenefit {
   readonly id: string;
@@ -120,6 +121,7 @@ export default function SupporterPage(): JSX.Element {
         >
           Soutenir sur Ko-fi
         </a>
+        <SupporterBadges/>
         <p className="mt-4 text-xs text-slate-500">
           <Link href="/support" className="underline">
             En savoir plus sur le projet
@@ -167,6 +169,7 @@ export default function SupporterPage(): JSX.Element {
         ))}
       </ul>
 
+      <SupporterBadges/>
       <p className="mt-6 text-xs text-slate-500">
         <Link href="/support" className="underline">
           Page de don Ko-fi

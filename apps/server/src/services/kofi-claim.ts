@@ -1,4 +1,5 @@
 import { prisma } from "../prisma";
+import { safelyEvaluateKofiBadges } from "./badge-rules";
 import {
   aggregateSupporterState,
   generateKofiLinkCode,
@@ -104,5 +105,6 @@ export async function claimOrphanKofiTransactions(
     });
   });
 
+  if (claimed > 0) await safelyEvaluateKofiBadges(userId);
   return { claimed };
 }
