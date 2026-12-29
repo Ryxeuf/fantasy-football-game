@@ -284,3 +284,21 @@ it("plays one stadium turnover instead of a step and a turnover", () => {
   expect(mockPlay).toHaveBeenCalledTimes(1);
   expect(mockPlay).toHaveBeenCalledWith("turnover", "stadium");
 });
+
+it("waits for the roll, then plays its consequence without duplicating dice or footsteps", () => {
+  mockPlay.mockClear();
+  const initial = makeMinimalState();
+  const next = makeMinimalState({ gameLog: [
+    makeLogEntry({ type: "action", message: "Mouvement vers (4,3)" }),
+    makeLogEntry({ type: "dice", message: "Jet de ramassage" }),
+    makeLogEntry({ type: "action", message: "Ballon ramassé" }),
+  ] });
+  const hook = renderHook(({state, wait}) => useSoundEffects({state, theatre: true,
+    animatedMove: wait, waitForResults: wait}), {initialProps: {state: initial, wait: false}});
+  hook.rerender({ state: next, wait: true });
+  expect(mockPlay).not.toHaveBeenCalled();
+  hook.rerender({ state: next, wait: false });
+  hook.rerender({ state: { ...next }, wait: false });
+  expect(mockPlay.mock.calls).toEqual([["pickup"]]);
+  hook.unmount();
+});

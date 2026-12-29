@@ -66,3 +66,43 @@ it("keeps a removed player on the pitch long enough to show the impact", () => {
   expect(replayPose(before, end, .6).players[1].down).toBe(true);
   expect(replayPose(before, end, 1).players).toEqual([a]);
 });
+
+const playSound = vi.hoisted(() => vi.fn());
+vi.mock("../hooks/sound-manager", () => ({ getSoundManager: () => ({ play: playSound }) }));
+
+it("synchronise le son, les deux dés et le commentaire sans rejouer le son à la reprise", () => {
+  playSound.mockClear();
+  vi.useFakeTimers();
+  vi.spyOn(performance, "now").mockImplementation(() => Date.now());
+  vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => setTimeout(() => fn(Date.now()), 16));
+  vi.stubGlobal("cancelAnimationFrame", clearTimeout);
+  const frames = [
+    { label: "Avant", notes: [], players: [] },
+    { label: "Test", commandRevision: 7, notes: ["Résultat confirmé"], players: [] },
+  ];
+  const dice = [{ sides: 6, value: 3 }, { sides: 6, value: 5 }];
+  const steps = [{ id: "pair", commandRevision: 7, title: "Test", actor: "Coach", skin: "nuffle", result: "3 + 5 = 8", dice }];
+  const view = render(<AwayReplay recap={{ revision: 7, frames }} steps={steps} dismiss={vi.fn()} />);
+  const ui = within(view.container);
+  try {
+    fireEvent.click(ui.getByText("Revoir les actions adverses"));
+    act(() => vi.advanceTimersByTime(1700));
+    act(() => vi.advanceTimersByTime(160));
+    expect(playSound.mock.calls).toEqual([["dice-roll", "classic"]]);
+    fireEvent.click(ui.getByText("Pause"));
+    act(() => vi.advanceTimersByTime(5000));
+    expect(ui.queryByText("Résultat confirmé")).toBeNull();
+    fireEvent.click(ui.getByText("×2"));
+    fireEvent.click(ui.getByText("Lecture"));
+    act(() => vi.advanceTimersByTime(460));
+    expect(ui.getByText(/3 \+ 5 = 8/)).toBeTruthy();
+    act(() => vi.advanceTimersByTime(750));
+    expect(ui.getByText("Résultat confirmé")).toBeTruthy();
+    expect(playSound).toHaveBeenCalledTimes(1);
+  } finally {
+    view.unmount();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  }
+});

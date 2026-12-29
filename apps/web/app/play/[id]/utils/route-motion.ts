@@ -12,6 +12,7 @@ export function routeMotion(
   done: () => void,
   initialRevision?: number,
   before?: ExtendedGameState,
+  footfall?: () => void,
 ) {
   // Continuing past a loose ball proves pickup succeeded, even if a later
   // failed dodge drops it again. Keep the ball on the turf during the roll.
@@ -95,6 +96,7 @@ export function routeMotion(
     if (Math.abs(progress - Math.round(progress)) < 1e-9)
       progress = Math.round(progress);
     const i = Math.floor(progress);
+    if (!back && i > index) footfall?.();
     const from = path[i],
       to = path[i + 1] ?? from;
     const t = progress - i;

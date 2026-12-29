@@ -117,17 +117,20 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
 
   // Move submission uses the single WebSocket from useGameState (no duplicate connection)
   const {motion, start} = useRouteMotion(matchId, snapshot);
-  // Keep the journal on the same timeline as the animated pitch.
-  const shownRolls = useRef(rolls);
-  useEffect(() => {
-    if (!motion) shownRolls.current = rolls;
-  }, [motion, rolls]);
   const { submitMove: sendMove, submitting: singleSubmitting, error: moveError } = useGameMoves(matchId, {
     wsSubmitMove,
   });
 
   const [restored, setRestored] = useState<RestoredRoute>();
   const [seenRevision, setSeenRevision] = useState<number>();
+  // Hold outcome messages and sounds until the associated dice have been read.
+  const shown = useRef({ matchId, state, rolls });
+  const waitForResults = !!motion || !!(state && myTeamSide && revision(state) > 0 &&
+    seenRevision !== revision(state) && state.gamePhase === "playing" && !state.preMatch);
+  useEffect(() => {
+    if (!waitForResults || !shown.current.state || shown.current.matchId !== matchId)
+      shown.current = { matchId, state, rolls };
+  }, [waitForResults, matchId, state, rolls]);
   const [answerReceipt, setAnswerReceipt] = useState<{ matchId: string; revision: number }>();
   const rerolled = answerReceipt?.matchId === matchId ? answerReceipt.revision : undefined;
   const submitMove = useCallback<typeof sendMove>(async move => {
@@ -635,7 +638,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
     </div>}
     <div ref={node => { if (node) node.toggleAttribute("inert", Boolean(decision && !motion && !pushSquares.length)); }}>
     <TurnNotificationListener isMyTurn={isMyTurn} isActiveMatch={isActiveMatch} />
-    <SoundEffectsListener key={matchId} state={state} />
+    <SoundEffectsListener key={matchId} state={state} animatedMove={!!motion} theatre={!!myTeamSide} waitForResults={waitForResults} />
     {/* End-of-match results overlay + Halftime transition (S26.0x — extracted) */}
     <BlockingOverlays
       state={state as ExtendedGameState}
@@ -882,8 +885,8 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
 
           </div>
           {/* Match log + post-match SPP (S26.0w — extracted) */}
-          <MatchLogAndSpp rolls={motion ? shownRolls.current : rolls} logTimes={logTimes}
-            state={motion?.before ?? state as ExtendedGameState}
+          <MatchLogAndSpp rolls={waitForResults && shown.current.matchId === matchId ? shown.current.rolls : rolls} logTimes={logTimes}
+            state={(waitForResults && shown.current.matchId === matchId ? shown.current.state ?? state : state) as ExtendedGameState}
             teamNameA={teamNameA}
             teamNameB={teamNameB}
           />

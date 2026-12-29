@@ -12,9 +12,10 @@ const labels: Record<string, string> = {
 
 // Project only visible pieces and public log messages. Never serialize the
 // underlying command, planned path, resolution replay or random seed.
-function frame(s: Snapshot, label: string, from: number) {
+function frame(s: Snapshot, label: string, from: number, commandRevision?: number) {
   return {
-    label,
+    label, commandRevision,
+    noteTypes: s.gameLog?.slice(from).filter(l => l.message).map(l => l.type) ?? [],
     notes: s.gameLog?.slice(from).map(l => l.message).filter(Boolean) ?? [],
     players: s.players.filter(p => p.pos.x >= 0 && p.pos.y >= 0).map(p => ({
       id: p.id, n: p.number, team: p.team, x: p.pos.x, y: p.pos.y,
@@ -40,7 +41,7 @@ export function awayReplay(turns: readonly {payload: unknown}[], userId: string,
       const block = move && ["BLOCK", "BLITZ", "BLOCK_CHOOSE", "PUSH_CHOOSE"].includes(move.type ?? "")
         ? { attackerId: move.playerId, targetId: move.targetId }
         : move?.type === "ANSWER_DECISION" ? previous?.pendingPushChoice ?? previous?.pendingBlock : undefined;
-      const scene = frame(s, labels[move?.type ?? ""] ?? "Action adverse", previous?.gameLog?.length ?? 0);
+      const scene = frame(s, labels[move?.type ?? ""] ?? "Action adverse", previous?.gameLog?.length ?? 0, rev);
       if (block?.attackerId && block.targetId) {
         Object.assign(scene, { contact: { attacker: block.attackerId, target: block.targetId } });
       }

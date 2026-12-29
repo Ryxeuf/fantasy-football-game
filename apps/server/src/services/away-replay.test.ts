@@ -13,6 +13,7 @@ it("starts from the last visible square and exposes only public outcomes", () =>
   const turns = [row(1), row(2), row(3), row(4, "other", "BLOCK")];
   const recap = awayReplay(turns, "coach", 2)!;
   expect(recap.revision).toBe(4);
+  expect(recap.frames.map(f => f.commandRevision)).toEqual([undefined, 3, 4]);
   expect(recap.frames.map(f => f.players.map(p => p.x))).toEqual([[2], [3], [4]]);
   expect(recap.frames.flatMap(f => f.notes)).toEqual(["pas 3", "pas 4"]);
   expect(recap.frames.at(-1)?.label).toBe("Blocage");

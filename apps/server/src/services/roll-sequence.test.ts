@@ -146,6 +146,7 @@ it("rattache chaque jet au pas qui l'a déclenché dans un trajet groupé", () =
     recordedDice: [{purpose:"dodge",faces:6,value:4},{purpose:"pickup",faces:6,value:2}],
   }));
   expect(rollSequence(turns).map(step=>step.movementRevision)).toEqual([8,8,10,10]);
+  expect(rollSequence(turns).map(step=>step.commandRevision)).toEqual([8,8,10,10]);
 });
 
 it("recovers only the owner's unplayed cells through consecutive decisions", () => {
