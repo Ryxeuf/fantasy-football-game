@@ -50,6 +50,7 @@ import {
   evaluateAchievements,
   unlockAchievements,
   getUserAchievements,
+  computeCoachMatchStats,
   type UserAchievementStats,
 } from "./achievements";
 
@@ -667,5 +668,22 @@ describe("getUserAchievements (lazy evaluation)", () => {
     const result = await getUserAchievements("user-1");
 
     expect(result.newlyUnlocked).toEqual([]);
+  });
+});
+
+describe("career statistics", () => {
+  it("counts valid online and league records once, excluding incomplete results and forfeits", async () => {
+    vi.clearAllMocks();
+    mockPrisma.team.findMany.mockResolvedValue([]);
+    const row=(id:string,score:unknown,extra:Record<string,unknown>={})=>({
+      id:"s"+id,userId:"u",teamRef:{roster:"orc"},match:{id,status:"ended",turns:[{payload:{gameState:{score}}}],
+      teamSelections:[{id:"opp"+id,userId:"x"},{id:"s"+id,userId:"u"}],...extra},
+    });
+    const good=row("a",{teamA:0,teamB:2});
+    mockPrisma.teamSelection.findMany.mockResolvedValue([good,good,row("b",{teamA:1}),row("c",{teamA:1,teamB:1},{leagueSeasonId:"s",leagueScoredAt:new Date()}),row("d",{teamA:0,teamB:2},{forfeitedAt:new Date()}),row("e",{teamA:0,teamB:1},{leagueSeasonId:"s"})]);
+    expect(await computeCoachMatchStats("u",true)).toMatchObject({matchesPlayed:2,wins:1,draws:1,losses:0,touchdowns:3,onlineMatches:1,leagueMatches:1,cupMatches:0});
+    expect(mockPrisma.userAchievement.upsert).not.toHaveBeenCalled();
+    mockPrisma.team.findMany.mockRejectedValueOnce(new Error("db down"));
+    await expect(computeCoachMatchStats("u",true)).rejects.toThrow("db down");
   });
 });

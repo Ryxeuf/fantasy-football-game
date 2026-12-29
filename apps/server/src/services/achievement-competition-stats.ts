@@ -70,7 +70,7 @@ export function leagueResultFromOfflineSnapshot(raw: unknown): LeagueResult | nu
       : null;
   if (!input || typeof input !== "object") return null;
   const i = input as Record<string, unknown>;
-  if (typeof i.scoreHome !== "number" || typeof i.scoreAway !== "number") {
+  if (typeof i.scoreHome !== "number" || typeof i.scoreAway !== "number" || !Number.isInteger(i.scoreHome) || !Number.isInteger(i.scoreAway) || i.scoreHome < 0 || i.scoreAway < 0) {
     return null;
   }
   const count = (v: unknown): number => (typeof v === "number" ? v : 0);
@@ -147,6 +147,7 @@ export function summarizeCompetitionAchievementStats(input: {
     });
 
   for (const match of input.leagueMatches) {
+    if (match.homeTeamId && match.awayTeamId && rosterByTeam.has(match.homeTeamId) && rosterByTeam.has(match.awayTeamId)) continue;
     const result = leagueResultFromOfflineSnapshot(match.offlineResultInput);
     if (!result) continue;
     if (match.homeTeamId && rosterByTeam.has(match.homeTeamId)) {
@@ -162,6 +163,7 @@ export function summarizeCompetitionAchievementStats(input: {
   }
 
   for (const match of input.cupMatches) {
+    if (!match.teamBId || match.scoreTeamA == null || match.scoreTeamB == null || !Number.isInteger(match.scoreTeamA) || !Number.isInteger(match.scoreTeamB) || match.scoreTeamA < 0 || match.scoreTeamB < 0 || (rosterByTeam.has(match.teamAId) && rosterByTeam.has(match.teamBId))) continue;
     const sides: Array<{ teamId: string | null; side: "A" | "B" }> = [
       { teamId: match.teamAId, side: "A" },
       { teamId: match.teamBId, side: "B" },

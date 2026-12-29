@@ -9,6 +9,8 @@ import {
 import { getCoachThemedChampionships } from "../services/coach-championships";
 import { getCoachCupChampionships } from "../services/cup-championships";
 import { getCoachLeagueChampionships } from "../services/coach-league-championships";
+import { getPublicCoachStats } from "../services/coach-public-stats";
+import { listCoachDirectory } from "../services/coach-directory";
 import { listPublicCoachBadges } from "../services/coach-badges";
 import { serverLog } from "../utils/server-log";
 
@@ -136,6 +138,7 @@ export async function handleGetCoachEloHistory(
 }
 
 const router = Router();
+router.use((_req,res,next)=>{res.setHeader("Cache-Control","no-store");next();});
 // L'ordre importe : la route specifique `/` (liste) doit etre montee
 // avant `/:slug` qui matcherait sinon n'importe quoi (Express 4
 // resout par ordre d'enregistrement).
@@ -152,6 +155,25 @@ export async function handleGetCoachBadges(req: Request, res: Response) {
     return res.status(500).json({ success: false, error: "Erreur serveur" });
   }
 }
+export async function handleGetCoachStats(req: Request,res: Response) {
+  res.setHeader("Cache-Control","no-store");
+  try {
+    const profile=await getCoachPublicProfile(req.params.slug);
+    if (!profile) return res.status(404).json({success:false,error:"Coach introuvable"});
+    return res.json({success:true,data:await getPublicCoachStats(profile.id)});
+  } catch(e) {serverLog.error("[coach/stats]",e);return res.status(500).json({success:false,error:"Statistiques indisponibles"});}
+}
+export async function handleGetCoachDirectory(req: Request,res: Response) {
+  const search=typeof req.query.search==="string"? req.query.search.trim().slice(0,100):"";
+  const bounded=(raw:unknown,fallback:number,min:number,max:number)=>{
+    const n=typeof raw==="string"&&raw.trim()?Number(raw):NaN;
+    return Number.isInteger(n)?Math.min(max,Math.max(min,n)):fallback;
+  };
+  try {return res.json({success:true,data:await listCoachDirectory(search,bounded(req.query.limit,24,1,100),bounded(req.query.offset,0,0,100000))});}
+  catch(e){serverLog.error("[coach/directory]",e);return res.status(500).json({success:false,error:"Annuaire indisponible"});}
+}
+router.get("/directory/list",handleGetCoachDirectory);
+router.get("/:slug/stats",handleGetCoachStats);
 router.get("/:slug/badges", handleGetCoachBadges);
 router.get("/:slug", handleGetCoachPublicProfile);
 
