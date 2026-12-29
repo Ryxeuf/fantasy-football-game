@@ -65,7 +65,7 @@ export function executeProjectileVomit(
 
   // Jet de D6 : 2+ = succès, 1 = échec
   const attempted = rng.chooseActionReroll
-    ? rollActivationWithPro(newState, vomiter, rng, 'projectile-vomit', 2)
+    ? rollActivationWithPro(newState, vomiter, rng, 'projectile-vomit', 2, true)
     : { state: newState, roll: rollD6(rng) };
   newState = attempted.state;
   const diceRoll = attempted.roll;

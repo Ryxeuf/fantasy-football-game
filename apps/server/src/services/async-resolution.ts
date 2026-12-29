@@ -49,7 +49,7 @@ export function resolveAsync(
         throw new Error("Décision périmée ou choix invalide.");
       }
       const token = { decisionId: pending.id, expectedRevision };
-      if (replay.engineVersion === PRO_ACTION_VERSION || replay.engineVersion === "pro-action-v1")
+      if (replay.engineVersion === PRO_ACTION_VERSION || replay.engineVersion === "pro-action-v1" || replay.engineVersion === "pro-action-v2")
         return resumeProActionResolution(replay, actor, { ...token, optionId: answer.optionId }, rng);
       if (replay.command.type === "MOVE") {
         return resumeDodgeResolution(

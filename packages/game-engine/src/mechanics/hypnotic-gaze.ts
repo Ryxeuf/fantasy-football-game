@@ -84,7 +84,7 @@ export function executeHypnoticGaze(
   // 2+ injuste, ET les TZ adverses penalisaient le jet contre la regle BB3.
   const modifiers = calculateGazeModifiers(newState, gazer, target);
   const attempted = rng.chooseActionReroll
-    ? rollActivationWithPro(newState, gazer, rng, 'hypnotic-gaze', 3)
+    ? rollActivationWithPro(newState, gazer, rng, 'hypnotic-gaze', 3, true)
     : { state: newState, roll: rollD6(rng) };
   newState = attempted.state;
   const diceRoll = attempted.roll;

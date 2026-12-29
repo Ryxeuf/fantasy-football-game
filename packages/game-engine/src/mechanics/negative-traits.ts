@@ -773,7 +773,7 @@ export function checkAlwaysHungry(
   }
 
   // Roll D6: succeed on 2+
-  const attempted = rollActivationWithPro(state, thrower, rng, 'always-hungry', 2);
+  const attempted = rollActivationWithPro(state, thrower, rng, 'always-hungry', 2, true);
   state = attempted.state;
   const hungerRoll = attempted.roll;
   const success = hungerRoll >= 2;
@@ -808,7 +808,13 @@ export function checkAlwaysHungry(
     gameLog: [...newState.gameLog, attemptLog],
   };
 
-  const eatRoll = rollDie(rng, 6, 'always-hungry', thrower.id);
+  // The second appetite die is also the thrower's own action die.
+  // Older saved resolutions must retain their original uninterruptible roll.
+  const appetite = rng.optionalSpecialPro
+    ? rollActivationWithPro(newState, thrower, rng, 'always-hungry-appetite', 2, true)
+    : { state: newState, roll: rollDie(rng, 6, 'always-hungry', thrower.id) };
+  newState = appetite.state;
+  const eatRoll = appetite.roll;
   const eaten = eatRoll === 1;
 
   const eatLog = createLogEntry(

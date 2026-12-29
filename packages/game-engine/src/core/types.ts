@@ -573,6 +573,8 @@ export type RNG = (() => number) & {
   }) => boolean;
   /** Keep replay of pre-Pro movement decisions deterministic. */
   legacyMovementRerolls?: boolean;
+  /** Enable additional Pro choices in versioned special-action resolutions only. */
+  optionalSpecialPro?: boolean;
   observeDie?: (value: number, faces: number, purpose: string, actor?: string) => void;
   /** Resolution-owned dice are recorded by purpose and skip legacy notification callbacks. */
   rollDie?: (faces: number, purpose: string, actor?: string) => number;

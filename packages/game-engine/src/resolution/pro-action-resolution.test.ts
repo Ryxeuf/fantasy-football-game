@@ -243,3 +243,65 @@ it.each([false,true])('Lancer de coéquipier : Pro sur le jet du lanceur (Toujou
   expect(done.journal.flatMap(entry=>entry.kind==='die'?[entry.spec.purpose]:[]).slice(0,3))
     .toEqual([hungry?'always-hungry':'throw-team-mate','pro-check',hungry?'always-hungry':'throw-team-mate']);
 });
+
+it.each([
+  ['HYPNOTIC_GAZE','hypnotic-gaze'],
+  ['PROJECTILE_VOMIT','projectile-vomit'],
+  ['CHOMP','monstrous-mouth'],
+] as const)('Pro facultatif sur un jet réussi de %s : refuser ne consomme aucun dé de Pro', (type, skill) => {
+  const origin = fixture([skill]);
+  origin.players[2].pos = {x:7,y:5};
+  const command = {type, playerId:'A1', targetId:'B1'} as ProActionMove;
+  const pending = waiting(start(origin, command, samples(.9)));
+  const done = completed(resume(pending, false, () => 0));
+  expect(done.state.players[0].usedRerollSkills).toBeUndefined();
+  expect(done.journal.some(entry => entry.kind === 'die' && entry.spec.purpose === 'pro-check')).toBe(false);
+});
+
+it('Pro accepté sur un Regard hypnotique réussi remplace réellement le résultat', () => {
+  const origin = fixture(['hypnotic-gaze']);
+  origin.players[2].pos = {x:7,y:5};
+  const pending = waiting(start(origin, {type:'HYPNOTIC_GAZE',playerId:'A1',targetId:'B1'}, samples(.9)));
+  const done = completed(resume(pending, true, samples(.9,0)));
+  expect(done.state.hypnotizedPlayers ?? []).not.toContain('B1');
+  expect(done.state.players[0].usedRerollSkills).toEqual(['pro']);
+});
+
+function hungryFixture() {
+  const origin = fixture(['throw-team-mate','always-hungry']);
+  origin.players[1].skills = ['right-stuff','pro'];
+  origin.players[1].pos = {x:7,y:5};
+  return origin;
+}
+const hungryThrow = {type:'THROW_TEAM_MATE',playerId:'A1',thrownPlayerId:'A2',targetPos:{x:10,y:5}} as const;
+
+it('Toujours affamé : refuser Pro au premier échec permet de sauver le joueur au second jet', () => {
+  const first = waiting(start(hungryFixture(), hungryThrow, samples(0)));
+  const appetite = waiting(resume(first, false, samples(0)));
+  expect(appetite.replay.journal.filter(entry=>entry.kind==='die').at(-1)).toMatchObject({kind:'die',spec:{purpose:'always-hungry-appetite'},value:1});
+  const done = completed(resume(appetite, true, samples(.9,.9,0,0)));
+  expect(done.state.players[1].state).not.toBe('casualty');
+  expect(done.state.players[0].usedRerollSkills).toEqual(['pro']);
+  expect(done.state.players[1].usedRerollSkills).toBeUndefined();
+  expect(done.state.isTurnover).toBe(true);
+  expect(done.journal.filter(entry=>entry.kind==='decision')).toHaveLength(2);
+});
+
+it('un journal v2 reprend Toujours affamé sans introduire la nouvelle décision', () => {
+  const first = waiting(start(hungryFixture(), hungryThrow, samples(0)));
+  const saved = {...first.replay, engineVersion:'pro-action-v2'};
+  const done = completed(resumeProActionResolution(saved, 'A', {
+    decisionId:first.decision.id, expectedRevision:first.revision, optionId:'decline-reroll',
+  }, samples(0)));
+  expect(done.state.players[1].state).toBe('casualty');
+  expect(done.journal.flatMap(entry=>entry.kind==='die'?[entry.spec.purpose]:[])).toEqual(['always-hungry','always-hungry']);
+});
+
+it('Pro facultatif sur le lancer réussi de coéquipier, sans relancer le dé du joueur lancé', () => {
+  const origin = hungryFixture();
+  origin.players[0].skills = ['pro','throw-team-mate'];
+  const pending = waiting(start(origin,hungryThrow,samples(.9)));
+  const done = completed(resume(pending,false,samples(.3,.9)));
+  expect(done.state.players[1].usedRerollSkills).toBeUndefined();
+  expect(done.journal.filter(entry=>entry.kind==='decision')).toHaveLength(1);
+});
