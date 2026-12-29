@@ -1,3 +1,10 @@
+## [1.277.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.276.1...v1.277.0) (2026-12-29)
+
+
+### ✨ Features
+
+* **badges:** BADGE-04 — distinctions Ko-fi et consentement ([#1170](https://github.com/Ryxeuf/fantasy-football-game/issues/1170)) ([098a79b](https://github.com/Ryxeuf/fantasy-football-game/commit/098a79b950f80d4552eeb85f56230826f929df9e))
+
 ## [1.276.1](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.276.0...v1.276.1) (2026-12-29)
 
 
