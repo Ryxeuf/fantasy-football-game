@@ -96,7 +96,7 @@ export async function handleGetSupporterBadgePrivacy(req: AuthenticatedRequest, 
 
 export async function handleUpdateSupporterBadgePrivacy(req: AuthenticatedRequest, res: Response): Promise<void> {
   try {
-    const { publicSupporterBadges } = req.body as z.infer<typeof supporterBadgePrivacySchema>;
+    const { publicSupporterBadges }: z.infer<typeof supporterBadgePrivacySchema> = req.body;
     const updated = await prisma.user.updateMany({
       where: { id: req.user!.id, valid: true, deletedAt: null }, data: { publicSupporterBadges },
     });
