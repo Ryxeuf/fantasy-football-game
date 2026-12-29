@@ -91,8 +91,8 @@ beforeEach(() => {
 describe("GET /leaderboard", () => {
   it("returns the leaderboard envelope with rank, userId, coachName, eloRating", async () => {
     mockedPrisma.user.findMany.mockResolvedValue([
-      { id: "u1", coachName: "Alpha", eloRating: 1500 },
-      { id: "u2", coachName: "Beta", eloRating: 1400 },
+      { id: "u1", coachName: "Alpha", eloRating: 1500, privateProfile: false },
+      { id: "u2", coachName: "Beta", eloRating: 1400, privateProfile: true },
     ]);
     mockedPrisma.user.count.mockResolvedValue(2);
 
@@ -101,8 +101,8 @@ describe("GET /leaderboard", () => {
     expect(status).toBe(200);
     expect(body.success).toBe(true);
     expect(body.data).toEqual([
-      { rank: 1, userId: "u1", coachName: "Alpha", eloRating: 1500 },
-      { rank: 2, userId: "u2", coachName: "Beta", eloRating: 1400 },
+      { rank: 1, userId: "u1", coachName: "Alpha", eloRating: 1500, profileSlug: "~u1" },
+      { rank: 2, userId: "u2", coachName: "Beta", eloRating: 1400, profileSlug: null },
     ]);
     expect(body.meta).toEqual({ total: 2, limit: 50, offset: 0 });
   });

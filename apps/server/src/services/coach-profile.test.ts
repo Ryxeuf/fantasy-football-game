@@ -492,3 +492,11 @@ describe("getCoachEloHistory (S26.3m)", () => {
     expect(mockPrisma.eloSnapshot.findMany).toHaveBeenCalledTimes(1);
   });
 });
+
+it("resolves stable IDs without name collisions and retains privacy filters",async()=>{
+  mockPrisma.user.findMany.mockResolvedValue([buildUser({id:"old"}),buildUser({id:"new"})]);
+  expect((await getCoachPublicProfile("~new",FIXED_NOW))?.id).toBe("new");
+  expect(mockPrisma.user.findMany).toHaveBeenCalledWith(expect.objectContaining({where:{id:"new",valid:true,privateProfile:false,deletedAt:null}}));
+  mockPrisma.user.findMany.mockResolvedValue([]);
+  expect(await getCoachPublicProfile("~private",FIXED_NOW)).toBeNull();
+});

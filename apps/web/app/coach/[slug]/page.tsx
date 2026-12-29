@@ -7,6 +7,7 @@ import CoachLeagueChampionshipsBanner from "./CoachLeagueChampionshipsBanner";
 import CoachEloChart from "./CoachEloChart";
 import CoachExportPdfButton from "./CoachExportPdfButton";
 import CoachProfileHeader from "./CoachProfileHeader";
+import CoachCareerStats, { type CoachCareerStatsData } from "./CoachCareerStats";
 import CoachBadges, { type PublicCoachBadge } from "./CoachBadges";
 import CoachRecentTeams from "./CoachRecentTeams";
 import type { CoachEloSnapshot, CoachPublicProfile } from "./types";
@@ -14,7 +15,7 @@ import type { CoachEloSnapshot, CoachPublicProfile } from "./types";
 // SEO bonus (S26.3 DoD) : la page doit etre indexable. ISR 60 minutes :
 // les profils publics changent peu (ELO, statut supporter), 1h reste
 // raisonnable et reduit la charge backend.
-export const revalidate = 3600;
+export const dynamic = "force-dynamic";
 
 const ELO_HISTORY_DAYS = 90;
 
@@ -40,7 +41,7 @@ async function fetchCoachProfile(
   const base = getServerApiBase();
   const envelope = await fetchServerJson<CoachApiEnvelope>(
     `${base}/coach/${encodeURIComponent(slug)}`,
-    { next: { revalidate: 3600 } },
+    { cache: "no-store" },
   );
   if (!envelope || envelope.success !== true || !envelope.data) {
     return null;
@@ -55,7 +56,7 @@ async function fetchEloHistory(slug: string): Promise<CoachEloSnapshot[]> {
   const base = getServerApiBase();
   const envelope = await safeServerJson<CoachEloHistoryEnvelope>(
     `${base}/coach/${encodeURIComponent(slug)}/elo-history?days=${ELO_HISTORY_DAYS}`,
-    { next: { revalidate: 3600 } },
+    { cache: "no-store" },
   );
   if (!envelope || envelope.success !== true) return [];
   const snapshots = envelope.data?.snapshots;
@@ -65,19 +66,15 @@ async function fetchEloHistory(slug: string): Promise<CoachEloSnapshot[]> {
 export default async function CoachProfilePage({
   params,
 }: CoachPageProps): Promise<JSX.Element> {
-  // Parallelise les deux fetches : si le profil n'existe pas on rend un
-  // 404 et l'historique vide est ignore. Pas de cout supplementaire.
-  const [profile, eloSnapshots, badgeResult] = await Promise.all([
-    fetchCoachProfile(params.slug),
-    fetchEloHistory(params.slug),
-    safeServerJson<{ success: boolean; data: { badges: PublicCoachBadge[] } }>(
-      getServerApiBase() + "/coach/" + encodeURIComponent(params.slug) + "/badges", { cache: "no-store" },
-    ),
+  const profile = await fetchCoachProfile(params.slug);
+  if (!profile) notFound();
+  const slug = "~" + profile.id;
+  const base = getServerApiBase() + "/coach/" + encodeURIComponent(slug);
+  const [eloSnapshots, badgeResult, statsResult] = await Promise.all([
+    fetchEloHistory(slug),
+    safeServerJson<{success:boolean; data:{badges:PublicCoachBadge[]}}>(base+"/badges",{cache:"no-store"}),
+    safeServerJson<{success:boolean; data:CoachCareerStatsData}>(base+"/stats",{cache:"no-store"}),
   ]);
-  if (!profile) {
-    notFound();
-  }
-
   // Si un admin a masque le coach du classement, l'API renvoie deja
   // `eloRating: null` et `leaderboardStatusVisible: false`, et
   // `/elo-history` renvoie []. On evite simplement de monter le composant
@@ -87,7 +84,9 @@ export default async function CoachProfilePage({
 
   return (
     <main className="max-w-4xl mx-auto p-6 space-y-6">
+      <a href="/coach" className="text-sm text-nuffle-bronze hover:underline">← Annuaire des coachs</a>
       <CoachProfileHeader profile={profile} />
+      <CoachCareerStats stats={statsResult?.success ? statsResult.data : null} />
       <CoachBadges badges={badgeResult?.success ? badgeResult.data.badges : []} />
       <CoachChampionshipsBanner championships={profile.championships} />
       <CoachCupChampionshipsBanner cupChampionships={profile.cupChampionships} />

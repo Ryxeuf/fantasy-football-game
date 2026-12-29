@@ -112,6 +112,8 @@ export async function getCoachPublicProfile(
 ): Promise<CoachPublicProfile | null> {
   const normalised = slug.trim();
   if (normalised.length === 0) return null;
+  const stableId = normalised.startsWith("~") ? normalised.slice(1) : null;
+  if (stableId !== null && !/^[a-zA-Z0-9_-]{1,128}$/.test(stableId)) return null;
 
   const candidates = (await (prisma as unknown as {
     user: {
@@ -119,7 +121,7 @@ export async function getCoachPublicProfile(
     };
   }).user.findMany({
     // Lot P.A.2 — exclut les comptes soft-deleted (helper whereActiveUser).
-    where: { valid: true, privateProfile: false, deletedAt: null },
+    where: { valid: true, privateProfile: false, deletedAt: null, ...(stableId !== null ? { id: stableId } : {}) },
     select: {
       id: true,
       coachName: true,
@@ -137,7 +139,7 @@ export async function getCoachPublicProfile(
   })) as CandidateUser[];
 
   const match = candidates.find(
-    (u) => coachSlugFrom(u.coachName) === normalised,
+    (u) => stableId !== null ? u.id === stableId : coachSlugFrom(u.coachName) === normalised,
   );
   if (!match) return null;
 

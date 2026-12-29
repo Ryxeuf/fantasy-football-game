@@ -4,6 +4,7 @@ import { API_BASE } from "../../auth-client";
 
 interface PrivateProfileToggleProps {
   initialValue: boolean;
+  publicProfileHref?: string;
 }
 
 type Status =
@@ -14,6 +15,7 @@ type Status =
 
 export default function PrivateProfileToggle({
   initialValue,
+  publicProfileHref,
 }: PrivateProfileToggleProps): JSX.Element {
   const [enabled, setEnabled] = useState<boolean>(initialValue);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
@@ -74,6 +76,7 @@ export default function PrivateProfileToggle({
           Cacher mon profil public
         </span>
       </label>
+      {!enabled && status.kind !== "saving" && publicProfileHref && <a className="block mt-3 text-sm font-semibold text-nuffle-bronze underline" href={publicProfileHref}>Voir mon profil public</a>}
       {status.kind !== "idle" && (
         <p
           data-testid="private-profile-status"

@@ -123,3 +123,11 @@ describe("leagueResultFromOfflineSnapshot", () => {
     expect(leagueResultFromOfflineSnapshot({ input: { scoreHome: 1 } })).toBeNull();
   });
 });
+
+it("excludes self-play and incomplete cup results",()=>{
+  const stats=summarizeCompetitionAchievementStats({teams,leagueMatches:[leagueMatch("T1","T2",3,0)],cupMatches:[
+    {teamAId:"T1",teamBId:"T2",scoreTeamA:2,scoreTeamB:0,actions:[]},
+    {teamAId:"T1",teamBId:"X",scoreTeamA:null,scoreTeamB:0,actions:[]},
+  ]});
+  expect(stats.matchesPlayed).toBe(0);
+});

@@ -662,6 +662,7 @@ export default function ProfilePage() {
       {profile && (
         <PrivateProfileToggle
           initialValue={profile.privateProfile === true}
+          publicProfileHref={"/coach/" + encodeURIComponent("~" + profile.id)}
         />
       )}
 

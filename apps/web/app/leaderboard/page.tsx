@@ -14,6 +14,7 @@ interface LeaderboardEntry {
   userId: string;
   coachName: string;
   eloRating: number;
+  profileSlug?: string | null;
 }
 
 interface LeaderboardMeta {
@@ -107,6 +108,7 @@ export default function LeaderboardPage() {
         <p className="text-sm sm:text-base text-gray-600">
           {t.leaderboard.description}
         </p>
+        <a href="/coach" className="inline-block mt-2 text-sm text-nuffle-bronze font-semibold underline">Annuaire des coachs</a>
       </div>
 
       {/* Statistics cards */}
@@ -177,7 +179,7 @@ export default function LeaderboardPage() {
                       entry.rank
                     )}
                   </td>
-                  <td className="px-4 py-3 text-sm">{entry.coachName}</td>
+                  <td className="px-4 py-3 text-sm">{entry.profileSlug ? <a className="text-nuffle-bronze font-medium hover:underline" href={"/coach/" + encodeURIComponent(entry.profileSlug)}>{entry.coachName}</a> : entry.coachName}</td>
                   <td className="px-4 py-3 text-sm text-right font-score text-lg">
                     {entry.eloRating}
                   </td>

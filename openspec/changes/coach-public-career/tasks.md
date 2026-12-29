@@ -1,0 +1,5 @@
+- [x] Agrégation carrière partagée
+- [x] Profil et annuaire public
+- [x] Liens stables et respect de la vie privée
+- [x] Tests de régression
+- [ ] CI complète

@@ -11,6 +11,7 @@ const router = Router();
  *   - offset: pagination offset (default 0)
  */
 router.get("/", async (req, res) => {
+  res.setHeader("Cache-Control","no-store");
   try {
     const limit = Math.min(
       Math.max(1, parseInt(req.query.limit as string, 10) || 50),
@@ -29,6 +30,7 @@ router.get("/", async (req, res) => {
     //    figés à 1000 ELO par défaut.
     const where = {
       valid: true,
+      deletedAt: null,
       role: { not: "ai" },
       leaderboardStatus: "visible",
       eloSnapshots: { some: {} },
@@ -41,6 +43,7 @@ router.get("/", async (req, res) => {
           id: true,
           coachName: true,
           eloRating: true,
+          privateProfile: true,
         },
         orderBy: { eloRating: "desc" },
         take: limit,
@@ -54,6 +57,7 @@ router.get("/", async (req, res) => {
       userId: user.id,
       coachName: user.coachName,
       eloRating: user.eloRating,
+      profileSlug: user.privateProfile === false ? "~" + user.id : null,
     }));
 
     return res.json({

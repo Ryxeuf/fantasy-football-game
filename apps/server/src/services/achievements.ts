@@ -388,6 +388,11 @@ interface RawSelection {
     status: string;
     /** Match de LIGUE déjà reporté au classement : compté par la ligue. */
     leagueScoredAt?: Date | string | null;
+    leagueSeasonId?: string | null;
+    mode?: string;
+    aiOpponent?: boolean;
+    forfeitedAt?: Date | string | null;
+    cancelledAt?: Date | string | null;
     turns: Array<{ payload: unknown }>;
     teamSelections: Array<{ id: string; userId: string }>;
   };
@@ -439,13 +444,14 @@ const EMPTY_COMPETITION_STATS: CompetitionAchievementStats = {
  */
 async function computeCompetitionStats(
   userId: string,
-): Promise<CompetitionAchievementStats> {
+  strict = false,
+): Promise<{ league: CompetitionAchievementStats; cup: CompetitionAchievementStats }> {
   try {
     const teams = (await (prisma as any).team.findMany({
       where: { ownerId: userId },
       select: { id: true, roster: true },
     })) as Array<{ id: string; roster: string }>;
-    if (teams.length === 0) return EMPTY_COMPETITION_STATS;
+    if (teams.length === 0) return { league: EMPTY_COMPETITION_STATS, cup: EMPTY_COMPETITION_STATS };
     const teamIds = teams.map((t) => t.id);
     const [leagueRows, cupMatches] = (await Promise.all([
       // Résultats de ligue validés (feuille ou saisie du commissaire) : leur
@@ -453,6 +459,8 @@ async function computeCompetitionStats(
       (prisma as any).match.findMany({
         where: {
           mode: OFFLINE_MATCH_MODE,
+          forfeitedAt: null,
+          cancelledAt: null,
           leagueScoredAt: { not: null },
           leaguePairing: {
             OR: [
@@ -509,18 +517,32 @@ async function computeCompetitionStats(
       awayTeamId: m.leaguePairing?.awayParticipant?.teamId ?? null,
       offlineResultInput: m.offlineResultInput,
     }));
-    return summarizeCompetitionAchievementStats({ teams, leagueMatches, cupMatches });
+    return { league: summarizeCompetitionAchievementStats({ teams, leagueMatches, cupMatches: [] }), cup: summarizeCompetitionAchievementStats({ teams, leagueMatches: [], cupMatches }) };
   } catch (e: unknown) {
     serverLog.error(`[achievements] stats de competition indisponibles user=${userId}`, e);
-    return EMPTY_COMPETITION_STATS;
+    if (strict) throw e;
+    return { league: EMPTY_COMPETITION_STATS, cup: EMPTY_COMPETITION_STATS };
   }
 }
 
-export async function computeUserStats(
-  userId: string,
-): Promise<UserAchievementStats> {
+export interface CoachMatchStats {
+  matchesPlayed: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  touchdowns: number;
+  casualties: number;
+  rostersPlayed: Set<string>;
+  winsByRoster: Map<string, number>;
+  onlineMatches: number;
+  leagueMatches: number;
+  cupMatches: number;
+}
+
+/** Read-only career stats. Strict consumers must not present DB errors as zeroes. */
+export async function computeCoachMatchStats(userId: string, strictCompetition = false): Promise<CoachMatchStats> {
   const selections = (await (prisma as any).teamSelection.findMany({
-    where: { userId, match: { status: "ended" } },
+    where: { userId, match: { status: "ended", mode: { not: OFFLINE_MATCH_MODE }, aiOpponent: false, forfeitedAt: null, cancelledAt: null, OR: [{ leagueSeasonId: null }, { leagueScoredAt: { not: null } }] } },
     include: {
       teamRef: { select: { roster: true } },
       match: {
@@ -543,28 +565,32 @@ export async function computeUserStats(
   const rostersPlayed = new Set<string>();
   const winsByRoster = new Map<string, number>();
 
-  // Un match de LIGUE joué en ligne et déjà reporté au classement est compté
-  // par la ligue (`computeCompetitionStats`) : pas deux fois.
-  const onlineSelections = selections.filter(
-    (s) => s.match?.status === "ended" && !s.match.leagueScoredAt,
+  // Offline and online sources are disjoint. A validated online league
+  // match counts once in the league category, never again as offline.
+  const onlineSelections = selections.filter(({ match }) =>
+    match?.status === "ended" && match.mode !== OFFLINE_MATCH_MODE &&
+    !match.aiOpponent && !match.forfeitedAt && !match.cancelledAt &&
+    (match.leagueSeasonId ? !!match.leagueScoredAt : !match.leagueScoredAt),
   );
-
+  const counted = new Set<string>();
+  let onlineLeagueMatches = 0;
   for (const sel of onlineSelections) {
     const allSels = sel.match.teamSelections;
-    if (allSels.length < 2) continue;
-    const teamSide: "A" | "B" = allSels[0].id === sel.id ? "A" : "B";
-
+    if (allSels.length !== 2 || allSels[0].userId === allSels[1].userId) continue;
+    const sideIndex = allSels.findIndex(s => s.id === sel.id && s.userId === userId);
+    if (sideIndex < 0 || counted.has(sel.match.id)) continue;
+    const teamSide = sideIndex === 0 ? "A" : "B";
     const roster = sel.teamRef?.roster;
-    if (roster) rostersPlayed.add(roster);
-
     const lastTurn = sel.match.turns[0];
     const gs = lastTurn ? parseGameState(lastTurn.payload) : null;
-    if (!gs) continue;
-
-    const myScore =
-      teamSide === "A" ? gs.score?.teamA ?? 0 : gs.score?.teamB ?? 0;
-    const oppScore =
-      teamSide === "A" ? gs.score?.teamB ?? 0 : gs.score?.teamA ?? 0;
+    const scoreA = gs?.score?.teamA, scoreB = gs?.score?.teamB;
+    if (!gs || typeof scoreA !== "number" || typeof scoreB !== "number" ||
+      !Number.isInteger(scoreA) || !Number.isInteger(scoreB) || scoreA < 0 || scoreB < 0) continue;
+    counted.add(sel.match.id);
+    if (sel.match.leagueSeasonId) onlineLeagueMatches++;
+    if (roster) rostersPlayed.add(roster);
+    const myScore = teamSide === "A" ? scoreA : scoreB;
+    const oppScore = teamSide === "A" ? scoreB : scoreA;
 
     touchdowns += myScore;
     if (myScore > oppScore) {
@@ -585,6 +611,20 @@ export async function computeUserStats(
     }
   }
 
+  const onlineMatches = wins + draws + losses - onlineLeagueMatches;
+  const { league, cup } = await computeCompetitionStats(userId, strictCompetition);
+  for (const stats of [league, cup]) {
+    wins += stats.wins; draws += stats.draws; losses += stats.losses;
+    touchdowns += stats.touchdowns; casualties += stats.casualties;
+    for (const roster of stats.rostersPlayed) rostersPlayed.add(roster);
+    for (const [roster, count] of stats.winsByRoster) winsByRoster.set(roster, (winsByRoster.get(roster) ?? 0) + count);
+  }
+  return { matchesPlayed: wins + draws + losses, wins, draws, losses, touchdowns, casualties,
+    rostersPlayed, winsByRoster, onlineMatches, leagueMatches: league.matchesPlayed + onlineLeagueMatches, cupMatches: cup.matchesPlayed };
+}
+
+export async function computeUserStats(userId: string): Promise<UserAchievementStats> {
+  const { onlineMatches: _online, leagueMatches: _league, cupMatches: _cup, ...matchStats } = await computeCoachMatchStats(userId);
   const friendsCount = (await (prisma as any).friendship.count({
     where: {
       status: "accepted",
@@ -608,29 +648,8 @@ export async function computeUserStats(
     serverLog.error(`[achievements] stats de pronostic indisponibles user=${userId}`, e);
   }
 
-  // Ligue et coupe : le cœur du site, joué sur table et saisi sur feuille.
-  const competition = await computeCompetitionStats(userId);
-  for (const roster of competition.rostersPlayed) rostersPlayed.add(roster);
-  for (const [roster, count] of competition.winsByRoster) {
-    winsByRoster.set(roster, (winsByRoster.get(roster) ?? 0) + count);
-  }
-
-  return {
-    matchesPlayed: onlineSelections.length + competition.matchesPlayed,
-    wins: wins + competition.wins,
-    draws: draws + competition.draws,
-    losses: losses + competition.losses,
-    touchdowns: touchdowns + competition.touchdowns,
-    casualties: casualties + competition.casualties,
-    friendsCount,
-    rostersPlayed,
-    winsByRoster,
-    leaguesCommissioned,
-    predictionsCorrect: predictions.correct,
-    predictionsExact: predictions.exact,
-    oracleTitles: predictions.oracleTitles,
-    standsOracleTitles: predictions.standsOracleTitles,
-  };
+  return { ...matchStats, friendsCount, leaguesCommissioned, predictionsCorrect: predictions.correct,
+    predictionsExact: predictions.exact, oracleTitles: predictions.oracleTitles, standsOracleTitles: predictions.standsOracleTitles };
 }
 
 // ---------------------------------------------------------------------------
