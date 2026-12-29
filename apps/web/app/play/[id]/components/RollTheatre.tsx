@@ -325,7 +325,7 @@ export function RollTheatre({
     );
   }
   const highlights = asyncReturn && recap && recap.revision === revision && !motion
-    ? <AwayReplay key={revision} recap={recap} dismiss={() => setRecap(undefined)} /> : null;
+    ? <AwayReplay state={state} key={revision} recap={recap} dismiss={() => setRecap(undefined)} /> : null;
   if (!step)
     return <div className="flex flex-col items-center gap-1">{highlights}{steps.length ? (
       <button

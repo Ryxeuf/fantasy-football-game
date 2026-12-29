@@ -26,3 +26,13 @@ it("discards actions before the coach's own latest command", () => {
   expect(awayReplay(turns, "coach", 0)).toBeUndefined();
   expect(awayReplay([...turns, row(3)], "coach", 0)?.frames.map(f => f.players[0].x)).toEqual([2,3]);
 });
+
+it("projects the block participants without revealing decision options", () => {
+  const first = row(1);
+  const next = row(2);
+  Object.assign(first.payload.gameState, { pendingPushChoice: { attackerId: "A", targetId: "B", options: ["private"] } });
+  next.payload.move.type = "ANSWER_DECISION";
+  const replay = awayReplay([first, next], "coach", 1)!;
+  expect(replay.frames[1]).toMatchObject({ contact: { attacker: "A", target: "B" } });
+  expect(JSON.stringify(replay)).not.toContain("private");
+});
