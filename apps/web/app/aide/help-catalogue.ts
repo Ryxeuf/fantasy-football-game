@@ -608,6 +608,16 @@ export const HELP_CATEGORIES: readonly HelpCategory[] = [
     intro: "Suivre l'actualité du site, donner votre avis et le soutenir.",
     features: [
       {
+        id: "annuaire-coachs",
+        title: "Annuaire et profils des coachs",
+        icon: "👥",
+        href: "/coach",
+        access: "public",
+        description:
+          "Retrouvez les coachs ayant un profil public, leurs badges, leurs équipes publiques et leurs statistiques de carrière en ligne, en ligue et en coupe.",
+        links: [{ label: "Confidentialité de mon profil", href: "/me/profile" }],
+      },
+      {
         id: "blog",
         title: "Blog",
         icon: "📝",
