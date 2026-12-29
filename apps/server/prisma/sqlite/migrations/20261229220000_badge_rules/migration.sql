@@ -1,0 +1,3 @@
+ALTER TABLE "Badge" ADD COLUMN "ruleDefinition" TEXT;
+ALTER TABLE "Badge" ADD COLUMN "ruleEnabled" BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE "UserBadge" ADD COLUMN "revokedAt" DATETIME;
