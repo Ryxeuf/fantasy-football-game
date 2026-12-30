@@ -372,7 +372,7 @@ describe("Regle: resolveTeamSpriteManifest (H.6 sprite sheets - sub-task 4)", ()
 
     it("returns null when the roster slug has no registered sprite", () => {
       expect(
-        resolveTeamSpriteManifest(makePlayer("A"), { teamA: "dwarf" }),
+        resolveTeamSpriteManifest(makePlayer("A"), { teamA: "wood_elf" }),
       ).toBeNull();
     });
 
@@ -423,13 +423,13 @@ describe("Regle: resolveTeamSpriteManifest (H.6 sprite sheets - sub-task 4)", ()
         expect(
           resolveTeamSpriteManifest(makePlayer("A"), {
             teamA: slugA,
-            teamB: "dwarf",
+            teamB: "wood_elf",
           }),
         ).not.toBeNull();
         expect(
           resolveTeamSpriteManifest(makePlayer("B"), {
             teamA: slugA,
-            teamB: "dwarf",
+            teamB: "wood_elf",
           }),
         ).toBeNull();
       });
@@ -450,7 +450,7 @@ describe("Regle: shouldUseTeamSprite (H.6 sprite sheets - sub-task 4)", () => {
   });
 
   it("returns false when the roster slug has no registered sprite", () => {
-    expect(shouldUseTeamSprite(makePlayer("A"), { teamA: "dwarf" })).toBe(
+    expect(shouldUseTeamSprite(makePlayer("A"), { teamA: "wood_elf" })).toBe(
       false,
     );
   });
@@ -489,17 +489,17 @@ describe("Regle: shouldUseTeamSprite (H.6 sprite sheets - sub-task 4)", () => {
     }
   });
 
-  it.each(["human", "skaven", "goblin"])("keeps the %s miniature for prone or stunned players", roster => {
+  it.each(["human", "skaven", "goblin", "orc", "dwarf"])("keeps the %s miniature for prone or stunned players", roster => {
     expect(shouldUseTeamSprite(makePlayer("A", true), { teamA: roster })).toBe(true);
     expect(resolveTeamSpriteManifest(makePlayer("A", true), { teamA: roster })?.atlasUrl).toContain(roster + "-base");
   });
 
-  it("uses all three registered atlases and preserves other roster fallbacks", () => {
+  it("uses all five registered atlases and preserves other roster fallbacks", () => {
     for (const slug of Object.keys(ROSTER_COLORS)) {
       expect(
         shouldUseTeamSprite(makePlayer("A"), { teamA: slug }),
         `unexpected sprite path for "${slug}"`,
-      ).toBe(["human", "skaven", "goblin"].includes(slug));
+      ).toBe(["human", "skaven", "goblin", "orc", "dwarf"].includes(slug));
     }
   });
 });

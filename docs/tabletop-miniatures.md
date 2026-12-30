@@ -1,6 +1,6 @@
 # Figurines personnalisables du plateau
 
-Les packs humains, skavens et gobelins utilisent une planche neutre et deux masques WebP indépendants (maillot et détails d'armure). Les illustrations sont des créations originales du projet. Les accessoires, peaux, fourrures et socles ne sont pas teintés.
+Les packs humains, skavens, gobelins, orques et nains utilisent une planche neutre et deux masques WebP indépendants (maillot et détails d'armure). Les illustrations sont des créations originales du projet. Les accessoires, peaux, fourrures et socles ne sont pas teintés.
 
 ## Format et extension
 
@@ -16,5 +16,9 @@ Les packs humains, skavens et gobelins utilisent une planche neutre et deux masq
 - Humains : trois-quart, lanceur, receveur, blitzer, ogre, aspirant Halfling (6 cellules, 960 × 160).
 - Skavens : rat des clans, lanceur, blitzer, coureur d'égouts encapuchonné avec cape personnalisable, rat ogre (5 cellules, 800 × 160).
 - Gobelins : trois-quart, bomba, cinglé, fanatique, échassier à ressort, ouligan, plongeur de la mort, troll entraîné.
+- Orques : trois-quart orque, trois-quart gobelin, lanceur orque, blitzer orque, bloqueur Kosto, troll (6 cellules, 960 × 160).
+- Nains : trois-quart nain, coureur nain, tueur de trolls, blitzer nain, roule-mort (5 cellules, 800 × 160).
+
+La personnalisation de tous ces maillots reste réservée au flag `online_play`, côté interface et API.
 
 Pour un nouveau pack, ajouter les trois fichiers, les alias du référentiel et l'entrée du registre, puis tester le chargement, l'éditeur de maillot, la position inconnue et les états couchés. Tester les palettes opposées et les matchs miroir sur téléphone et desktop.
