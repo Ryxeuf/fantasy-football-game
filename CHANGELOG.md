@@ -1,3 +1,10 @@
+## [1.283.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.282.0...v1.283.0) (2026-12-30)
+
+
+### ✨ Features
+
+* **game:** ajouter les figurines Hommes Lézard et Morts ambulants ([82917cf](https://github.com/Ryxeuf/fantasy-football-game/commit/82917cfd9c274e2caeddc946b6821409f928b8bd))
+
 ## [1.282.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.281.0...v1.282.0) (2026-12-30)
 
 
