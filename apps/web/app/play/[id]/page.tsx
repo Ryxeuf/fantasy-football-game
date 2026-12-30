@@ -621,7 +621,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
     ? decision.options.find(o => o.id === pushPick.option) : undefined;
   const preview = selectedPush && decision && !motion ? projectPush(state,decision.rule,selectedPush) : undefined;
   function selectOption(id:string) {
-    if (!decision || decision.coach !== myTeamSide || moveSubmitting) return;
+    if (!state || !decision || decision.coach !== myTeamSide || moveSubmitting) return;
     const option = decision.options.find(o => o.id === id);
     if (!option) return;
     if (projectPush(state,decision.rule,option)) {
