@@ -91,6 +91,7 @@ import cupPlayoffRoutes from "./routes/cup-playoffs";
 import cupTeamRosterRoutes from "./routes/cup-team-roster";
 import cupLeaderboardRoutes from "./routes/cup-leaderboards";
 import cupPredictionRoutes from "./routes/cup-predictions";
+import friendlyRoutes from "./routes/friendly";
 import localMatchRoutes from "./routes/local-match";
 import matchmakingRoutes from "./routes/matchmaking";
 import leaderboardRoutes from "./routes/leaderboard";
@@ -133,6 +134,7 @@ import {
   AI_TRAINING_FLAG,
   ONLINE_PLAY_FLAG,
   PLAY_MATCHMAKING_FLAG,
+  FRIENDLY_FLAG,
   OFFLINE_MATCH_FLAG,
   COMPETITION_PDF_EXPORTS_FLAG,
   HOME_NEWS_TICKER_FLAG,
@@ -441,6 +443,7 @@ app.use("/cup", cupLeaderboardRoutes);
 // `/cup/rounds/:id/predictions/close`, `/cup/:id/predictions-scope`.
 app.use("/cup", cupPredictionRoutes);
 app.use("/cup", cupRoutes);
+app.use("/friendly", requireFeatureFlag(FRIENDLY_FLAG), friendlyRoutes);
 // Partie offline : gatee comme la partie en ligne. Le flag est OFF par
 // defaut (cf. services/featureFlags.OFFLINE_MATCH_FLAG) — la saisie d'un
 // resultat passe par la feuille de match. Le MODELE `LocalMatch` continue
@@ -1562,6 +1565,10 @@ if (process.env.TEST_SQLITE === "1") {
           // OFF en prod, ON pour les suites : les specs e2e-api exercent
           // encore /local-match, et l'API /feature-flags/me ne renvoie que
           // les cles PRESENTES en base (meme en force-enabled).
+          key: FRIENDLY_FLAG,
+          description: "Matchs amicaux avec feuille commune",
+        },
+        {
           key: OFFLINE_MATCH_FLAG,
           description:
             "Partie offline (Match Local) — hub /local-matches, creation, saisie des actions, partage.",
