@@ -29,6 +29,10 @@ it.each(["safe", "short", "manual"] as const)("keeps all five squares when targe
   expect(result.current.opponent).toContain("#8");
   expect(result.current.forecast?.attacker.pos).toMatchObject(path[path.length - 1]);
   expect(result.current.forecast?.target.id).toBe(receiver.id);
+  act(() => result.current.compare());
+  expect(result.current.alternatives).toHaveLength(1);
+  expect(result.current.route).toBe(planned);
+  expect(result.current.forecast?.target.id).toBe(receiver.id);
   expect(result.current.frenzyHint).toContain("sprint 2+");
   const post = vi.fn(async (_url: string, _init: RequestInit) => ({
     ok: true, json: async () => ({ success: true, data: {
@@ -181,6 +185,10 @@ it("keeps the selected rush approach and shows the extra sprint for the block", 
   expect(result.current.route?.steps[1].rolls).toContainEqual({ kind: "Sprint", target: 2 });
   expect(result.current.opponent).toContain("sprint 2+ avant le blocage");
   expect(result.current.forecast?.target.id).toBe(receiver.id);
+  act(() => result.current.compare());
+  expect(result.current.alternatives).toHaveLength(1);
+  expect(result.current.route).toBe(planned);
+  expect(result.current.forecast?.target.id).toBe(receiver.id);
 });
 
 
@@ -201,7 +209,38 @@ it("changes the blitz target from the coach's original waypoint, not the old app
   act(() => { result.current.pick(waypoint); });
   act(() => { result.current.approach(receiver.id); });
   expect(result.current.forecast?.target.id).toBe(receiver.id);
+  act(() => result.current.compare());
+  expect(result.current.alternatives).toHaveLength(1);
+  expect(result.current.route?.steps[0]).toMatchObject(waypoint);
+  expect(result.current.forecast?.target.id).toBe(receiver.id);
   act(() => { result.current.approach(other.id); });
   expect(result.current.route?.steps[0]).toMatchObject(waypoint);
   expect(result.current.forecast?.target.id).toBe(other.id);
+});
+
+it("compares the final leg without discarding waypoints or sending a command", () => {
+  const state = setup() as ExtendedGameState;
+  const [runner, , marker] = state.players;
+  state.players = [
+    { ...runner, pm: 8, pos: { x: 4, y: 7 } },
+    { ...marker, pos: { x: 7, y: 7 } },
+  ];
+  state.selectedPlayerId = runner.id;
+  const accept = vi.fn();
+  const first = { x: 5, y: 7 };
+  const {result} = renderHook(() => useMovementPlanner("m",state,[first],true,accept));
+  act(() => { result.current.pick(first); });
+  act(() => { result.current.pick({x:9,y:7}); });
+  const original = result.current.route;
+  act(() => result.current.compare());
+  expect(result.current.route).toBe(original);
+  const [safe, short] = result.current.alternatives!;
+  expect(safe.path.steps.length).toBeGreaterThan(short.path.steps.length);
+  expect(safe.path.chance).toBeGreaterThan(short.path.chance);
+  act(() => result.current.preview(short.path));
+  expect(result.current.route?.steps[0]).toMatchObject(first);
+  expect(result.current.route).toBe(short.path);
+  expect(accept).not.toHaveBeenCalled();
+  act(() => result.current.undo());
+  expect(result.current.alternatives).toBeUndefined();
 });
