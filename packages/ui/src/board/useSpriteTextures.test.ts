@@ -38,8 +38,17 @@ describe("Regle: buildSpriteLoadPlan (H.6 sprite sheets - sub-task 5)", () => {
 
   it("returns empty plan when rosters have no registered sprites", () => {
     expect(
-      buildSpriteLoadPlan({ teamA: "norse", teamB: "high_elf" }),
+      buildSpriteLoadPlan({ teamA: "norse", teamB: "bretonnian" }),
     ).toEqual([]);
+  });
+
+  it("loads the Black Orc, High Elf and Ogre atlases with both masks", () => {
+    const plan = [...buildSpriteLoadPlan({ teamA: "black_orc", teamB: "high_elf" }), ...buildSpriteLoadPlan({ teamA: "ogre", teamB: "ogre" })];
+    expect(plan.map(entry => entry.slug)).toEqual(["black_orc", "high_elf", "ogre"]);
+    for (const { manifest } of plan) {
+      expect(manifest.primaryMaskUrl).toBeTruthy();
+      expect(manifest.secondaryMaskUrl).toBeTruthy();
+    }
   });
 
   it("loads the Tomb Kings, Vampire and Nurgle atlases with both masks", () => {
@@ -98,7 +107,7 @@ describe("Regle: buildSpriteLoadPlan (H.6 sprite sheets - sub-task 5)", () => {
     const slugA = TEST_SLUGS[0];
     const manifest = registerFakeSprite(slugA);
 
-    const plan = buildSpriteLoadPlan({ teamA: slugA, teamB: "high_elf" });
+    const plan = buildSpriteLoadPlan({ teamA: slugA, teamB: "bretonnian" });
     expect(plan).toHaveLength(1);
     expect(plan[0]).toEqual({ slug: slugA, manifest });
   });

@@ -37,7 +37,7 @@ describe("team jersey customization", () => {
     const res = response();
     await handleUpdateTeamJersey(request("#112233", "#aabbcc"), res as unknown as Response);
     expect(prisma.team.updateMany).toHaveBeenCalledWith({
-      where: { id: "team-1", ownerId: "coach-1", deletedAt: null, roster: { in: ["human", "skaven", "goblin", "orc", "dwarf", "lizardmen", "undead", "wood_elf", "dark_elf", "chaos_chosen", "amazon", "necromantic_horror", "halfling", "tomb_kings", "vampire", "nurgle"] }, jerseyPrimary: null, jerseySecondary: null },
+      where: { id: "team-1", ownerId: "coach-1", deletedAt: null, roster: { in: ["human", "skaven", "goblin", "orc", "dwarf", "lizardmen", "undead", "wood_elf", "dark_elf", "chaos_chosen", "amazon", "necromantic_horror", "halfling", "tomb_kings", "vampire", "nurgle", "black_orc", "high_elf", "ogre"] }, jerseyPrimary: null, jerseySecondary: null },
       data: { jerseyPrimary: "#112233", jerseySecondary: "#aabbcc" },
     });
     expect(safeRecordTeamAudit).toHaveBeenCalledWith(prisma, expect.objectContaining({
