@@ -85,7 +85,7 @@ export function movementRoutes(
           getPickupSkillModifiers(state, player);
         rolls.push({
           kind: "Ramassage",
-          target: calculatePickupTarget(player, mod),
+          target: state.secureBallPlayerId === player.id ? 2 : calculatePickupTarget(player, mod),
         });
       }
       return rolls;

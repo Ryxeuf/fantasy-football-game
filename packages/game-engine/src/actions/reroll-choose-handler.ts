@@ -47,7 +47,7 @@ import { getWeatherModifiers } from '../mechanics/weather-effects';
  * Retourne le seuil Loner du joueur (3, 4 ou 5) ou `null` s'il n'a
  * pas Loner.
  */
-function getLonerThreshold(player: Player): number | null {
+export function getLonerThreshold(player: Player): number | null {
   if (hasSkill(player, 'loner-3')) return 3;
   if (hasSkill(player, 'loner-4')) return 4;
   if (hasSkill(player, 'loner-5')) return 5;

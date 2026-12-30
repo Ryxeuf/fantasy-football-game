@@ -80,7 +80,7 @@ export function BlockForecast({
       <strong>
         {info.blitz ? "Blitz" : "Blocage"} · {info.summary}
       </strong>
-      <TacticalKey info={info}/>
+      <TacticalKey info={info} />
       <div className="grid grid-cols-2 gap-3">
         {line(info.attacker, info.offensive, true)}
         {line(info.target, info.defensive, false)}
@@ -107,9 +107,22 @@ export function BlockForecast({
         </div>
       </div>
       <p className="text-xs text-slate-300">
-        Estimation du premier blocage, sans relance, trajet, tests préalables ni
-        sortie de terrain. Le coach choisit le dé le plus favorable à son camp.
+        Valeurs de base sans relance. Premier blocage hors trajet, tests
+        préalables et sortie de terrain. Le coach choisit le dé le plus
+        favorable à son camp.
       </p>
+      {info.retry && (
+        <div className="rounded-lg bg-slate-800 p-2 text-xs">
+          <strong className="text-amber-200">
+            Avec {info.retry.names.join(" ou ")} si disponible au contact
+          </strong>
+          <p>
+            Cible seule au sol {percent(info.retry.success)} · Chute de ton
+            joueur {percent(info.retry.risk)}
+          </p>
+          <p>Un dé relancé en priorité pour éviter la chute.</p>
+        </div>
+      )}
     </section>
   );
 }

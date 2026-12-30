@@ -112,3 +112,23 @@ it("shows chain pushes only without free squares and flags a surf", () => {
       ?.pushes,
   ).toEqual([{ x: 26, y: 5, crowd: true, chain: false }]);
 });
+
+it("rerolls Both Down with Brawler only on a standing block", () => {
+  const state = board(a, b);
+  state.players[0].skills = ["brawler"];
+  const odds = blockForecast(state, move)!;
+  expect(odds.retry?.risk).toBeCloseTo(1 / 6 + ((1 / 6) * 2) / 6);
+  expect(odds.retry?.success).toBeCloseTo(2 / 6 + ((1 / 6) * 2) / 6);
+  state.declaredBlitzId = a.id;
+  expect(blockForecast(state, move)?.retry).toBeUndefined();
+});
+it("uses Pro on one die and never grants a team reroll on block dice", () => {
+  const state = board(a, b);
+  state.players[0].skills = ["pro"];
+  state.teamRerolls = { teamA: 1, teamB: 0 };
+  expect(blockForecast(state, move)?.retry?.risk).toBeCloseTo(
+    (1 / 3) * (1 - ((4 / 6) * 2) / 3),
+  );
+  state.players[0].usedRerollSkills = ["pro"];
+  expect(blockForecast(state, move)?.retry).toBeUndefined();
+});
