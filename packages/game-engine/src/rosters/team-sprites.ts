@@ -39,7 +39,7 @@ export interface TeamSpriteManifest {
 }
 
 /**
- * Roster slug → sprite manifest. Human, Skaven, Goblin, Orc, Dwarf, Lizardmen and Undead packs ship layered atlases.
+ * Roster slug → sprite manifest. Ten roster packs ship layered atlases.
  *
  * Exported as a mutable record to allow the renderer (or tests) to register
  * manifests dynamically, e.g. for storybook fixtures or A/B experiments.
@@ -49,7 +49,7 @@ export interface TabletopMiniatureRole {
   readonly label: string;
   readonly aliases: readonly string[];
 }
-export const TABLETOP_MINIATURE_ROSTERS = ["human", "skaven", "goblin", "orc", "dwarf", "lizardmen", "undead"] as const;
+export const TABLETOP_MINIATURE_ROSTERS = ["human", "skaven", "goblin", "orc", "dwarf", "lizardmen", "undead", "wood_elf", "dark_elf", "chaos_chosen"] as const;
 type TabletopRoster = typeof TABLETOP_MINIATURE_ROSTERS[number];
 
 /** Ordered to match the horizontal 160px sprite atlas for each roster. */
@@ -106,6 +106,27 @@ const TABLETOP_ROLES: Record<TabletopRoster, readonly TabletopMiniatureRole[]> =
     { frame: "ghoul", label: "Coureur Goule", aliases: ["undead_ghoul_runner", "undead_coureur_goule", "Ghoul Runner", "Coureur Goule", "Ghoul", "Goule"] },
     { frame: "wight", label: "Blitzer Revenant", aliases: ["undead_wight_blitzer", "undead_blitzer_revenant", "Wight Blitzer", "Blitzer Revenant", "Wight", "Revenant"] },
     { frame: "mummy", label: "Momie", aliases: ["undead_mummy", "undead_momie", "Mummy", "Momie"] },
+  ],
+  wood_elf: [
+    { frame: "lineman", label: "Trois-quart Elfe Sylvain", aliases: ["wood_elf_lineman", "wood_elf_trois_quart_elfe_sylvain", "Lineman", "Trois-quart Elfe Sylvain"] },
+    { frame: "thrower", label: "Lanceur Elfe Sylvain", aliases: ["wood_elf_thrower", "wood_elf_lanceur_elfe_sylvain", "Thrower", "Lanceur Elfe Sylvain"] },
+    { frame: "catcher", label: "Receveur Elfe Sylvain", aliases: ["wood_elf_catcher", "wood_elf_receveur_elfe_sylvain", "Catcher", "Receveur Elfe Sylvain"] },
+    { frame: "wardancer", label: "Danseur de Guerre", aliases: ["wood_elf_wardancer", "wood_elf_danceur_de_guerre", "wood_elf_danseur_de_guerre", "Wardancer", "Danceur de Guerre", "Danseur de Guerre"] },
+    { frame: "treeman", label: "Homme-Arbre de la Loren", aliases: ["wood_elf_treeman", "wood_elf_homme_arbre_de_la_loren", "Treeman", "Homme-Arbre de la Loren"] },
+  ],
+  dark_elf: [
+    { frame: "lineman", label: "Trois-quart Elfe Noir", aliases: ["dark_elf_lineman", "dark_elf_trois_quart_elfe_noir", "Dark Elf Linemen", "Dark Elf Lineman", "Trois-quart Elfe Noir", "Lineman"] },
+    { frame: "runner", label: "Coureur Elfe Noir", aliases: ["dark_elf_runner", "dark_elf_coureur_elfe_noir", "Runner", "Coureur Elfe Noir"] },
+    { frame: "assassin", label: "Assassin Elfe Noir", aliases: ["dark_elf_assassin", "dark_elf_assassin_elfe_noir", "Assassin", "Assassin Elfe Noir"] },
+    { frame: "blitzer", label: "Blitzer Elfe Noir", aliases: ["dark_elf_blitzer", "dark_elf_blitzer_elfe_noir", "Blitzer", "Blitzer Elfe Noir"] },
+    { frame: "witch_elf", label: "Furie Elfe Noire", aliases: ["dark_elf_witch_elf", "dark_elf_furie_elfe_noire", "Witch Elf", "Furie Elfe Noire"] },
+  ],
+  chaos_chosen: [
+    { frame: "beastman", label: "Trois-quart Homme-bête", aliases: ["chaos_chosen_beastman_runner_lineman", "chaos_chosen_trois_quart_homme_bete", "Beastman Runner Linemen", "Beastman Runner Lineman", "Trois-quart Homme-bête"] },
+    { frame: "chosen_blocker", label: "Bloqueur Élu", aliases: ["chaos_chosen_chosen_blocker", "chaos_chosen_bloqueur_elu", "Chosen Blocker", "Bloqueur Élu"] },
+    { frame: "chaos_troll", label: "Troll du Chaos", aliases: ["chaos_chosen_chaos_troll", "chaos_chosen_troll_du_chaos", "Chaos Troll", "Troll du Chaos"] },
+    { frame: "chaos_ogre", label: "Ogre du Chaos", aliases: ["chaos_chosen_chaos_ogre", "chaos_chosen_ogre_du_chaos", "Chaos Ogre", "Ogre du Chaos"] },
+    { frame: "minotaur", label: "Minotaure", aliases: ["chaos_chosen_minotaur", "chaos_chosen_minotaure", "Minotaur", "Minotaure"] },
   ],
 };
 
