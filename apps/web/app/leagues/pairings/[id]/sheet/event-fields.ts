@@ -13,6 +13,8 @@ export type EventKind =
   | "interception"
   | "aggression"
   | "expulsion"
+  | "ko"
+  | "ko_return"
   | "crowd_surge"
   | "stalling"
   | "team_throw"

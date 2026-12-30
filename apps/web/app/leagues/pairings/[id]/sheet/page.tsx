@@ -1,5 +1,8 @@
 "use client";
 
+import LiveLineup from "./LiveLineup";
+import { useFeatureFlagOrOff } from "../../../../hooks/useFeatureFlag";
+import { MATCH_SHEET_LIVE_FLAG } from "../../../../lib/featureFlagKeys";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -105,7 +108,8 @@ import { sheetEntryProfile } from "../../../../lib/sheet-entry-profile";
 // les 2 coachs valident leur saisie -> notif commissaire -> validation
 // (applique classement + trésorerie + SPP + progression).
 
-const EVENT_KINDS = EVENT_KIND_OPTIONS;
+const recovery = [{value:"ko",label:"KO"},{value:"ko_return",label:"Retour KO"}] as const;
+const EVENT_KINDS = [...EVENT_KIND_OPTIONS,...recovery];
 
 // A68 — caractéristique affectée par une Séquelle (stat_loss). Codes
 // internes ma/st/ag/pa/av, abréviations FR affichées.
@@ -497,6 +501,9 @@ export default function MatchSheetPage() {
     "before" | "during" | "after" | "advancements"
   >("before");
 
+  const available = useFeatureFlagOrOff(MATCH_SHEET_LIVE_FLAG);
+  const [liveMode,setLiveMode] = useState(false);
+  const live = available && liveMode && tab === "during";
   const load = useCallback(
     async ({ silent = false }: { silent?: boolean } = {}) => {
       const sequence = ++requestSequence.current;
@@ -828,10 +835,11 @@ export default function MatchSheetPage() {
   // profil ne propose plus, ni une gravité / un coup d'envoi qu'il ne
   // demande plus — sinon on enverrait ce que l'écran n'affiche pas.
   useEffect(() => {
+    if (live && (kind === "ko" || kind === "ko_return")) return;
     if (!profile.eventKinds.some((k) => k.value === kind)) {
       setKind(profile.eventKinds[0].value);
     }
-  }, [profile, kind]);
+  }, [profile, kind, live]);
   useEffect(() => {
     if (!profile.injuryDetails) {
       setInjurySeverity("");
@@ -992,6 +1000,7 @@ export default function MatchSheetPage() {
     () => {
       if (!writing.current) void load({ silent: true });
     },
+    live ? 5000 : undefined,
   );
 
   if (loading) {
@@ -1067,6 +1076,7 @@ export default function MatchSheetPage() {
   // Une coupe se joue en résurrection : ni fin de match, ni évolutions.
   const friendly = data.competitionKind === "friendly";
   const isCup = isCupCompetition(data.competitionKind);
+  const options = live ? [...profile.eventKinds,...recovery] : profile.eventKinds;
   const exhibition = friendly || isCup;
   const inducementsLocked = preMatchInducementsLocked(data);
   // Fiche de roster depuis les noms : en coupe, tout visiteur de la coupe ;
@@ -1075,6 +1085,17 @@ export default function MatchSheetPage() {
 
   return (
     <main className="mx-auto max-w-3xl space-y-4 p-4" data-testid="match-sheet">
+      {available && <div className="sticky top-0 z-30 rounded-xl bg-slate-950 p-2 text-white shadow-lg">
+        <div className="flex gap-2">
+          {["Classique","Live"].map((label,i)=><button type="button" key={label} aria-pressed={live===Boolean(i)} className="min-h-11 flex-1 rounded-lg font-bold aria-pressed:bg-amber-300 aria-pressed:text-slate-950" onClick={()=>{setLiveMode(i===1);if(i===1)setTab("during")}}>{label}</button>)}
+        </div>
+        {live && <div className="mt-2 flex items-center justify-between gap-2">
+          {([home,away] as const).map((side,i)=><button key={i} type="button" disabled={!canEdit||busy} aria-pressed={team===(i?"away":"home")} onClick={()=>{setTeam(i?"away":"home");setActorPlayerId("");setTargetPlayerId("")}} className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-lg border border-slate-600 px-2 aria-pressed:border-amber-300">
+          <TeamLogo slug={side?.roster} logoUrl={side?.logoUrl??null} size={24} title={side?.name}/>
+          <span className="flex-1 truncate text-sm">{side?.name}</span><strong className="text-2xl">{i?data.summary.scoreAway:data.summary.scoreHome}</strong>
+          </button>)}
+        </div>}
+      </div>}
       <div className="flex flex-wrap items-start justify-between gap-2">
         {/* Retour vers la page de la ligue */}
         {data.leagueId ? (
@@ -1094,7 +1115,7 @@ export default function MatchSheetPage() {
       </div>
       {friendly && (
         <p className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-950">
-          <strong>Match amical.</strong> <a className="underline" href="#effectifs">Voir les deux effectifs</a> · Chaque coach clique sur « Valider ma saisie ». La seconde signature valide le score. Les équipes et les classements restent inchangés.
+          <strong>Match amical.</strong> <a className="underline" onClick={() => setLiveMode(false)} href="#effectifs">Voir les deux effectifs</a> · Chaque coach clique sur « Valider ma saisie ». La seconde signature valide le score. Les équipes et les classements restent inchangés.
         </p>
       )}
       {isCup && (
@@ -1215,7 +1236,7 @@ export default function MatchSheetPage() {
         </p>
       )}
       {/* RÉSUMÉ */}
-      <section className="rounded-lg border bg-white p-4">
+      <section hidden={live} className="rounded-lg border bg-white p-4">
         <h1 className="mb-2 text-sm font-bold uppercase tracking-wide text-nuffle-bronze">
           Résumé du match
         </h1>
@@ -1408,7 +1429,7 @@ export default function MatchSheetPage() {
               type="button"
               role="tab"
               aria-selected={activeTab}
-              onClick={() => setTab(t.id)}
+              onClick={() => {setTab(t.id);setLiveMode(false)}}
               data-testid={`tab-${t.id}`}
               className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-2 text-sm font-semibold transition ${
                 activeTab
@@ -1513,6 +1534,14 @@ export default function MatchSheetPage() {
                 Ajouter un évènement
               </h3>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-2">
+                {live && <div className="col-span-2 space-y-3">
+                  <div className="grid grid-cols-2 gap-1 sm:grid-cols-4">
+                    {options.map(o=><button type="button" key={o.value} aria-pressed={kind===o.value}
+                      className="min-h-11 rounded-lg border bg-white px-1 text-sm font-semibold aria-pressed:bg-emerald-800 aria-pressed:text-white"
+                      onClick={()=>{setKind(o.value);setTargetPlayerId("");setInjurySeverity("");setInjuryStat("")}}>{o.label}</button>)}
+                  </div>
+                  {eventTeam && <LiveLineup side={eventTeam} selected={actorPlayerId} choose={setActorPlayerId} events={events}/>}
+                </div>}
                 {profile.halfAndTurn && (
                   <>
                     <label className="text-xs">
@@ -1547,7 +1576,7 @@ export default function MatchSheetPage() {
                     </label>
                   </>
                 )}
-                <label className="text-xs">
+                <label hidden={live} className="text-xs">
                   Type
                   <select
                     value={kind}
@@ -1564,7 +1593,7 @@ export default function MatchSheetPage() {
                     data-testid="event-kind"
                     className="mt-1 block w-full rounded border px-2 py-2 text-sm"
                   >
-                    {profile.eventKinds.map((k) => (
+                    {options.map((k) => (
                       <option key={k.value} value={k.value}>
                         {k.label}
                       </option>
@@ -1590,7 +1619,7 @@ export default function MatchSheetPage() {
                     </span>
                   )}
                 </label>
-                <label className="text-xs">
+                <label hidden={live} className="text-xs">
                   Équipe
                   <select
                     value={team}
@@ -1707,10 +1736,10 @@ export default function MatchSheetPage() {
               </div>
               <button
                 type="button"
-                className="rounded bg-blue-600 px-3 py-2 text-sm text-white disabled:opacity-50"
+                className="min-h-12 w-full rounded bg-blue-600 px-3 py-2 text-sm text-white disabled:opacity-50"
                 onClick={() => void addEvent()}
                 disabled={
-                  busy ||
+                  busy || ((kind==="ko"||kind==="ko_return")&&!actorPlayerId) ||
                   (profile.injuryDetails &&
                     injurySeverity === "stat_loss" &&
                     !injuryStat)
@@ -1855,7 +1884,7 @@ export default function MatchSheetPage() {
                         {canEdit && (
                           <button
                             type="button"
-                            className="shrink-0 text-xs text-red-600"
+                            className="min-h-11 shrink-0 px-2 text-sm text-red-700"
                             onClick={() => removeEvent(ev.id)}
                             disabled={busy}
                           >
