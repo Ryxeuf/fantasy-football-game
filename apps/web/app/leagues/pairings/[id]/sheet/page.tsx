@@ -1090,11 +1090,11 @@ export default function MatchSheetPage() {
         ) : (
           <span />
         )}
-        {!friendly && <MatchSheetPdfButton data={{...data, competitionKind: isCup ? "cup" : "league"}} />}
+        <MatchSheetPdfButton data={data} />
       </div>
       {friendly && (
         <p className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-950">
-          <strong>Match amical.</strong> Chaque coach clique sur « Valider ma saisie ». La seconde signature valide le score. Les équipes et les classements restent inchangés.
+          <strong>Match amical.</strong> <a className="underline" href="#effectifs">Voir les deux effectifs</a> · Chaque coach clique sur « Valider ma saisie ». La seconde signature valide le score. Les équipes et les classements restent inchangés.
         </p>
       )}
       {isCup && (
@@ -1348,7 +1348,7 @@ export default function MatchSheetPage() {
         {/* E11 — rosters consultables par chaque coach, y compris celui de
             l'adversaire : « version du match » une fois figée à la 1re
             soumission, état courant avant. */}
-        <div className="mt-3 space-y-1.5">
+        <div id="effectifs" className="mt-3 scroll-mt-24 space-y-1.5">
           <RosterSection
             label={home?.name ?? "Domicile"}
             coachName={home?.coachName}

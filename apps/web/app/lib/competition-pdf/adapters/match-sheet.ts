@@ -114,7 +114,7 @@ export interface SheetPdfInput {
       interceptions: number;
     }>;
   } | null;
-  competitionKind?: "league" | "cup";
+  competitionKind?: "league" | "cup" | "friendly";
   competitionRules?: {
     sppEnabled?: boolean;
     economyEnabled?: boolean;
@@ -515,7 +515,7 @@ export function matchSheetToPdf(input: SheetPdfInput, ctx: SheetPdfContext = {})
   };
   const entry = sheetEntry(
     sheetEntryProfile({
-      competitionKind: input.competitionKind,
+      competitionKind: input.competitionKind === "friendly" ? "cup" : input.competitionKind,
       competitionRules: input.competitionRules,
     }),
   );
@@ -541,7 +541,7 @@ export function matchSheetToPdf(input: SheetPdfInput, ctx: SheetPdfContext = {})
   return {
     meta: {
       competitionName: input.leagueName ?? (isCup ? "Coupe" : "Ligue"),
-      competitionKind: isCup ? "cup" : "league",
+      competitionKind: input.competitionKind ?? "league",
       seasonName: input.fixture?.seasonName ?? null,
       generatedAt: ctx.now ?? new Date(),
     },

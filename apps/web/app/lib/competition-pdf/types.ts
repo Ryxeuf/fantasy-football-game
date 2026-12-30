@@ -10,7 +10,7 @@
  * formatée) : le rendu n'a aucune règle métier à redériver.
  */
 
-export type CompetitionKind = "league" | "cup";
+export type CompetitionKind = "league" | "cup" | "friendly";
 
 export interface PdfMeta {
   /** Nom de la ligue ou de la coupe. */
