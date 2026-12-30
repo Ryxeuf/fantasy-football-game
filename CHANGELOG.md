@@ -1,3 +1,10 @@
+## [1.279.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.278.0...v1.279.0) (2026-12-30)
+
+
+### ✨ Features
+
+* **web:** compositions partageables, export NAF bêta et améliorations mobiles (P0) ([#1175](https://github.com/Ryxeuf/fantasy-football-game/issues/1175)) ([320031f](https://github.com/Ryxeuf/fantasy-football-game/commit/320031f24eb1a9426336ad9e8b86eeabc187a44a))
+
 ## [1.278.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.277.0...v1.278.0) (2026-12-30)
 
 
