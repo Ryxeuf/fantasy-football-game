@@ -1,3 +1,10 @@
+## [1.281.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.280.0...v1.281.0) (2026-12-30)
+
+
+### ✨ Features
+
+* **game:** ajouter les figurines Orques et Nains du compendium Saison 3 ([17fa9c6](https://github.com/Ryxeuf/fantasy-football-game/commit/17fa9c6c9d25d2c83a455e0e68997939ed2ecb7c))
+
 ## [1.280.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.279.0...v1.280.0) (2026-12-30)
 
 
