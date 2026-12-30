@@ -50,9 +50,11 @@ export interface BlockPushChoices {
     player: Player,
     standFirm: boolean,
     sidestepSquares: Position[],
+    path?: string[],
   ): PushSkillChoice | undefined;
   chooseDirection(
     state: GameState, pending: NonNullable<GameState['pendingPushChoice']>, chained: boolean,
+    path?: string[],
   ): Position;
   chooseFend(state: GameState, player: Player): boolean;
   chooseCrowdApothecary(state: GameState, team: TeamId): boolean;
@@ -92,10 +94,11 @@ function choosePushSkill(
   player: Player,
   choices: BlockPushChoices,
   attacker?: Player,
+  ancestors?: ReadonlySet<string>,
 ): PushSkillChoice | undefined {
   const { standFirm, sidestepSquares } = pushSkillOptions(state, player, attacker);
   if (standFirm || sidestepSquares.length) {
-    return choices.chooseSkill(state, player, standFirm, sidestepSquares);
+    return choices.chooseSkill(state, player, standFirm, sidestepSquares, [...(ancestors ?? (attacker ? [attacker.id] : [])), player.id]);
   }
 }
 
@@ -117,7 +120,7 @@ export function applyChainPush(
   // Stand Firm : un joueur debout avec Stand Firm peut refuser d'etre pousse
   // en chaine. Le chain stoppe ici, personne ne bouge.
   const directAttacker = interactive && !interactive.pusher ? interactive.attacker : undefined;
-  const skill = interactive?.pusher ? choosePushSkill(state, pushed, interactive.choices) : undefined;
+  const skill = interactive?.pusher ? choosePushSkill(state, pushed, interactive.choices, undefined, interactive.ancestors) : undefined;
   if (skill?.kind === 'stand-firm' || (!interactive && isStandFirmActiveForChainPush(pushed))) {
     const standFirmLog = createLogEntry(
       'action',
@@ -1185,7 +1188,7 @@ function chooseStandardPush(
     defensiveAssists: block.defensiveAssists,
     totalStrength: block.totalStrength,
     targetStrength: block.targetStrength,
-  }, chained);
+  }, chained, [...(ancestors ?? [attacker.id]), target.id]);
   return { state, direction };
 }
 
