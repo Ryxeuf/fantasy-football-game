@@ -777,6 +777,7 @@ async function isCommissioner(
   ctx: PairingContext,
   userId: string,
 ): Promise<boolean> {
+  if (ctx.kind === "friendly") return false;
   if (userId === ctx.creatorId) return true;
   if (coachSide(ctx, userId)) return false;
   return isAdminUser(userId);
@@ -819,6 +820,7 @@ async function captureSideSnapshot(
    * quel à chaque ronde, sans jamais partir de l'état live.
    */
   registered: RosterSnapshot | null = null,
+  refreshValues = true,
 ): Promise<string | null> {
   if (!team?.teamId) return null;
   // VE/VEA fraîches AVANT capture : la VEA exclut les joueurs absents
@@ -826,7 +828,7 @@ async function captureSideSnapshot(
   // appliquée sans recalcul). Best-effort : en cas d'échec, la capture
   // part des valeurs stockées.
   try {
-    await updateTeamValues(prisma, team.teamId);
+    if (refreshValues) await updateTeamValues(prisma, team.teamId);
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "unknown";
     serverLog.error(
@@ -942,7 +944,7 @@ async function captureMatchSnapshots(
         "home",
         sheet.journeymenHome,
         parseFrozenTeamValues(sheet.rosterSnapshotHome),
-        registeredByTeamId.get(ctx.homeTeamId) ?? null,
+        registeredByTeamId.get(ctx.homeTeamId) ?? null, ctx.kind !== "friendly",
       );
       if (json) data.rosterSnapshotHome = json;
     }
@@ -952,7 +954,7 @@ async function captureMatchSnapshots(
         "away",
         sheet.journeymenAway,
         parseFrozenTeamValues(sheet.rosterSnapshotAway),
-        registeredByTeamId.get(ctx.awayTeamId) ?? null,
+        registeredByTeamId.get(ctx.awayTeamId) ?? null, ctx.kind !== "friendly",
       );
       if (json) data.rosterSnapshotAway = json;
     }
@@ -1393,7 +1395,9 @@ async function withSheetWrite<T>(ctx: PairingContext, write: (transactional: boo
 }
 
 async function withSheetFinalization<T>(ctx: PairingContext, finalize: () => Promise<T>): Promise<T> {
-  return withSheetWrite(ctx, () => withCompetitionResultLock(ctx.kind, ctx.pairingId, finalize));
+  const kind = ctx.kind;
+  if (kind === "friendly") throw new MatchSheetError("forbidden", "Validation réservée aux deux coachs");
+  return withSheetWrite(ctx, () => withCompetitionResultLock(kind, ctx.pairingId, finalize));
 }
 
 type SheetPatchBase = Record<string, unknown>;
@@ -1629,7 +1633,7 @@ export async function addEvent(input: {
     });
     // Le premier évènement clôt la rencontre aux pronostics.
     if (ctx.kind === "league") await markPairingPredictionsClosed(ctx.pairingId);
-    else await markCupPairingPredictionsClosed(ctx.pairingId);
+    else if (ctx.kind === "cup") await markCupPairingPredictionsClosed(ctx.pairingId);
     return created;
   });
 }
@@ -1897,7 +1901,7 @@ export async function updatePreMatch(input: {
         sheetInducementSpend(sheet as SheetInducementColumns, p),
         pack,
         new Set(),
-        { kind: ctx.kind, inducementMode: ctx.rules.inducementMode },
+        { kind: ctx.kind === "friendly" ? "cup" : ctx.kind, inducementMode: ctx.rules.inducementMode },
       );
       // FR17 — enforcement à la soumission : aucun coup de pouce hors allowlist
       // ligue. Les Star Players (slug "star_player") sont exemptés (ils
@@ -2695,6 +2699,11 @@ export async function submitByCoach(input: {
         ...snapshotData,
       },
     });
+    // Même verrou et même transaction que la deuxième signature.
+    if (ctx.kind === "friendly" && next === "both_submitted") {
+      await validateLockedSheet(ctx, input);
+      return { updated: await loadSheetOrThrow(ctx), notify: false };
+    }
     return { updated, notify: next === "both_submitted" && sheet.status !== next };
   });
 
@@ -2702,7 +2711,7 @@ export async function submitByCoach(input: {
   // les coachs qui remplissent la feuille après coup). Best-effort.
   if (ctx.kind === "league") {
     await markPairingPredictionsClosed(ctx.pairingId);
-  } else {
+  } else if (ctx.kind === "cup") {
     await markCupPairingPredictionsClosed(ctx.pairingId);
   }
 
@@ -3559,7 +3568,7 @@ async function validateLockedSheet(ctx: PairingContext, input: ValidateMatchShee
     sheetInducementSpend(sheet as SheetInducementColumns),
     null,
     new Set(),
-    { kind: ctx.kind, inducementMode: ctx.rules.inducementMode },
+    { kind: ctx.kind === "friendly" ? "cup" : ctx.kind, inducementMode: ctx.rules.inducementMode },
   );
 
   if (!forfeitSide && ctx.rules.inducementMode === "match") {
@@ -3569,6 +3578,17 @@ async function validateLockedSheet(ctx: PairingContext, input: ValidateMatchShee
   // Coupe : aucun effet d'apres-match. Le resultat est materialise en match
   // local (le classement d'une coupe en derive), et RIEN n'est ecrit sur les
   // equipes — ni PSP, ni blessure, ni or, ni evolution (cf. CUP_SHEET_RULES).
+  if (ctx.kind === "friendly") {
+    const result = await prisma.leagueMatchSheet.update({
+      where: { id: sheet.id },
+      data: {
+        status: "validated", validatedAt: new Date(), validatedById: input.userId,
+        scoreHome: forfeitSide === "home" ? 0 : forfeitSide === "away" ? 2 : summary.scoreHome,
+        scoreAway: forfeitSide === "away" ? 0 : forfeitSide === "home" ? 2 : summary.scoreAway,
+      },
+    });
+    return { sheet: result, summary, effects: { applied: false }, hateRolls: [] };
+  }
   if (ctx.kind === "cup") {
     const scoreHome =
       forfeitSide === "home" ? 0 : forfeitSide === "away" ? 2 : summary.scoreHome;
@@ -5598,6 +5618,8 @@ export async function getMatchSheet(input: {
 }> {
   const ctx = await loadPairingContext(input.pairingId);
   const viewerOwned = ownedSides(ctx, input.userId);
+  if (ctx.kind === "friendly" && !viewerOwned.length)
+    throw new MatchSheetError("forbidden", "Cette rencontre est privée");
   const side = viewerSide(viewerOwned, input.side);
   const commissioner = await isCommissioner(ctx, input.userId);
   const sheet = await prisma.leagueMatchSheet.findUnique({
@@ -5655,7 +5677,7 @@ export async function getMatchSheet(input: {
     team: MatchSheetTeam | null,
     frozen: unknown,
   ): Promise<MatchSheetTeam | null> => {
-    if (!team?.teamId || frozen) return team;
+    if (ctx.kind === "friendly" || !team?.teamId || frozen) return team;
     try {
       const fresh = await updateTeamValues(prisma, team.teamId);
       return {
@@ -5873,7 +5895,7 @@ export async function getMatchSheet(input: {
     sheetInducementSpend(sheet as SheetInducementColumns),
     inducementPack,
     deadThisMatch(summary),
-    { kind: ctx.kind, inducementMode: ctx.rules.inducementMode },
+    { kind: ctx.kind === "friendly" ? "cup" : ctx.kind, inducementMode: ctx.rules.inducementMode },
   );
 
   return {

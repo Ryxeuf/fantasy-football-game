@@ -27,6 +27,7 @@
  * dupliquer les 4 000 lignes du service.
  */
 
+import { FRIENDLY_FLAG, isEnabled } from "./featureFlags";
 import { prisma } from "../prisma";
 import { parseSheetEntryMode, type SheetEntryMode } from "./sheet-entry-mode";
 import {
@@ -34,7 +35,7 @@ import {
   type CupInducementMode,
 } from "./cup-inducement-mode";
 
-export type CompetitionKind = "league" | "cup";
+export type CompetitionKind = "league" | "cup" | "friendly";
 
 /**
  * Ce que la compétition autorise à écrire quand la feuille est validée.
@@ -130,6 +131,7 @@ export function cupSheetRules(
 }
 
 export function sheetRulesFor(kind: CompetitionKind): CompetitionSheetRules {
+  if (kind === "friendly") return { ...CUP_SHEET_RULES, doubleValidation: true };
   return kind === "cup" ? CUP_SHEET_RULES : LEAGUE_SHEET_RULES;
 }
 
@@ -205,7 +207,8 @@ export interface CompetitionPairingContext {
  */
 export function sheetWhere(
   ctx: Pick<CompetitionPairingContext, "kind" | "pairingId">,
-): { pairingId: string } | { cupPairingId: string } {
+): { pairingId: string } | { cupPairingId: string } | { friendlyId: string } {
+  if (ctx.kind === "friendly") return { friendlyId: ctx.pairingId };
   return ctx.kind === "cup"
     ? { cupPairingId: ctx.pairingId }
     : { pairingId: ctx.pairingId };
@@ -214,7 +217,7 @@ export function sheetWhere(
 /** Données de création de la feuille (la bonne FK, et elle seule). */
 export function sheetCreateData(
   ctx: Pick<CompetitionPairingContext, "kind" | "pairingId">,
-): { pairingId: string } | { cupPairingId: string } {
+): { pairingId: string } | { cupPairingId: string } | { friendlyId: string } {
   return sheetWhere(ctx);
 }
 
@@ -261,6 +264,22 @@ type CupPairingRow = FixtureRowFields & {
 export async function resolveCompetitionPairing(
   pairingId: string,
 ): Promise<CompetitionPairingContext | null> {
+  if (pairingId.startsWith("fr_")) {
+    const row = await prisma.friendlyFixture.findUnique({
+      where: { id: pairingId },
+      include: { homeTeam: { select: { ownerId: true } }, awayTeam: { select: { ownerId: true } } },
+    });
+    if (!row?.awayTeam || !row.awayTeamId ||
+        row.homeTeam.ownerId === row.awayTeam.ownerId ||
+        !await isEnabled(FRIENDLY_FLAG, row.homeTeam.ownerId) ||
+        !await isEnabled(FRIENDLY_FLAG, row.awayTeam.ownerId)) return null;
+    return {
+      kind: "friendly", pairingId, competitionId: pairingId, competitionName: "Match amical",
+      creatorId: "", homeTeamId: row.homeTeamId, awayTeamId: row.awayTeamId,
+      homeOwnerId: row.homeTeam.ownerId, awayOwnerId: row.awayTeam.ownerId,
+      rules: sheetRulesFor("friendly"), fixture: fixtureInfoFromRow({}),
+    };
+  }
   const leaguePairing = (await prisma.leaguePairing.findUnique({
     where: { id: pairingId },
     select: {
