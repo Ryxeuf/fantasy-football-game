@@ -39,7 +39,7 @@ export interface TeamSpriteManifest {
 }
 
 /**
- * Roster slug → sprite manifest. Human, Skaven, Goblin, Orc and Dwarf packs ship layered atlases.
+ * Roster slug → sprite manifest. Human, Skaven, Goblin, Orc, Dwarf, Lizardmen and Undead packs ship layered atlases.
  *
  * Exported as a mutable record to allow the renderer (or tests) to register
  * manifests dynamically, e.g. for storybook fixtures or A/B experiments.
@@ -49,7 +49,7 @@ export interface TabletopMiniatureRole {
   readonly label: string;
   readonly aliases: readonly string[];
 }
-export const TABLETOP_MINIATURE_ROSTERS = ["human", "skaven", "goblin", "orc", "dwarf"] as const;
+export const TABLETOP_MINIATURE_ROSTERS = ["human", "skaven", "goblin", "orc", "dwarf", "lizardmen", "undead"] as const;
 type TabletopRoster = typeof TABLETOP_MINIATURE_ROSTERS[number];
 
 /** Ordered to match the horizontal 160px sprite atlas for each roster. */
@@ -93,6 +93,19 @@ const TABLETOP_ROLES: Record<TabletopRoster, readonly TabletopMiniatureRole[]> =
     { frame: "troll_slayer", label: "Tueur de Trolls", aliases: ["dwarf_troll_slayer", "dwarf_tueur_de_trolls", "Troll Slayer", "Tueur de Trolls"] },
     { frame: "blitzer", label: "Blitzer Nain", aliases: ["dwarf_blitzer", "dwarf_blitzer_nain", "Blitzer", "Dwarf Blitzer", "Blitzer Nain"] },
     { frame: "deathroller", label: "Roule-Mort", aliases: ["dwarf_deathroller", "dwarf_roule_mort", "Deathroller", "Death Roller", "Roule-Mort"] },
+  ],
+  lizardmen: [
+    { frame: "skink", label: "Trois-quart Skink", aliases: ["lizardmen_skink_runner", "lizardmen_trois_quart_skink", "Skink Runner", "Trois-quart Skink", "Skink"] },
+    { frame: "saurus", label: "Bloqueur Saurus", aliases: ["lizardmen_saurus", "lizardmen_bloqueur_saurus", "Saurus", "Saurus Blocker", "Bloqueur Saurus"] },
+    { frame: "chameleon_skink", label: "Skink Caméléon", aliases: ["lizardmen_chameleon_skink", "lizardmen_skink_cameleon", "Chameleon Skink", "Skink Caméléon"] },
+    { frame: "kroxigor", label: "Kroxigor", aliases: ["lizardmen_kroxigor", "Kroxigor"] },
+  ],
+  undead: [
+    { frame: "skeleton", label: "Trois-quart Squelette", aliases: ["undead_skeleton_lineman", "undead_trois_quart_squelette", "Skeleton Linemen", "Skeleton Lineman", "Trois-quart Squelette", "Skeleton", "Squelette"] },
+    { frame: "zombie", label: "Trois-quart Zombie", aliases: ["undead_zombie_lineman", "undead_trois_quart_zombie", "Zombie Linemen", "Zombie Lineman", "Trois-quart Zombie", "Zombie"] },
+    { frame: "ghoul", label: "Coureur Goule", aliases: ["undead_ghoul_runner", "undead_coureur_goule", "Ghoul Runner", "Coureur Goule", "Ghoul", "Goule"] },
+    { frame: "wight", label: "Blitzer Revenant", aliases: ["undead_wight_blitzer", "undead_blitzer_revenant", "Wight Blitzer", "Blitzer Revenant", "Wight", "Revenant"] },
+    { frame: "mummy", label: "Momie", aliases: ["undead_mummy", "undead_momie", "Mummy", "Momie"] },
   ],
 };
 

@@ -489,17 +489,17 @@ describe("Regle: shouldUseTeamSprite (H.6 sprite sheets - sub-task 4)", () => {
     }
   });
 
-  it.each(["human", "skaven", "goblin", "orc", "dwarf"])("keeps the %s miniature for prone or stunned players", roster => {
+  it.each(["human", "skaven", "goblin", "orc", "dwarf", "lizardmen", "undead"])("keeps the %s miniature for prone or stunned players", roster => {
     expect(shouldUseTeamSprite(makePlayer("A", true), { teamA: roster })).toBe(true);
     expect(resolveTeamSpriteManifest(makePlayer("A", true), { teamA: roster })?.atlasUrl).toContain(roster + "-base");
   });
 
-  it("uses all five registered atlases and preserves other roster fallbacks", () => {
+  it("uses all seven registered atlases and preserves other roster fallbacks", () => {
     for (const slug of Object.keys(ROSTER_COLORS)) {
       expect(
         shouldUseTeamSprite(makePlayer("A"), { teamA: slug }),
         `unexpected sprite path for "${slug}"`,
-      ).toBe(["human", "skaven", "goblin", "orc", "dwarf"].includes(slug));
+      ).toBe(["human", "skaven", "goblin", "orc", "dwarf", "lizardmen", "undead"].includes(slug));
     }
   });
 });
