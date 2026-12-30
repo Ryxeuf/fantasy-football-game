@@ -38,8 +38,17 @@ describe("Regle: buildSpriteLoadPlan (H.6 sprite sheets - sub-task 5)", () => {
 
   it("returns empty plan when rosters have no registered sprites", () => {
     expect(
-      buildSpriteLoadPlan({ teamA: "wood_elf", teamB: "high_elf" }),
+      buildSpriteLoadPlan({ teamA: "halfling", teamB: "high_elf" }),
     ).toEqual([]);
+  });
+
+  it("loads the new elf and Chaos atlases with both masks", () => {
+    const plan = [...buildSpriteLoadPlan({ teamA: "wood_elf", teamB: "dark_elf" }), ...buildSpriteLoadPlan({ teamA: "chaos_chosen", teamB: "chaos_chosen" })];
+    expect(plan.map(entry => entry.slug)).toEqual(["wood_elf", "dark_elf", "chaos_chosen"]);
+    for (const { manifest } of plan) {
+      expect(manifest.primaryMaskUrl).toBeTruthy();
+      expect(manifest.secondaryMaskUrl).toBeTruthy();
+    }
   });
 
   it("loads the Lizardmen and Undead packs with three layers each and deduplicates a mirror match", () => {
@@ -71,7 +80,7 @@ describe("Regle: buildSpriteLoadPlan (H.6 sprite sheets - sub-task 5)", () => {
     const slugA = TEST_SLUGS[0];
     const manifest = registerFakeSprite(slugA);
 
-    const plan = buildSpriteLoadPlan({ teamA: slugA, teamB: "wood_elf" });
+    const plan = buildSpriteLoadPlan({ teamA: slugA, teamB: "high_elf" });
     expect(plan).toHaveLength(1);
     expect(plan[0]).toEqual({ slug: slugA, manifest });
   });

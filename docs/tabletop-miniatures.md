@@ -1,6 +1,6 @@
 # Figurines personnalisables du plateau
 
-Les packs humains, skavens, gobelins, orques, nains, hommes-lézards et morts ambulants utilisent une planche neutre et deux masques WebP indépendants (maillot et détails d'armure). Les illustrations sont des créations originales du projet. Les accessoires, peaux, fourrures et socles ne sont pas teintés.
+Les packs humains, skavens, gobelins, orques, nains, hommes-lézards, morts ambulants, elfes sylvains, elfes noirs et élus du Chaos utilisent une planche neutre et deux masques WebP indépendants (maillot et détails d'armure). Les illustrations sont des créations originales du projet. Les accessoires, peaux, fourrures et socles ne sont pas teintés.
 
 ## Format et extension
 
@@ -20,6 +20,10 @@ Les packs humains, skavens, gobelins, orques, nains, hommes-lézards et morts am
 - Nains : trois-quart nain, coureur nain, tueur de trolls, blitzer nain, roule-mort (5 cellules, 800 × 160).
 - Hommes Lézard : trois-quart Skink, bloqueur Saurus, Skink Caméléon, Kroxigor (4 cellules, 640 × 160).
 - Morts ambulants : trois-quart squelette, trois-quart zombie, coureur goule, blitzer revenant, momie (5 cellules, 800 × 160).
+
+- Elfes sylvains : trois-quart, lanceur, receveur, danseur de guerre, homme-arbre de la Loren (5 cellules, 800 × 160).
+- Elfes noirs : trois-quart, coureur, assassin, blitzer, furie (5 cellules, 800 × 160).
+- Élus du Chaos : trois-quart homme-bête, bloqueur élu, troll du Chaos, ogre du Chaos, minotaure (5 cellules, 800 × 160).
 
 La personnalisation de tous ces maillots reste réservée au flag `online_play`, côté interface et API.
 
