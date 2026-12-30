@@ -126,6 +126,9 @@ export default function TeamsListClient({
         <p className="text-sm sm:text-base text-gray-600">
           {t.teams.allTeamsDescription}
         </p>
+        <Link href={`/me/teams/new?ruleset=${initialSeason}`} className="mt-3 inline-flex min-h-11 items-center rounded-lg bg-emerald-700 px-4 font-semibold text-white hover:bg-emerald-800">
+          {language === "en" ? "Build a team" : "Créer une équipe"}
+        </Link>
         <CatalogToolsBar current="teams" className="mt-4" />
       </div>
 

@@ -15,6 +15,7 @@ import CupRoundsView, { type CupRoundView } from "./CupRoundsView";
 import CupStandings from "./CupStandings";
 import CupPoolsManagerPanel from "./CupPoolsManagerPanel";
 import CupPlayoffBracketView from "./CupPlayoffBracketView";
+import NafExport from "./NafExport";
 import CupPdfExports from "./CupPdfExports";
 import CupNextMatchesPanel from "./CupNextMatchesPanel";
 import {
@@ -990,6 +991,7 @@ export default function CupDetailPage() {
                       {sheetsToValidate > 1 ? "s" : ""} à valider
                     </Link>
                   )}
+                {(cup.isCreator === true || currentUserIsAdmin) && (cup.status === "terminee" || cup.status === "archivee") && <NafExport rounds={cup.rounds ?? []} />}
                 <CupPdfExports
                   cup={{
                     ...cup,
