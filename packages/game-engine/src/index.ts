@@ -67,6 +67,7 @@ export {
   getPushDirection,
   getPushDirections,
   standardPushDirections,
+  pushSkillOptions,
   handlePushWithChoice,
   resolveBlockResult,
   applyChainPush,
