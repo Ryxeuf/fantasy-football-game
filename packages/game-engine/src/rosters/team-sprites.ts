@@ -39,7 +39,7 @@ export interface TeamSpriteManifest {
 }
 
 /**
- * Roster slug → sprite manifest. Ten roster packs ship layered atlases.
+ * Roster slug → sprite manifest. Thirteen roster packs ship layered atlases.
  *
  * Exported as a mutable record to allow the renderer (or tests) to register
  * manifests dynamically, e.g. for storybook fixtures or A/B experiments.
@@ -49,7 +49,7 @@ export interface TabletopMiniatureRole {
   readonly label: string;
   readonly aliases: readonly string[];
 }
-export const TABLETOP_MINIATURE_ROSTERS = ["human", "skaven", "goblin", "orc", "dwarf", "lizardmen", "undead", "wood_elf", "dark_elf", "chaos_chosen"] as const;
+export const TABLETOP_MINIATURE_ROSTERS = ["human", "skaven", "goblin", "orc", "dwarf", "lizardmen", "undead", "wood_elf", "dark_elf", "chaos_chosen", "amazon", "necromantic_horror", "halfling"] as const;
 type TabletopRoster = typeof TABLETOP_MINIATURE_ROSTERS[number];
 
 /** Ordered to match the horizontal 160px sprite atlas for each roster. */
@@ -127,6 +127,25 @@ const TABLETOP_ROLES: Record<TabletopRoster, readonly TabletopMiniatureRole[]> =
     { frame: "chaos_troll", label: "Troll du Chaos", aliases: ["chaos_chosen_chaos_troll", "chaos_chosen_troll_du_chaos", "Chaos Troll", "Troll du Chaos"] },
     { frame: "chaos_ogre", label: "Ogre du Chaos", aliases: ["chaos_chosen_chaos_ogre", "chaos_chosen_ogre_du_chaos", "Chaos Ogre", "Ogre du Chaos"] },
     { frame: "minotaur", label: "Minotaure", aliases: ["chaos_chosen_minotaur", "chaos_chosen_minotaure", "Minotaur", "Minotaure"] },
+  ],
+  amazon: [
+    { frame: "eagle", label: "Guerrière Aigle", aliases: ["amazon_lineman", "amazon_guerriere_aigle", "Trois-Quart Aigle", "Guerrière Aigle"] },
+    { frame: "python", label: "Guerrière Python", aliases: ["amazon_thrower", "amazon_guerriere_python", "Lanceuse Pythée", "Guerrière Python"] },
+    { frame: "piranha", label: "Guerrière Piranha", aliases: ["amazon_catcher", "amazon_guerriere_piranha", "Receveuse Nymphe", "Guerrière Piranha"] },
+    { frame: "leopard", label: "Guerrière Léopard", aliases: ["amazon_blitzer", "amazon_guerriere_jaguar", "Bloqueuse Jaguar", "Guerrière Jaguar", "Guerrière Léopard"] },
+  ],
+  necromantic_horror: [
+    { frame: "zombie", label: "Trois-quart Zombie", aliases: ["necromantic_horror_zombie_lineman", "necromantic_horror_trois_quart_zombie", "Zombie Linemen", "Zombie Lineman", "Trois-quart Zombie", "Zombie"] },
+    { frame: "ghoul", label: "Coureur Goule", aliases: ["necromantic_horror_ghoul_runner", "necromantic_horror_coureur_goule", "Ghoul Runner", "Coureur Goule", "Ghoul", "Goule"] },
+    { frame: "wraith", label: "Spectre", aliases: ["necromantic_horror_wraith", "necromantic_horror_spectre", "Wraith", "Spectre"] },
+    { frame: "flesh_golem", label: "Golem de chair", aliases: ["necromantic_horror_flesh_golem", "necromantic_horror_golem_de_chair", "Flesh Golem", "Golem de chair"] },
+    { frame: "werewolf", label: "Loup-Garou", aliases: ["necromantic_horror_werewolf", "necromantic_horror_loup_garou", "Werewolf", "Loup-Garou"] },
+  ],
+  halfling: [
+    { frame: "hopeful", label: "Aspirant Halfling", aliases: ["halfling_hopeful_lineman", "halfling_aspirant_halfling", "Halfling Hopeful Linemen", "Halfling Hopeful Lineman", "Aspirant Halfling"] },
+    { frame: "hefty", label: "Balaise Halfling", aliases: ["halfling_hefty", "halfling_balaise_halfling", "Halfling Hefty", "Balaise Halfling"] },
+    { frame: "catcher", label: "Receveur Halfling", aliases: ["halfling_catcher", "halfling_receveur_halfling", "Halfling Catcher", "Receveur Halfling"] },
+    { frame: "treeman", label: "Homme-Arbre de l'Altern", aliases: ["halfling_altern_forest_treeman", "halfling_homme_arbre_de_l_altern", "Altern Forest Treeman", "Homme-Arbre de l'Altern"] },
   ],
 };
 
