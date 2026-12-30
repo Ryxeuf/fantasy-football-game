@@ -1,3 +1,10 @@
+## [1.282.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.281.0...v1.282.0) (2026-12-30)
+
+
+### ✨ Features
+
+* **fdm:** matchs amicaux sans progression et invitations QR (FDM-01 / FDM-02) ([#1176](https://github.com/Ryxeuf/fantasy-football-game/issues/1176)) ([806ccf3](https://github.com/Ryxeuf/fantasy-football-game/commit/806ccf35eab9cee17d1a162de6a32d82c0780985))
+
 ## [1.281.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.280.0...v1.281.0) (2026-12-30)
 
 
