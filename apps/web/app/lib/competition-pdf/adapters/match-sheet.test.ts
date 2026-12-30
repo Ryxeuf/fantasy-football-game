@@ -345,3 +345,10 @@ describe("matchSheetToPdf — coups de pouce d'inscription (coupe en build)", ()
     }
   });
 });
+
+it("imprime un amical sans progression ni libellé de compétition", () => {
+  const doc = matchSheetToPdf(input({ competitionKind: "friendly", leagueName: "Match amical" }));
+  expect(doc.meta.competitionKind).toBe("friendly");
+  expect(doc.rules.spp).toBe(false);
+  expect(doc.rules.economy).toBe(false);
+});

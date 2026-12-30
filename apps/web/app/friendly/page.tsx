@@ -200,7 +200,9 @@ export default function FriendlyPage() {
         )}
         <p role="status">{message}</p>
       </section>
-      <h2 className="text-lg font-bold">Mes rencontres</h2>
+      <div className="flex items-center justify-between"><h2 className="text-lg font-bold">Mes rencontres</h2>
+        <button className="min-h-11 px-2 underline" onClick={() => refresh().catch(() => setMessage("Actualisation impossible."))}>Actualiser</button>
+      </div>
       {!fixtures.length && <p>Aucune rencontre pour le moment.</p>}
       {fixtures.map((f) => (
         <article
@@ -214,6 +216,12 @@ export default function FriendlyPage() {
             {f.homeTeam.name} ·{" "}
             {f.awayTeam?.name ?? "En attente d’un adversaire"}
           </h3>
+          <p className="text-sm text-slate-600">{!f.awayTeam
+            ? "Lien valable jusqu’au " + new Date(f.expiresAt).toLocaleString("fr-FR")
+            : f.sheet?.status === "validated" ? "Résultat validé"
+            : f.sheet?.status === "submitted_home" ? "Signature attendue · " + f.awayTeam.name
+            : f.sheet?.status === "submitted_away" ? "Signature attendue · " + f.homeTeam.name
+            : f.sheet ? "Saisie en cours" : "Prêt à jouer"}</p>
           {f.awayTeam ? (
             <Link
               className="inline-flex min-h-11 items-center font-semibold text-emerald-800 underline"

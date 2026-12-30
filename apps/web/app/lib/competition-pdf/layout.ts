@@ -58,6 +58,7 @@ export function bottomLimit(page: PdfPage): number {
 }
 
 function kindLabel(meta: PdfMeta): string {
+  if (meta.competitionKind === "friendly") return "AMICAL";
   return meta.competitionKind === "cup" ? "COUPE" : "LIGUE";
 }
 

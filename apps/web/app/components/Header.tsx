@@ -9,6 +9,7 @@ import { useFeatureFlag } from "../hooks/useFeatureFlag";
 import {
   ONLINE_PLAY_FLAG,
   NUFFLE_COACH_FLAG,
+  FRIENDLY_FLAG,
   OFFLINE_MATCH_FLAG,
 } from "../lib/featureFlagKeys";
 
@@ -40,6 +41,7 @@ export default function Header() {
   const onlinePlayEnabled = useFeatureFlag(ONLINE_PLAY_FLAG);
   const nuffleCoachEnabled = useFeatureFlag(NUFFLE_COACH_FLAG);
   // Partie offline : OFF par défaut, la saisie passe par la feuille de match.
+  const friendly = useFeatureFlag(FRIENDLY_FLAG);
   const offlineMatchEnabled = useFeatureFlag(OFFLINE_MATCH_FLAG);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<DropdownId>(null);
@@ -165,6 +167,7 @@ export default function Header() {
           ) : null}
 
           {/* Accès rapide à la gestion de mes rosters */}
+          {friendly && <a className={navLinkClass} href="/friendly">🤝 Amicaux</a>}
           <a href="/me/teams" className={navLinkClass} data-testid="nav-my-teams">
             ⚽ {t.auth.myTeams}
           </a>
@@ -351,6 +354,7 @@ export default function Header() {
                   ⚔️ {t.nav.playOnline}
                 </a>
               )}
+              {friendly && <a className="block min-h-11 p-2 font-semibold" href="/friendly" onClick={() => setMobileMenuOpen(false)}>🤝 Matchs amicaux</a>}
               {offlineMatchEnabled && (
                 <a
                   href="/local-matches"

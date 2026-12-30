@@ -114,7 +114,7 @@ export interface SheetPdfInput {
       interceptions: number;
     }>;
   } | null;
-  competitionKind?: "league" | "cup";
+  competitionKind?: "league" | "cup" | "friendly";
   competitionRules?: {
     sppEnabled?: boolean;
     economyEnabled?: boolean;
@@ -182,6 +182,8 @@ export const EVENT_KIND_CODES: Record<string, string> = {
   interception: "INT",
   aggression: "AGR",
   expulsion: "EXP",
+  ko: "KO",
+  ko_return: "Retour KO",
   crowd_surge: "SP",
   stalling: "TEM",
   team_throw: "LAN",
@@ -493,7 +495,7 @@ function teamAtKickoff(team: SheetPdfTeam | null, raw: unknown, side: "home" | "
 }
 
 export function matchSheetToPdf(input: SheetPdfInput, ctx: SheetPdfContext = {}): MatchSheetDocument {
-  if (input.competitionKind === "cup") {
+  if (input.competitionKind === "cup" || input.competitionKind === "friendly") {
     input = {
       ...input,
       teams: {
@@ -503,7 +505,7 @@ export function matchSheetToPdf(input: SheetPdfInput, ctx: SheetPdfContext = {})
     };
   }
   const rosterName = ctx.rosterName ?? defaultRosterName;
-  const isCup = input.competitionKind === "cup";
+  const isCup = input.competitionKind === "cup" || input.competitionKind === "friendly";
   const r = input.competitionRules ?? {};
   // Sans règles servies (serveur antérieur) : une ligue applique tout.
   const rules = {
@@ -515,7 +517,7 @@ export function matchSheetToPdf(input: SheetPdfInput, ctx: SheetPdfContext = {})
   };
   const entry = sheetEntry(
     sheetEntryProfile({
-      competitionKind: input.competitionKind,
+      competitionKind: input.competitionKind === "friendly" ? "cup" : input.competitionKind,
       competitionRules: input.competitionRules,
     }),
   );
@@ -540,8 +542,8 @@ export function matchSheetToPdf(input: SheetPdfInput, ctx: SheetPdfContext = {})
 
   return {
     meta: {
-      competitionName: input.leagueName ?? (isCup ? "Coupe" : "Ligue"),
-      competitionKind: isCup ? "cup" : "league",
+      competitionName: input.leagueName ?? (input.competitionKind === "friendly" ? "Match amical" : isCup ? "Coupe" : "Ligue"),
+      competitionKind: input.competitionKind ?? "league",
       seasonName: input.fixture?.seasonName ?? null,
       generatedAt: ctx.now ?? new Date(),
     },

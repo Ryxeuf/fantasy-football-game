@@ -493,3 +493,24 @@ describe("feuille de coupe en saisie COMPLÈTE", () => {
     expect(list.textContent).toContain("[Sortie]");
   });
 });
+
+const liveSwitch = vi.hoisted(() => ({ enabled: false }));
+vi.mock("../../../../hooks/useFeatureFlag", () => ({
+  useFeatureFlagOrOff: (key: string) => key === "match_sheet_live" && liveSwitch.enabled,
+  useFeatureFlag: () => false,
+}));
+
+it.each(["friendly", "league", "cup"])("Live et classique partagent le journal en %s", async (competitionKind) => {
+  liveSwitch.enabled = true;
+  try {
+    serve(sheetResponse("full", { competitionKind }));
+    render(<MatchSheetPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Live" }));
+    fireEvent.click(screen.getByRole("button", { name: "KO" }));
+    fireEvent.click(screen.getByText("#1 Grok"));
+    fireEvent.click(screen.getByTestId("add-event"));
+    await waitFor(() => expect(lastBody("/leagues/pairings/cp-1/sheet/events")).toMatchObject({ kind: "ko", team: "home", actorPlayerId: "h1" }));
+    fireEvent.click(screen.getByRole("button", {name:"Classique"}));
+    expect(kindOptions()).not.toContain("KO");
+  } finally { liveSwitch.enabled = false; }
+});
