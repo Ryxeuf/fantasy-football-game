@@ -623,7 +623,7 @@ export const HELP_CATEGORIES: readonly HelpCategory[] = [
         access: "public",
         description:
           "Retrouvez les coachs ayant un profil public, leurs badges, leurs équipes publiques et leurs statistiques de carrière en ligne, en ligue et en coupe.",
-        links: [{ label: "Confidentialité de mon profil", href: "/me/profile" }],
+        links: [{ label: "Confidentialité de mon profil", href: "/me/profile" }, { label: "Galerie des distinctions", href: "/badges" }],
       },
       {
         id: "blog",

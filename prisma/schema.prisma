@@ -4412,6 +4412,8 @@ model Badge {
   icon        String      @default("🏅")
   color       String      @default("#C89B3C")
   category    String      @default("community")
+  rarity      String      @default("common")
+  discoverable Boolean    @default(true)
   sortOrder   Int         @default(0)
   isPublic    Boolean     @default(true)
   archived    Boolean     @default(false)

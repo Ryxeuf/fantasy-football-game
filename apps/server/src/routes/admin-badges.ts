@@ -30,6 +30,17 @@ router.get("/", async (_req, res) => {
   } catch (e) { return fail(res, e); }
 });
 
+// Admin-only picker: private competitions are intentionally not eligible.
+router.get("/competitions", async (_req, res) => {
+  try {
+    const [cups, seasons] = await Promise.all([
+      prisma.cup.findMany({ where: { isPublic: true }, select: { id: true, name: true, status: true }, orderBy: { name: "asc" } }),
+      prisma.leagueSeason.findMany({ where: { league: { isPublic: true } }, select: { id: true, name: true, status: true, league: { select: { name: true } } }, orderBy: { createdAt: "desc" } }),
+    ]);
+    return res.json({ cups, seasons });
+  } catch (e) { return fail(res, e); }
+});
+
 router.post("/", validate(badgeCreateSchema), async (req: AuthenticatedRequest, res) => {
   try {
     const badge = await prisma.badge.create({ data: req.body });

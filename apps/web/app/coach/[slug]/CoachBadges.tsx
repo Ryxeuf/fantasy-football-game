@@ -1,5 +1,6 @@
 "use client";
 import { useDisplayLanguage } from "../../contexts/LanguageContext";
+import { badgeRarityLabel } from "../../components/badge-rarity";
 
 export interface PublicCoachBadge {
   slug: string;
@@ -8,6 +9,7 @@ export interface PublicCoachBadge {
   icon: string;
   color: string;
   category: string;
+  rarity?: string;
   awardedAt: string;
   featuredRank?: number;
 }
@@ -23,6 +25,7 @@ export default function CoachBadges({ badges }: { badges: PublicCoachBadge[] }) 
       <div className="min-w-0">
         <p className="font-semibold break-words">{b.title}</p>
         {b.description && <p className="text-sm break-words">{b.description}</p>}
+        {b.rarity && <p className="text-xs opacity-70">{badgeRarityLabel(b.rarity, en ? "en" : "fr")}</p>}
         <time className="text-xs opacity-70" dateTime={b.awardedAt}>{new Date(b.awardedAt).toLocaleDateString(en ? "en-GB" : "fr-FR", { timeZone: "UTC" })}</time>
       </div>
     </li>

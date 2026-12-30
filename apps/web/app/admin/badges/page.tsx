@@ -4,16 +4,17 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { API_BASE } from "../../auth-client";
 import BadgeRuleEditor from "./BadgeRuleEditor";
 import BadgeIconSelect from "./BadgeIconSelect";
+import { BADGE_RARITY_LABELS, badgeRarityLabel, type BadgeRarity } from "../../components/badge-rarity";
 
 type BadgeInput = {
   slug: string; title: string; description: string; icon: string; color: string;
-  category: string; sortOrder: number; isPublic: boolean; archived: boolean;
+  rarity: BadgeRarity; discoverable: boolean; category: string; sortOrder: number; isPublic: boolean; archived: boolean;
 };
 type Badge = BadgeInput & { id: string; ruleDefinition?: string | null; ruleEnabled?: boolean; _count?: { awards: number } };
 type Award = { id: string; badgeId: string; badge: Badge; awardedAt: string; source?: string; reason: string | null; expiresAt: string | null };
 type Coach = { id: string; coachName: string };
 type CoachDetail = { user: Coach; awards: Award[] };
-const EMPTY: BadgeInput = { slug: "", title: "", description: "", icon: "🏅", color: "#C89B3C", category: "community", sortOrder: 0, isPublic: true, archived: false };
+const EMPTY: BadgeInput = { slug: "", title: "", description: "", icon: "🏅", color: "#C89B3C", rarity: "common", discoverable: true, category: "community", sortOrder: 0, isPublic: true, archived: false };
 const field = "w-full border rounded px-3 py-2 bg-white text-gray-900";
 const primary = "px-4 py-2 rounded bg-amber-700 text-white disabled:opacity-50";
 const secondary = "px-3 py-2 rounded border border-gray-400 disabled:opacity-50";
@@ -63,8 +64,8 @@ export default function AdminBadgesPage() {
   }, [refresh, loadCoach]);
 
   function edit(b: Badge) {
-    const { slug, title, description, icon, color, category, sortOrder, isPublic, archived } = b;
-    setDraft({ slug, title, description, icon, color, category, sortOrder, isPublic, archived });
+    const { slug, title, description, icon, color, category, sortOrder, isPublic, archived, rarity, discoverable } = b;
+    setDraft({ slug, title, description, icon, color, category, sortOrder, isPublic, archived, rarity: rarity ?? "common", discoverable: discoverable ?? true });
     setEditing(b.id);
     setMessage("");
   }
@@ -132,7 +133,7 @@ export default function AdminBadgesPage() {
               <div className="min-w-0">
                 <span style={{ borderColor: b.color }} className="inline-block border-2 rounded-full p-1 mr-2">{b.icon}</span>
                 <strong>{b.title}</strong>
-                <p className="text-sm break-words">{b.slug} · {b._count?.awards ?? 0} attribution(s){b.archived ? " · Archivé" : ""}{!b.isPublic ? " · Privé" : ""}{b.ruleEnabled ? " · Règle active" : ""}</p>
+                <p className="text-sm break-words">{b.slug} · {badgeRarityLabel(b.rarity)}{b.discoverable === false ? " · Secret" : ""} · {b._count?.awards ?? 0} attribution(s){b.archived ? " · Archivé" : ""}{!b.isPublic ? " · Privé" : ""}{b.ruleEnabled ? " · Règle active" : ""}</p>
               </div>
               <button type="button" className={secondary} disabled={disabled} onClick={() => edit(b)}>Modifier</button>
             </div>
@@ -151,6 +152,8 @@ export default function AdminBadgesPage() {
               <label>Catégorie<input className={field} required maxLength={50} value={draft.category} onChange={e => setDraft({ ...draft, category: e.target.value })}/></label>
               <label>Ordre<input className={field} required type="number" min={0} max={10000} value={draft.sortOrder} onChange={e => setDraft({ ...draft, sortOrder: Number(e.target.value) })}/></label>
             </div>
+            <label className="block">Rareté<select className={field} value={draft.rarity} onChange={e => setDraft({ ...draft, rarity: e.target.value as BadgeRarity })}>{Object.entries(BADGE_RARITY_LABELS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
+            <label className="flex gap-2"><input type="checkbox" checked={draft.discoverable} onChange={e => setDraft({ ...draft, discoverable: e.target.checked })}/>Afficher dans la galerie publique (décocher pour un badge surprise)</label>
             <label className="flex gap-2"><input type="checkbox" checked={draft.isPublic} onChange={e => setDraft({ ...draft, isPublic: e.target.checked })}/>Visible publiquement</label>
             <label className="flex gap-2"><input type="checkbox" checked={draft.archived} onChange={e => setDraft({ ...draft, archived: e.target.checked })}/>Archivé (masque le badge et bloque les nouvelles attributions)</label>
             <div className="flex gap-2 items-center p-2 border rounded" style={{ borderColor: draft.color }}>

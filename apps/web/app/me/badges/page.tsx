@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { badgeRarityLabel } from "../../components/badge-rarity";
 import { apiRequest } from "../../lib/api-client";
 
-type Badge = { slug: string; title: string; description: string; icon: string; color: string; category: string; awardedAt: string; canFeature: boolean; requiresConsent: boolean };
+type Badge = { slug: string; title: string; description: string; icon: string; color: string; category: string; rarity?: string; awardedAt: string; canFeature: boolean; requiresConsent: boolean };
 type Collection = { badges: Badge[]; featuredSlugs: string[]; maxFeatured: number; privateProfile: boolean };
 
 export default function MyBadgesPage() {
@@ -50,7 +51,7 @@ export default function MyBadgesPage() {
   return <main className="mx-auto max-w-4xl p-4 sm:p-6 space-y-5">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-2xl font-bold">Mes distinctions</h1>
-      <Link href="/me/profile" className="underline text-sm">Mon profil</Link>
+      <div className="flex gap-3"><Link href="/badges" className="underline text-sm">Galerie publique</Link><Link href="/me/profile" className="underline text-sm">Mon profil</Link></div>
     </div>
     {error && <p role="alert" className="text-red-700 bg-red-50 p-3 rounded">{error}</p>}
     {!collection && !error && <p>Chargement…</p>}
@@ -80,7 +81,7 @@ export default function MyBadgesPage() {
           const pinned = selected.includes(b.slug);
           return <li key={b.slug} className="rounded border p-3 space-y-2" style={{ borderColor: b.color }}>
             <div className="flex gap-3 items-center"><span aria-hidden className="text-3xl">{b.icon}</span><div><strong>{b.title}</strong><p className="text-sm">{b.description}</p></div></div>
-            <p className="text-xs opacity-70">Obtenu le {new Date(b.awardedAt).toLocaleDateString("fr-FR")}</p>
+            <p className="text-xs opacity-70">{badgeRarityLabel(b.rarity)} · Obtenu le {new Date(b.awardedAt).toLocaleDateString("fr-FR")}</p>
             {b.canFeature ? <button type="button" aria-pressed={pinned} className="border rounded px-3 py-1 disabled:opacity-40" disabled={busy || (!pinned && selected.length >= collection.maxFeatured)} onClick={() => toggle(b.slug)}>{pinned ? "★ Épinglé" : "☆ Épingler"}</button> :
               <p className="text-sm">Affichage public désactivé. <Link className="underline" href="/me/supporter">Gérer mon consentement Ko-fi</Link></p>}
           </li>;

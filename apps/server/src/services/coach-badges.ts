@@ -8,6 +8,7 @@ export interface PublicCoachBadge {
   icon: string;
   color: string;
   category: string;
+  rarity?: string;
   awardedAt: string;
   featuredRank?: number;
 }
@@ -41,7 +42,7 @@ export async function listPublicCoachBadges(userId: string, now = new Date()): P
     select: {
       awardedAt: true,
       user: { select: { featuredCoachBadges: true } },
-      badge: { select: { slug: true, title: true, description: true, icon: true, color: true, category: true } },
+      badge: { select: { slug: true, title: true, description: true, icon: true, color: true, category: true, rarity: true } },
     },
     orderBy: [{ badge: { sortOrder: "asc" } }, { awardedAt: "desc" }, { id: "asc" }],
   }) as Array<{ awardedAt: Date; badge: Omit<PublicCoachBadge, "awardedAt">; user?: { featuredCoachBadges: string } }>;
@@ -54,7 +55,7 @@ export async function listOwnKofiBadges(userId: string, now = new Date()): Promi
     where: { userId, source: "kofi", revokedAt: null, user: { valid: true, deletedAt: null },
       badge: { isPublic: true, archived: false },
       OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
-    select: { awardedAt: true, badge: { select: { slug: true, title: true, description: true, icon: true, color: true, category: true } } },
+    select: { awardedAt: true, badge: { select: { slug: true, title: true, description: true, icon: true, color: true, category: true, rarity: true } } },
     orderBy: [{ badge: { sortOrder: "asc" } }, { awardedAt: "desc" }, { id: "asc" }],
   }) as Array<{ awardedAt: Date; badge: Omit<PublicCoachBadge, "awardedAt"> }>;
   return rows.map(({ badge, awardedAt }) => ({ ...badge, awardedAt: awardedAt.toISOString() }));
@@ -73,7 +74,7 @@ export async function getOwnCoachBadges(userId: string, now = new Date()) {
     where: { userId, revokedAt: null, badge: { isPublic: true, archived: false },
       OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
     select: { awardedAt: true, source: true,
-      badge: { select: { slug: true, title: true, description: true, icon: true, color: true, category: true } } },
+      badge: { select: { slug: true, title: true, description: true, icon: true, color: true, category: true, rarity: true } } },
     orderBy: [{ badge: { sortOrder: "asc" } }, { awardedAt: "desc" }, { id: "asc" }],
   }) as Array<{ awardedAt: Date; source: string; badge: Omit<PublicCoachBadge, "awardedAt"> }>;
   const badges: OwnBadge[] = rows.map(({ badge, awardedAt, source }) => ({

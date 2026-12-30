@@ -1,0 +1,2 @@
+ALTER TABLE "Badge" ADD COLUMN "rarity" TEXT NOT NULL DEFAULT 'common';
+ALTER TABLE "Badge" ADD COLUMN "discoverable" BOOLEAN NOT NULL DEFAULT true;

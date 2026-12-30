@@ -4,7 +4,7 @@ import { badgeCreateSchema, badgeUpdateSchema, badgeGrantSchema } from "./badge.
 describe("badge schemas", () => {
   it("creates a safe slug with default attributes", () => {
     expect(badgeCreateSchema.parse({ title: " Soutien fondateur ", slug: "soutien-fondateur" })).toMatchObject({
-      title: "Soutien fondateur", color: "#C89B3C", isPublic: true, archived: false,
+      title: "Soutien fondateur", color: "#C89B3C", isPublic: true, archived: false, rarity: "common", discoverable: true,
     });
   });
   it("rejects unsafe and unknown values", () => {
@@ -13,6 +13,8 @@ describe("badge schemas", () => {
       { title: "A", slug: "badge", color: "red; background: url(x)" },
       { title: "A", slug: "badge", isPublic: "false" },
       { title: "A", slug: "badge", awardedById: "forged" },
+      { title: "A", slug: "badge", rarity: "impossible" },
+      { title: "A", slug: "badge", discoverable: "false" },
     ]) expect(badgeCreateSchema.safeParse(input).success).toBe(false);
   });
   it("patches only supplied fields and forbids slug changes", () => {
