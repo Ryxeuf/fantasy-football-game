@@ -1,3 +1,10 @@
+## [1.280.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.279.0...v1.280.0) (2026-12-30)
+
+
+### ✨ Features
+
+* **badges:** BADGE-06 — galerie publique, rareté et distinctions de compétition ([#1174](https://github.com/Ryxeuf/fantasy-football-game/issues/1174)) ([bc1883f](https://github.com/Ryxeuf/fantasy-football-game/commit/bc1883f80eebd8bc32e98b7c833ac4dc6c7c37d6))
+
 ## [1.279.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.278.0...v1.279.0) (2026-12-30)
 
 
