@@ -1,3 +1,10 @@
+## [1.278.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.277.0...v1.278.0) (2026-12-30)
+
+
+### ✨ Features
+
+* **badges:** notify coaches and feature their favorite distinctions ([#1172](https://github.com/Ryxeuf/fantasy-football-game/issues/1172)) ([f339712](https://github.com/Ryxeuf/fantasy-football-game/commit/f339712cae2f265ca211dcb80a122213c4b147fc))
+
 ## [1.277.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.276.1...v1.277.0) (2026-12-29)
 
 
