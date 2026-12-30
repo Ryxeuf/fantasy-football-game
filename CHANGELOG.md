@@ -1,3 +1,17 @@
+## [1.285.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.284.0...v1.285.0) (2026-12-30)
+
+
+### ✨ Features
+
+* **fdm-03:** expose friendly fixtures, signature status, sheet rosters and PDF ([e0468a8](https://github.com/Ryxeuf/fantasy-football-game/commit/e0468a8b8b6a5674de24cfb35efd6cf7ffdf026d))
+* **fdm-04:** persist non-scoring KO and recovery events behind match_sheet_live ([2a279db](https://github.com/Ryxeuf/fantasy-football-game/commit/2a279db4134f0c723d395b54d79c8d1ac454fe5e))
+* **fdm-04:** share the sheet editor, scoreboard and player journal across live and classic modes ([5fec7bd](https://github.com/Ryxeuf/fantasy-football-game/commit/5fec7bd1b7df8c265a300a8bd2361f3ce9c71173))
+
+
+### 📝 Documentation
+
+* refonte de la roadmap NuffleArena v3 ([#1182](https://github.com/Ryxeuf/fantasy-football-game/issues/1182)) ([f3a61b5](https://github.com/Ryxeuf/fantasy-football-game/commit/f3a61b599ca15cdaaccd01022606c83df198fa24))
+
 ## [1.284.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.283.0...v1.284.0) (2026-12-30)
 
 
