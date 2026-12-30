@@ -1,5 +1,7 @@
 # 🏈 BlooBowl - Fantasy Football Game
 
+[Roadmap produit et technique de NuffleArena](docs/roadmap/phases.md)
+
 Jeu de football américain tour-par-tour avec interface web (Next.js + Pixi.js) et mobile (Expo + React Native).
 
 ## 🚀 Installation

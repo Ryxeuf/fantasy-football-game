@@ -1,117 +1,126 @@
-# Roadmap v2 — Sprints 24-27
+# NuffleArena · Roadmap v3
 
-> Derniere mise a jour : 2026-09-02
-> Contexte : v1.240.x livree (beta publique). Roadmap v1 archivee dans
-> [`archive/v1.73/`](./archive/v1.73/README.md). Cette nouvelle roadmap
-> couvre les 4 sprints initiaux S24-27 + sprints post-audit O-R derives
-> du gap analysis 2026-05-10.
+30 décembre 2026 · Référence initiale [main 1.283.0](https://github.com/Ryxeuf/fantasy-football-game/tree/b3b920bd19b460862296269968443cd8c8672ccc)
 
-## Cap produit jeu en ligne — 2026-12-24
+Un coach doit pouvoir préparer son équipe, jouer sur table ou en ligne, puis comprendre ses décisions et progresser. La première étape est de terminer une rencontre en confiance, même après une coupure ou une mise à jour.
 
-**Priorité pour la verticale « Jouer » :** permettre aux coachs de jouer en asynchrone avec leurs équipes créées sur le site, puis consolider le solo contre IA, le tutoriel interactif et préparer une boutique de skins payants sans avantage compétitif. Le mode histoire est une extension optionnelle. Ce cap repriorise les lots R.E et R.B ; il ne remplace pas la maintenance des fonctionnalités existantes.
+Cette page fixe les priorités du produit. Les dates de sortie seront décidées après recette. Les lots sans mention de livraison restent à réaliser ou à vérifier. Les priorités portent sur les résultats attendus, même si une partie du code existe déjà.
 
-Voir la [roadmap jeu en ligne asynchrone, solo et cosmétiques](jeu-en-ligne-async-solo.md) : état des lieux, architecture, critères de validation et lots GAME-00 à GAME-09. Premier chantier : GAME-00 puis GAME-01. Aucun de ces lots n'est déclaré terminé par la roadmap.
+<a id="depart"></a>
+## Par où commencer
 
-## Index des sprints
+| Ordre | Parcours sur table | Jeu numérique |
+|---|---|---|
+| 1 | Vérifier la fusion de [#1181](https://github.com/Ryxeuf/fantasy-football-game/pull/1181) et tester la même rencontre avec deux comptes | ENGINE-01 — reproduire un tour complet à partir du journal |
+| 2 | FDM-05 — horloges, tours et relances | ENGINE-02 — reprendre après déconnexion ou déploiement |
+| 3 | FDM-06 — conserver les saisies sans réseau | ENGINE-03 et RULES-01 — rejouer les anomalies et qualifier la Saison 3 |
+| 4 | FDM-07 après validation du jeu asynchrone | GAME-UX-01 puis GAME-UX-02 — prévisualiser le risque et tester sur téléphone |
 
-| Sprint | Theme | Fichier | Etat |
-|--------|-------|---------|------|
-| **S24** | Stabilite & DX core (fix P0 + securite + hot-reload dev) | [sprints/S24-stabilite-securite.md](./sprints/S24-stabilite-securite.md) | TERMINE |
-| **S25** | Observabilite, perf & qualite (logs, metrics, tests, bundle) | [sprints/S25-observabilite-qualite.md](./sprints/S25-observabilite-qualite.md) | TERMINE |
-| **S26** | Refactor + Retention & engagement (page.tsx prerequis, achievements, profil, ligues) | [sprints/S26-retention-engagement.md](./sprints/S26-retention-engagement.md) | TERMINE |
-| **S27** | Evolutions & confort (esport, mobile parite, S4 skeleton, audit log, B0.1 residuels) | [sprints/S27-evolutions-confort.md](./sprints/S27-evolutions-confort.md) | TERMINE |
-| **Ligues v2** | Gestion complete des ligues BB (creation UI, inscription, calendrier auto, forfait, Jeu en Ligue post-match, awards) | [sprints/SPRINT-leagues-v2.md](./sprints/SPRINT-leagues-v2.md) | TERMINE |
-| **Pro League** | Championnat virtuel 16 equipes IA vs IA, matchs auto mardi 21h, paris Crowns, Gazette LLM, Hall of Fame | [sprints/SPRINT-pro-league.md](./sprints/SPRINT-pro-league.md) | TERMINE Phase 0 + 1 (session polish 2026-05-10 livre 12 lots #728-#742) |
-| **Sprint O** | **Bug fixes engine + deblocage acquisition** (regles BB Perfect Defence/Illegal Procedure/regen order, skills registry, registration auto-approve, onboarding, OG image, share) | [sprints/SPRINT-O-bug-fixes-acquisition.md](./sprints/SPRINT-O-bug-fixes-acquisition.md) | **TERMINE 87%** — 7 lots livres 2026-05-11 (PRs #744-#751). Lot O.A.2-4 (skill registry) differe session engine focus. |
-| **Sprint P** | **Ops readiness + scaling 10k MAU** (mode maintenance, season factory, admin wallet, password reset, soft-delete + GDPR, sinks Crowns, dashboard analytics) | [sprints/SPRINT-P-ops-readiness.md](./sprints/SPRINT-P-ops-readiness.md) | PLANIFIE (3 sem) |
-| **Sprint Q** | **Differenciation fan / engagement narratif Pro League** (career pages, MVP vote, clips highlights MP4, mini-leagues privees, Survivor Pick'em, commentaires Gazette) | [sprints/SPRINT-Q-fan-differentiation.md](./sprints/SPRINT-Q-fan-differentiation.md) | **TERMINE** — 12 PRs (#772-#784) 2026-05-12. Q.A/Q.B/Q.D livres ; Q.C (clips MP4) differe. |
-| **Sprint R** | **International + monetisation + mobile release** (i18n EN/DE/PL/ES, Patreon + Season Pass, App Store + Play Store, Discord, ambassadeurs, NAF, PvP async tours-par-jour) | [sprints/SPRINT-R-international-monetization-mobile.md](./sprints/SPRINT-R-international-monetization-mobile.md) | PLANIFIE (3-6 mois) |
+Les deux premières colonnes de travail peuvent avancer indépendamment. Si une seule branche de développement est disponible, commencer par ENGINE-01 pendant la validation du Live, puis FDM-05. Une régression bloquant une partie ou altérant un roster, un résultat ou un paiement passe avant le lot suivant.
 
-> **Win condition 12 mois (Sprint R termine) :** 10 000 MAU + top 3
-> reconnaissance BB online FR/EN/DE. Voir
-> [session log 2026-05-10](./sessions/2026-05-10-pro-league-ui-polish.md)
-> pour le contexte et l'audit complet 7 agents qui derive O-R.
+## Ce qui existe déjà
 
-## Livre depuis (hors plan initial S24-R)
+| Périmètre | État au point de départ | Ce qui reste à établir |
+|---|---|---|
+| Gestion | Ligues, coupes, playoffs, pronostics, compendium, profils et badges présents | Recette des parcours publics et privés selon le rôle |
+| Site et mobile | [#1175](https://github.com/Ryxeuf/fantasy-football-game/pull/1175) fusionnée. JSON en mode simple, export NAF bêta, manifeste amélioré | Compatibilité XML, installation réelle, traductions hors dictionnaires |
+| FDM-00 à 02 | Audit effectué et [#1176](https://github.com/Ryxeuf/fantasy-football-game/pull/1176) fusionnée. Invitation QR ou lien, deux signatures, exhibition sans progression | Activer friendly_sheets pour les comptes de recette et tester deux téléphones |
+| FDM-03 et 04 | [#1181](https://github.com/Ryxeuf/fantasy-football-game/pull/1181) ouverte au relevé initial. Navigation, PDF, Live et KO | Confirmer CI, fusion et recette. Vérifier séparément match_sheet_live et competition_pdf_exports |
+| Jeu | Services asynchrones, IA, tutoriel, spectateurs, replays et figurines déjà présents dans le dépôt | Qualifier chaque parcours de bout en bout. La présence d’une route ne garantit ni sa disponibilité publique ni sa conformité |
 
-- **NFL Fantasy** (2026-05, post-Q) — axe MPG-like sur stats NFL reelles
-  skinnees BB. Package `@bb/nfl-mapper`, ingestion nflverse + ESPN,
-  league/roster/lineup/scoring/mercato, crons, admin explorer, frontend,
-  Gazette LLM, backfill saisons passees. ~14 modeles `Nfl*`. Doc :
-  [`../nfl-fantasy/README.md`](../nfl-fantasy/README.md).
-- **Gestion des Ligues** (2026-06-06, #886-#889) — invitations, withdraw
-  guard, multi-poules + scheduler, feuille de match v2, edition ex-post.
-  Voir [`sessions/2026-06-06-league-management.md`](./sessions/2026-06-06-league-management.md).
-- **Acquisition/retention web** (2026-06-13→15, #890-#897) — refonte home
-  Nuffle + accueil personnalise, comparateur de rosters SSR + tier-list,
-  notifications de re-engagement (Web Push + digest e-mail), onboarding
-  "60 secondes", OpenSpec workflow.
-- **Ligues physiques : feuille de match v2 + confort** (2026-06-25→07-28) —
-  achats/licenciements hors ligne, verrouillage de l'edition d'equipe
-  engagee, cycle de vie des statuts de ligue, morts et licenciements traces
-  et reversibles, regle Capitaine, colonnes etendues du classement.
-- **Vague "gestion d'equipe & feuille de match"** (2026-08-17→09-01,
-  #938-#1006) — **69 PR, 859 fichiers, ~123 500 lignes, 197 nouveaux
-  fichiers de test, 6 modeles Prisma.** Quatre chantiers :
-  1. **Feuille de match conforme au livre** (18 PR) — sequence de fin de
-     match p.68, gel du match a l'ouverture, journaliers panachables et
-     Star Players synthetiques, PSP de reception, invalidation d'un match
-     de play-off, catalogue d'embauche.
-  2. **Valeur d'equipe qui cesse de mentir** (11 PR) — separation or /
-     valeur, Fans Devoues hors VE/VEA, "Trois-quarts a vil prix" en VEA,
-     surcout des competences d'Elite, VEA = VE − absents.
-  3. **Referentiels "base d'abord"** (6 PR) — audit statique vs BDD puis
-     lots 1→6 : coups de pouce, bareme d'avancement, regles speciales,
-     univers des rosters passent en base avec repli compile.
-  4. **Journal d'equipe** (#985) — `TeamAuditEvent` append-only (qui / quoi
-     / **quel resultat**), contexte ambiant `AsyncLocalStorage`, garde CI
-     a ratchet.
+## P0 · Terminer et retrouver une partie fiable
 
-  Recit complet :
-  [`sessions/2026-09-02-vague-gestion-equipe-et-feuille-de-match.md`](./sessions/2026-09-02-vague-gestion-equipe-et-feuille-de-match.md).
+### Sur table
 
-## Suivi qualite actif
+Conserver la feuille de match commune comme source des événements. Le mode classique et le Live écrivent dans le même journal. Préserver les anciens LocalMatch et les résultats de coupe matérialisés par ce modèle.
 
-- ✅ **B0.1 (skill registry residuels) clos** le 2026-05-11 via Sprint O
-  lot O.A.2-4 (17 tests `registry-wiring.test.ts`). Seul reste differe :
-  Pile Driver (foul gratuit post-knockdown, action speciale). Detail :
-  [`follow-up-b01.md`](./follow-up-b01.md).
-- ✅ **CI qui avalait les echecs de test clos** le 2026-08-31 (#1000). La
-  step "Unit tests" se terminait par `|| echo "..."`, ce qui noyait le code
-  de sortie de **toutes** les suites : `@bb/tests` et
-  `@bb/tests-integration` ont derive sans alerte. Les workspaces e2e sont
-  desormais exclus **par filtre**, les deux suites gatent la CI, et 27 tests
-  rouges ont ete repares.
-- ⚠️ **59 changesets non consommes** dans `.changeset/`, le plus ancien du
-  2026-07-22. `semantic-release` assure le versionnement reel (v1.240.1) et
-  `pnpm changeset:version` n'a jamais tourne sur cette serie : deux
-  mecanismes coexistent sans que l'un consomme l'autre. A trancher — les
-  consommer, ou documenter qu'ils servent de journal de release.
+| Lot | Livraison attendue | Recette de sortie |
+|---|---|---|
+| FDM-05a | Horloge facultative par tour ou pendule avec réserve individuelle. Durées configurables, départ, pause et reprise | Deux écrans affichent le même côté actif. Calcul à partir du temps serveur. Recharger, passer en arrière-plan ou déployer ne réinitialise rien |
+| FDM-05b | Tours, mi-temps, relances et alertes sonores ou vibrantes désactivables | Le changement de coach est atomique. Un double clic ne consomme rien deux fois. Correction tracée, limites adaptées au format, aucune défaite automatique à zéro par défaut |
+| FDM-06 | File locale persistante après FDM-05 et MOBILE-02. Indiquer les saisies en attente, synchronisées ou en conflit | Deux appareils divergent puis se reconnectent. Dédupliquer, présenter les conflits, préserver les signatures valides et refuser une écriture sur feuille clôturée. Signatures finales en ligne |
+| FDM-07 / GAME-07 | Alimenter la feuille depuis les événements du moteur après ENGINE-02 et RULES-01 | Rejouer deux fois le même résultat. Une seule feuille et un seul effet métier. Vérifier l’invalidation, les forfaits et la correspondance domicile/extérieur |
 
-## Journal de decisions (OpenSpec)
+**Invariants.** En amical, deux coachs distincts signent sans affecter l’équipe ou le classement. En coupe, conserver le roster d’inscription et appliquer le règlement de résurrection. En ligue, appliquer une seule fois les conséquences autorisées. Aucun changement de mode ne doit vider une saisie en cours.
 
-Au 2026-09-02, **30 changes archives** (28 verses ce jour) dans
-[`openspec/changes/archive/`](../../openspec/changes/archive/) et **29
-capabilities** specifiees dans [`openspec/specs/`](../../openspec/specs/).
-Plus aucun change actif : la totalite du journal de decisions est passee en
-archive, delta-specs synchronisees.
+### Moteur et jeu asynchrone
 
-Les suites hors perimetre de ces changes sont remontees dans
-[`backlog/openspec-suites.md`](./backlog/openspec-suites.md) pour rester
-trouvables sans fouiller l'archive.
+| Lot | Travail et dépendance | Preuve attendue |
+|---|---|---|
+| ENGINE-01 / GAME-00 | Inventorier commandes, décisions, état initial, dés et versions. Comparer les replays existants au serveur | Même état final et mêmes décisions sur deux lectures du même journal, avec pause sur une réaction adverse |
+| ENGINE-02 / GAME-01 à 03 | Après ENGINE-01, traiter révisions, idempotence REST/WS, reprise multiappareil et compatibilité de version | Deux coachs utilisent leurs équipes. Coupure après envoi puis nouvelle tentative. Redéploiement pendant une relance. Aucun double jet, action perdue ou horloge réinitialisée |
+| ENGINE-03 | Depuis ENGINE-01, exporter une partie anonymisée en scénario de régression | Reproduire un incident sans compte réel et conserver le test après correction |
+| RULES-01 / GAME-04 | Comparer données Saison 3, errata, compendium, implémentation et tests par compétence. Requalifier les anciens écarts du registre | Matrice par règle avec preuve, état partiel et cas manquants. Couvrir Frénésie, Blitz avec sprint, soutiens, repoussés en chaîne, relance avant déviation et ordre armure/blessure |
+| GAME-UX-01 | Afficher jets et probabilités cumulées du trajet selon les compétences et relances disponibles | Conserver les étapes choisies lors du ciblage. Animation case par case, arrêt au jet, reprise après résolution. Vérifier les probabilités par énumération et ne pas divulguer les futurs dés |
+| GAME-UX-02 | Tester sur Android, iOS et ordinateur, y compris accélération graphique indisponible | Plateau et fosses accessibles sans débordement. Dés et choix lisibles. Reconnexion sans rejouer les animations anciennes. Message et solution de repli si rendu indisponible |
+| ENGINE-04 | Après ENGINE-03, automatiser les matchs IA contre IA par race et version | Tableau des blocages, durées, turnovers et compétences déclenchées. Chaque anomalie doit pointer vers un exemple reproductible |
 
-## Items ecartes / backlog
+**Ouverture publique du PvP.** Exiger un match complet entre deux comptes de test, une interruption avec décision adverse, une reprise après mise à jour et un replay cohérent. Publier le périmètre des équipes et compétences qualifiées. Conserver les maillots sous le même flag que le jeu en ligne.
 
-| Pourquoi | Items |
-|----------|-------|
-| Faux positifs (deja faits) | A.9 badge connexion, I.6 specialRules star players, O.2 / O.3 audit S2/S3 |
-| Differes (non prioritaires) | Replay public sharable, OpenTelemetry full, CodeQL CI, lore par equipe, season passes (cosmétiques premium ciblés : voir [nouveau cap jeu en ligne](jeu-en-ligne-async-solo.md)) |
-| Hors scope 4 sprints | E2E mobile Detox/Appium (chantier complet, 1 sprint dedie a prevoir) |
-| Backlog idees Pro League differees | MPG-layer mercato, multi-leagues, weather sync IRL, NFL Twin Mirror, Twitch auto-cast, etc. — voir [`backlog/future-ideas.md`](./backlog/future-ideas.md) |
+### Terminer les engagements du site
 
-## Source
+| Lot | Résultat vérifiable |
+|---|---|
+| COMP-01 / GROWTH-01 | Comparer l’XML à une coupe témoin, vérifier les identités, horaires, scores inversés et exemptions via le validateur NAF. Conserver le statut bêta jusque-là. Préparer ensuite le dossier de référencement, sans transmettre de résultats fictifs |
+| ROSTER-01 / IMPORT-01 | Tester un aller-retour JSON avec les limites du format. Étendre au mode avancé puis étudier FUMBBL. Prévisualiser les champs ignorés et ne transférer aucune appartenance à une compétition |
+| MOBILE-01 / I18N-01 | Vérifier installation, rotation, partage et accès aux outils sur appareils physiques. Contrôler les parcours FR/EN, y compris erreurs et formulaires. La parité des clés seule est insuffisante |
+| OPS-01 | Mesurer les échecs de création, de sauvegarde, de reprise et de validation. Tester restauration et désactivation des flags. Reprendre les sujets ouverts de confidentialité, modération et exploitation des anciens sprints |
 
-Audit conduit le 2026-04-27 par 10 agents Explore en parallele (game
-engine, frontend web, mobile, backend/API/DB, tests/CI, securite,
-performance/scaling, DX/monitoring, contenu/data/i18n, engagement/
-retention). 74 findings consolides en 32 taches reparties sur 4 sprints.
+## P1 · S’entraîner et revenir jouer
+
+Les outils pédagogiques réutilisent les règles du moteur et les données de référence en base. Les probabilités restent calculées par le moteur. Tout conseil doit expliquer ses hypothèses.
+
+| Ordre | Lot | Première livraison utilisable |
+|---|---|---|
+| 1 | GAME-05 | Partie solo complète avec une équipe existante, plusieurs niveaux et reprise. L’IA passe par les mêmes commandes que le coach |
+| 2 | ACADEMY-00 / GAME-06 | Format partagé pour position initiale, objectif, règles, séquence de dés et solution. Raccorder le tutoriel existant à un premier match guidé |
+| 3 | ACADEMY-01 | École du blocage et calculateur de probabilités. Exercices sur soutiens, force, choix des dés, poussées et Blitz avec correction immédiate |
+| 4 | ACADEMY-02 | Depuis le compendium, comparer une situation avec et sans compétence à dés identiques. Commencer par Blocage, Esquive, Tacle, Garde et Frénésie après validation de leurs règles |
+| 5 | ACADEMY-03 / 04 | Puzzles à solutions multiples et éditeur de formations. Vérifier légalité, sauvegarde, reprise et compatibilité de format |
+| 6 | ACADEMY-05 / 06 | Défi quotidien, badges et entraînement invité. Un visiteur termine un exercice sans compte et peut conserver sa progression à l’inscription |
+| 7 | MATCH-01 | File publique et invitations privées. Proposer explicitement l’IA en cas d’attente, sans inscrire un match contre un bot au classement humain |
+
+### Usages terrain et organisateurs
+
+- **MOBILE-02** — avant FDM-06, rendre disponibles hors ligne le compendium et les rosters choisis. Tester le mode avion, la péremption des règles et la purge des données privées à la déconnexion.
+- **STATS-01 / SOCIAL-01** — compléter profils, palmarès, carrières et badges existants. Séparer résultats amicaux, compétitifs, physiques et numériques. Vérifier le retrait d’une distinction et la confidentialité des soutiens.
+- **DISCORD-01** — publier sur opt-in les rondes, rappels et résultats publics. Un événement rejoué ne génère pas deux messages. Prévoir des cartes partageables.
+- **COMP-02 à 04** — qualifier les escouades, circuits et journées de tournoi. Prioriser pointage, corrections manuelles, tables, projection, calendrier et gel du règlement. Répéter une journée complète avant ouverture.
+- **ART-01** — compléter les figurines Saison 3 d’après les positions du compendium. Vérifier les positions rares, la lisibilité des deux équipes, les couleurs et le rendu de secours avant chaque pack.
+
+## P2 · Analyser et développer les communautés
+
+| Lot | Dépendance et résultat |
+|---|---|
+| REPLAY-01 | Auditer les replays et spectateurs actuels. Ajouter des liens révocables et vérifier qu’une partie privée ne révèle ni données personnelles ni décisions cachées |
+| REPLAY-02 | Après GAME-UX-01, expliquer les risques à chaque tour et distinguer une décision risquée d’un mauvais résultat de dés |
+| REPLAY-03 / 04 | Après ENGINE-01 et ACADEMY-00, rejouer depuis une position isolée sans toucher au match d’origine. Proposer ensuite des exercices et conseils explicables |
+| STATS-02 | Après ENGINE-04, publier séparément simulations et parties humaines avec effectif, version, période et traitement des nuls |
+| HUB-01 / 02 | Page publique de club avec calendrier, classements, éditions et actualités, puis widget intégrable et sous-domaines. Respecter la visibilité des compétitions sources |
+| SOCIAL-02 à 04 | Suivi de coachs et compétitions, annuaire des clubs et événements, galerie de figurines, signalement et modération |
+| API-01 / VARIANT-01 à 02 | Documenter les données publiques et leurs limites. Auditer Sevens déjà présent par parcours avant Gutter Bowl et Dungeon Bowl |
+| I18N-02 / MOBILE-03 | Après validation FR/EN, prioriser ES, DE, IT et PT selon l’usage. Mesurer l’intérêt des stores et tester les exercices hors ligne avant publication |
+| GAME-08 / 09 | Cosmétiques sans avantage de jeu après validation des droits, inventaire et paiements. Prototype narratif optionnel après stabilisation du solo |
+| CREATIVE-01 / 02 | Terrains imprimables et blasons originaux. Vérifier échelle d’impression et conditions de partage |
+
+## Mesure et livraison
+
+Pour chaque lot, conserver son identifiant dans la PR, les tests, le flag éventuel, la procédure de retour arrière et la preuve de recette. Utiliser des commits atomiques. Vérifier les migrations PostgreSQL et SQLite si le schéma évolue. Corriger la CI sans masquer de test. Attendre la fusion avant d’empiler un lot dépendant.
+
+Mettre à jour la ligne du lot en distinguant **prévu**, **en cours**, **fusionné**, **en recette** et **public**. L’activation d’un flag en production est une étape distincte. Indiquer la PR, la date et les réserves restantes.
+
+| Question | Indicateur à suivre |
+|---|---|
+| Les coachs arrivent-ils au bout d’une rencontre ? | Feuilles validées sur feuilles ouvertes, délai entre signatures, abandons par contexte |
+| La reprise est-elle fiable ? | Reprises réussies sur tentatives, parties bloquées et écarts de replay par version |
+| L’entraînement aide-t-il à progresser ? | Exercices terminés, taux de réussite au deuxième essai, passage au premier match |
+| Les outils sont-ils adoptés ? | Coachs actifs à 30 jours, rétention J7/J30, compétitions avec une ronde terminée et fréquence d’utilisation mobile |
+
+Établir une référence avant de fixer des objectifs chiffrés. Ne pas mélanger activité des bots et comportement humain.
+
+## Références et historique
+
+- [Contrat technique GAME-00 à 09](jeu-en-ligne-async-solo.md) · [Audit P0](../P0-AUDIT.md) · [Registre des compétences](follow-up-b01.md).
+- [Sprints et travaux historiques](sprints/) · [Journal des sessions](sessions/) · [Backlog exploratoire](backlog/future-ideas.md) · [Suites OpenSpec](backlog/openspec-suites.md).
+- [Roadmap v1](archive/v1.73/README.md) · [Roadmap v2 complète](https://github.com/Ryxeuf/fantasy-football-game/blob/b3b920bd19b460862296269968443cd8c8672ccc/docs/roadmap/phases.md). Les travaux Pro League, NFL Fantasy, économie et exploitation restent consultables dans ces archives.
+- Repères concurrentiels à réévaluer avant chaque chantier concerné — [MetaBowl](https://metabowl.app/releases) pour l’apprentissage et la reprise, [TourPlay](https://tourplay.net) pour les organisateurs et [NAF](https://www.thenaf.net/tournaments/running-a-tournament/submit-results/) pour les exports.

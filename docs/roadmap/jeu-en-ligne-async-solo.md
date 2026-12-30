@@ -1,5 +1,7 @@
 # Cap produit — Jeu en ligne asynchrone, solo et cosmétiques
 
+> Pour les statuts et l’ordre de réalisation, consulter la [roadmap v3](phases.md). Ce document conserve le contrat technique et les identifiants GAME-00 à GAME-09.
+
 > Décision produit du 24 décembre 2026. **Statut : plan approuvé dans son orientation, aucune fonctionnalité déclarée livrée par ce document.** Point de référence technique : main à `42c59a97792041824576068f12f4b58e1c569503`.
 >
 > Ce cap précise et repriorise les lots R.E et R.B du [Sprint R](sprints/SPRINT-R-international-monetization-mobile.md). Il n'annule ni les fonctionnalités de gestion de compétitions existantes, ni la maintenance de leurs règles.
