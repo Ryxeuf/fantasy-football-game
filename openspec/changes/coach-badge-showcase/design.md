@@ -1,0 +1,2 @@
+## Decisions
+Les trois slugs épinglés sont stockés sous forme de tableau JSON texte sur User, mis à jour en une seule écriture (PostgreSQL et SQLite). L'API vérifie la possession et la visibilité ; la lecture publique revalide chaque badge, n’expose aucun slug invisible et compacte les rangs. Les badges internes restent internes. Les notifications in-app utilisent le service standard, best effort et après commit, sans notification rétroactive pour les badges déjà acquis. Une restauration manuelle explicite constitue une nouvelle attribution et déclenche une notification. 

@@ -47,7 +47,8 @@ export type NotificationKind =
   | "cup.archived"
   | "cup.deleted"
   | "competition.blog.post_published"
-  | "competition.blog.comment";
+  | "competition.blog.comment"
+  | "badge.awarded";
 
 export interface InAppNotificationPayload {
   readonly kind: NotificationKind;

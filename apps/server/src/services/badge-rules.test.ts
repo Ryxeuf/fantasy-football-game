@@ -8,6 +8,8 @@ vi.mock("../prisma", () => ({ prisma: {
 } }));
 vi.mock("./achievements", () => ({ computeCoachMatchStats: vi.fn() }));
 vi.mock("./audit-log", () => ({ recordAdminAction: vi.fn() }));
+vi.mock("./badge-notifications", () => ({ notifyCoachBadgeAward: vi.fn() }));
+import { notifyCoachBadgeAward } from "./badge-notifications";
 import { prisma } from "../prisma";
 import { computeCoachMatchStats } from "./achievements";
 import { recordAdminAction } from "./audit-log";
@@ -23,7 +25,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   prisma.$transaction.mockImplementation((fn: any) => fn(prisma));
   prisma.user.findFirst.mockResolvedValue({ id: "u" });
-  prisma.badge.findFirst.mockResolvedValue({ id: "b" });
+  prisma.badge.findFirst.mockResolvedValue({ id: "b", title: "Veteran", isPublic: true });
   prisma.userBadge.create.mockResolvedValue({ id: "a" });
 });
 describe("badge rule conditions", () => {
@@ -66,9 +68,12 @@ describe("badge rule persistence", () => {
     expect(await awardRuleBadge(config, "u", null)).toBe(true);
     expect(prisma.userBadge.create).toHaveBeenCalledWith({ data: expect.objectContaining({ userId: "u", badgeId: "b", source: "rule" }) });
     expect(recordAdminAction).toHaveBeenCalledTimes(1);
+    expect(notifyCoachBadgeAward).toHaveBeenCalledWith("u", { id: "b", title: "Veteran", isPublic: true });
+    expect(vi.mocked(notifyCoachBadgeAward).mock.invocationCallOrder[0]).toBeGreaterThan(vi.mocked(recordAdminAction).mock.invocationCallOrder[0]);
     prisma.userBadge.create.mockRejectedValue({ code: "P2002" });
     expect(await awardRuleBadge(config, "u", null)).toBe(false);
     expect(recordAdminAction).toHaveBeenCalledTimes(1);
+    expect(notifyCoachBadgeAward).toHaveBeenCalledTimes(1);
   });
   it("does not grant a changed or archived rule", async () => {
     prisma.badge.findFirst.mockResolvedValue(null);

@@ -2,6 +2,7 @@ import { prisma } from "../prisma";
 import { ruleSchema, type BadgeRule } from "../schemas/badge-rule.schemas";
 import { computeCoachMatchStats } from "./achievements";
 import { matchesBadgeRule, type BadgeMetrics } from "./badge-rule-evaluation";
+import { notifyCoachBadgeAward } from "./badge-notifications";
 import { recordAdminAction } from "./audit-log";
 import { serverLog } from "../utils/server-log";
 import { isKofiBadgeMetric, isKofiBadgeRule, summarizeKofiBadgePayments, type KofiBadgePayment } from "./kofi-badge-metrics";
@@ -77,12 +78,12 @@ export async function scanBadgeRules(configs: Config[], cursor?: string, now = n
 
 export async function awardRuleBadge(config: Config, userId: string, adminId: string | null): Promise<boolean> {
   try {
-    return await prisma.$transaction(async (tx: any) => {
+    const granted = await prisma.$transaction(async (tx: any) => {
       // Recheck the configuration and account; an archived or changed rule must not grant.
       const current = await tx.badge.findFirst({ where: {
         id: config.badge.id, archived: false, updatedAt: config.badge.updatedAt,
         ruleDefinition: config.badge.ruleDefinition, ...(adminId === null ? { ruleEnabled: true } : {}),
-      }, select: { id: true } });
+      }, select: { id: true, title: true, isPublic: true } });
       if (!current || !await tx.user.findFirst({ where: { id: userId, valid: true, deletedAt: null }, select: { id: true } })) return false;
       const award = await tx.userBadge.create({ data: {
         userId, badgeId: config.badge.id, source: isKofiBadgeRule(config.rule) ? "kofi" : "rule", awardedById: adminId,
@@ -90,8 +91,11 @@ export async function awardRuleBadge(config: Config, userId: string, adminId: st
       } });
       await recordAdminAction(tx, { userId: adminId, action: "badge.rule.grant", entity: "UserBadge", entityId: award.id,
         newValue: { userId, badgeId: config.badge.id, rule: config.rule } });
-      return true;
+      return current;
     });
+    if (!granted) return false;
+    await notifyCoachBadgeAward(userId, granted);
+    return true;
   } catch (e: unknown) {
     if ((e as { code?: string } | null)?.code === "P2002") return false;
     throw e;
