@@ -1,3 +1,4 @@
+import { setup, type ExtendedGameState } from "@bb/game-engine";
 import { routeMotion } from "../utils/route-motion";
 import { it, expect, vi } from "vitest";
 import { render, fireEvent, within } from "@testing-library/react";
@@ -7,11 +8,20 @@ it("choisit le deuxième dé du jet même si les faces sont identiques", async (
   vi.stubGlobal("matchMedia", () => ({ matches: true }));
   try {
     const pick = vi.fn(), next = vi.fn();
-    const view = render(<Scene step={{
+    const state = setup() as ExtendedGameState;
+    state.pendingBlock = {
+      attackerId: state.players[0].id, targetId: state.players[2].id, chooser: "attacker",
+      options: ["PUSH_BACK", "PUSH_BACK"], totalStrength: 4, targetStrength: 3,
+      offensiveAssists: 0, defensiveAssists: 0,
+    };
+    const view = render(<Scene choiceState={state} step={{
       id: "die-a", rollIds: ["die-a", "die-b"], actor: "Ogre", title: "Blocage",
       skin: "nuffle", block: true, result: "", dice: [{value: 3, sides: 6}, {value: 3, sides: 6}],
     }} index={0} total={1} next={next} chooseDie={(step, i) => () => pick(step.rollIds?.[i])} />);
     const button = await within(view.container).findByRole("button", { name: /Choisir le dé 2/ });
+    const description = button.getAttribute("aria-describedby");
+    expect(document.getElementById(description ?? "")?.textContent).toMatch(/Dé 2.*Repousse/);
+    expect(pick).not.toHaveBeenCalled();
     fireEvent.click(button);
     expect(pick).toHaveBeenCalledWith("die-b");
     expect(next).toHaveBeenCalledTimes(1);
