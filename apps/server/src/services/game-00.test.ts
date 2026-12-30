@@ -57,7 +57,7 @@ vi.mock("../prisma", () => ({
   },
 }));
 vi.mock("@bb/game-engine", () => ({
-  makeRNG: vi.fn(),
+  makeRNG: () => () => 0.35,
   applyMove: mocks.apply,
   getLegalMoves: mocks.legal,
   PRO_ACTION_VERSION: "pro-action-v3",
@@ -110,6 +110,20 @@ describe("GAME-01 — commandes asynchrones", () => {
     mocks.read.mockImplementation(async () => structuredClone(saved));
     mocks.insert.mockImplementation(async ({ data }) => saved.turns.push(data));
     mocks.apply.mockReturnValue(state);
+  });
+
+  it("conserve chaque tirage interne dans la révision validée", async () => {
+    Object.assign(saved, { mode: "realtime" });
+    mocks.apply.mockImplementationOnce((_state, _move, rng) => {
+      rng();
+      rng();
+      return state;
+    });
+    expect((await processMove("m", "alice", move, command)).success).toBe(true);
+    expect(saved.turns.at(-1).payload.frame).toEqual({
+      actor: "A", mode: "direct", revision: 0, engineVersion: "na-turn-v1",
+      ruleset: "season_3", draws: [0.35, 0.35],
+    });
   });
 
   it.each([
@@ -289,7 +303,7 @@ describe("GAME-01 — commandes asynchrones", () => {
     expect(mocks.proStart).toHaveBeenCalledTimes(1);
     expect(mocks.proResume).toHaveBeenCalledWith(replay, "A", {
       decisionId: "pro", expectedRevision: 1, optionId: "accept-reroll",
-    }, undefined);
+    }, expect.any(Function));
     expect(mocks.dodge).not.toHaveBeenCalled();
     expect(mocks.apply).not.toHaveBeenCalled();
   });
