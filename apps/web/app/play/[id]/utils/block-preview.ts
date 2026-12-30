@@ -114,7 +114,7 @@ export function blockForecast(
   }
   const good = BLOCK_DIE_FACES.filter((face) => outcome(face) === 1).length / 6;
   const bad = BLOCK_DIE_FACES.filter((face) => outcome(face) === -1).length / 6;
-  function distribution(strength: number) {
+  const distribution = (strength: number) => {
     const dice = calculateBlockDiceCount(strength, defend);
     const own = getBlockDiceChooser(strength, defend) === "attacker";
     return {
@@ -129,7 +129,7 @@ export function blockForecast(
       success: own ? 1 - (1 - good) ** dice : good ** dice,
       risk: own ? bad ** dice : 1 - (1 - bad) ** dice,
     };
-  }
+  };
   const base = distribution(attack);
   const test =
     attack < defend && move.type !== "BLITZ" && hasSkill(attacker, "dauntless");
