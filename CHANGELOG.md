@@ -1,3 +1,10 @@
+## [1.286.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.285.0...v1.286.0) (2026-12-30)
+
+
+### ✨ Features
+
+* **server:** ENGINE-01 et ENGINE-03 — journal déterministe et scénarios Saison 3 ([#1184](https://github.com/Ryxeuf/fantasy-football-game/issues/1184)) ([bde5e4f](https://github.com/Ryxeuf/fantasy-football-game/commit/bde5e4fb07f8f6ae2e0653503fdeaef51701b320))
+
 ## [1.285.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.284.0...v1.285.0) (2026-12-30)
 
 
