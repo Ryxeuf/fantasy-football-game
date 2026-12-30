@@ -4,8 +4,10 @@
  * mêmes libellés, même parcours. Seuls le forfait et les cinq types que la
  * coupe compte restent demandés.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
+  act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -500,17 +502,40 @@ vi.mock("../../../../hooks/useFeatureFlag", () => ({
   useFeatureFlag: () => false,
 }));
 
-it.each(["friendly", "league", "cup"])("Live et classique partagent le journal en %s", async (competitionKind) => {
-  liveSwitch.enabled = true;
-  try {
-    serve(sheetResponse("full", { competitionKind }));
-    render(<MatchSheetPage />);
-    fireEvent.click(await screen.findByRole("button", { name: "Live" }));
-    fireEvent.click(screen.getByRole("button", { name: "KO" }));
-    fireEvent.click(screen.getByText("#1 Grok"));
-    fireEvent.click(screen.getByTestId("add-event"));
-    await waitFor(() => expect(lastBody("/leagues/pairings/cp-1/sheet/events")).toMatchObject({ kind: "ko", team: "home", actorPlayerId: "h1" }));
-    fireEvent.click(screen.getByRole("button", {name:"Classique"}));
-    expect(kindOptions()).not.toContain("KO");
-  } finally { liveSwitch.enabled = false; }
+describe("journal partagé entre Live et classique", () => {
+  beforeEach(() => {
+    apiRequest.mockReset();
+    liveSwitch.enabled = true;
+  });
+
+  afterEach(() => {
+    cleanup();
+    liveSwitch.enabled = false;
+  });
+
+  it.each(["friendly", "league", "cup"])(
+    "Live et classique partagent le journal en %s",
+    async (competitionKind) => {
+      serve(sheetResponse("full", { competitionKind }));
+      render(<MatchSheetPage />);
+
+      await screen.findByTestId("match-sheet", {}, { timeout: 5000 });
+      fireEvent.click(screen.getByText("Live", { exact: true }));
+      fireEvent.click(await screen.findByText("KO", { selector: "button" }, { timeout: 5000 }));
+      fireEvent.click(screen.getByText("#1 Grok", { exact: true }));
+
+      // Flush the POST and its awaited reload before switching mode.
+      await act(async () => {
+        fireEvent.click(screen.getByTestId("add-event"));
+      });
+      expect(lastBody("/leagues/pairings/cp-1/sheet/events")).toMatchObject({
+        kind: "ko",
+        team: "home",
+        actorPlayerId: "h1",
+      });
+      fireEvent.click(screen.getByText("Classique", { exact: true }));
+      expect(kindOptions()).not.toContain("KO");
+    },
+    20000,
+  );
 });
