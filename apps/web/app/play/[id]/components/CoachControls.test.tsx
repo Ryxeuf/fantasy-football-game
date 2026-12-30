@@ -115,6 +115,7 @@ it.each(["BLOCK", "BLITZ", "PASS", "HANDOFF", "MOVE"] as const)(
     const player = state.players[0];
     state.selectedPlayerId = player.id;
     state.players[2].pos = { x: type === "BLITZ" ? 13 : 12, y: 7 };
+    if (type === "BLOCK") player.skills = ["brawler"];
     player.hasBall = type === "PASS" || type === "HANDOFF";
     state.ball = player.hasBall ? undefined : { x: 11, y: 8 };
     const moves = getLegalMoves(state);
@@ -138,6 +139,7 @@ it.each(["BLOCK", "BLITZ", "PASS", "HANDOFF", "MOVE"] as const)(
     } else fireEvent.click(view.getAllByTestId("action-" + type)[0]);
     if (type === "BLOCK" || type === "BLITZ") {
       expect(view.getByText("Cible seule au sol")).toBeTruthy();
+      if (type === "BLOCK") expect(view.getByText(/Avec Bagarreur/)).toBeTruthy();
       const diagram = view.getByRole("img", { name: /Placement au contact/ });
       expect(within(diagram).getByText("C").parentElement?.parentElement?.getAttribute("transform")).toBe(type === "BLITZ" ? "translate(70 130)" : "translate(70 120)");
       expect(play).not.toHaveBeenCalled();

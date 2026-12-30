@@ -1,3 +1,4 @@
+import { routeRerolls } from "../utils/reroll-forecast";
 import { blockForecast } from "../utils/block-preview";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -306,6 +307,7 @@ export function useMovementPlanner(
     enabled,
     compare,
     preview,
+    rerolls: (path: MovementRoute) => state && player ? routeRerolls(state, player, path) : undefined,
     alternatives: route ? draft?.alternatives : undefined,
     recovered: !!(route && draft?.recovered),
     showBlockPreview: !!flag,

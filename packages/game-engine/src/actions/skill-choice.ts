@@ -12,7 +12,7 @@ export function availableSkill(state: GameState, player: Player, skill: 'dodge' 
 
 /** Only called during the mover's own action, for a failed eligible die. */
 export function movementRerollOffer(
-  state: GameState, player: Player, rng: RNG,
+  state: GameState, player: Player, rng: Pick<RNG, 'legacyMovementRerolls'>,
   native: 'dodge' | 'sure-feet' | 'sure-hands', from?: Position,
 ): Pick<NonNullable<GameState['pendingReroll']>, 'skill' | 'proFallback'> {
   const skill = availableSkill(state, player, native, from);

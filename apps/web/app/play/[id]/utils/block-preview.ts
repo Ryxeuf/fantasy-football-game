@@ -1,3 +1,4 @@
+import { blockRerolls } from "./reroll-forecast";
 import {
   standardPushDirections,
   calculateOffensiveAssists,
@@ -101,18 +102,26 @@ export function blockForecast(
   const dodge = checkDodgeNegatesStumble(target, attacker, state);
   // A clean knockdown leaves the attacker standing. The chooser favours
   // a clean knockdown, then safety (the defender reverses both priorities).
-  const good =
-    BLOCK_DIE_FACES.filter(
-      (face) =>
-        face === "POW" ||
-        (face === "STUMBLE" && !dodge) ||
-        (face === "BOTH_DOWN" && drops && !falls),
-    ).length / 6;
-  const bad = (falls ? 2 : 1) / 6;
-  function distribution(strength: number) {
+  function outcome(face: (typeof BLOCK_DIE_FACES)[number]) {
+    if (face === "PLAYER_DOWN" || (face === "BOTH_DOWN" && falls)) return -1;
+    if (
+      face === "POW" ||
+      (face === "STUMBLE" && !dodge) ||
+      (face === "BOTH_DOWN" && drops)
+    )
+      return 1;
+    return 0;
+  }
+  const good = BLOCK_DIE_FACES.filter((face) => outcome(face) === 1).length / 6;
+  const bad = BLOCK_DIE_FACES.filter((face) => outcome(face) === -1).length / 6;
+  const distribution = (strength: number) => {
     const dice = calculateBlockDiceCount(strength, defend);
     const own = getBlockDiceChooser(strength, defend) === "attacker";
     return {
+      retry:
+        state.ruleset === "season_2" || move?.type === "BLITZ"
+          ? undefined
+          : blockRerolls(attacker, blitz, dice, own, outcome),
       label:
         dice === 1
           ? "1 dé"
@@ -120,17 +129,27 @@ export function blockForecast(
       success: own ? 1 - (1 - good) ** dice : good ** dice,
       risk: own ? bad ** dice : 1 - (1 - bad) ** dice,
     };
-  }
+  };
   const base = distribution(attack);
   const test =
     attack < defend && move.type !== "BLITZ" && hasSkill(attacker, "dauntless");
   const chance = test
     ? Math.min(6, Math.max(0, 7 + attacker.st - target.st)) / 6
     : 0;
-  const boosted = distribution(target.st + attack - attacker.st);
+  const boosted = test ? distribution(target.st + attack - attacker.st) : base;
   const summary = `Force ${attacker.st} (+${offense}${bonus ? " " + (bonus > 0 ? "+" : "") + bonus : ""}) contre ${target.st} (+${defense}) · ${base.label}`;
   return {
     summary,
+    retry:
+      base.retry && boosted.retry
+        ? {
+            names: base.retry.names,
+            success:
+              base.retry.success * (1 - chance) +
+              boosted.retry.success * chance,
+            risk: base.retry.risk * (1 - chance) + boosted.retry.risk * chance,
+          }
+        : undefined,
     marked,
     pushes: standardPushDirections(state, attacker, target).map((dir) => {
       const x = target.pos.x + dir.x,

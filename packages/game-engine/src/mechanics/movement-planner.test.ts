@@ -56,3 +56,12 @@ it("extends an explicit pickup waypoint except when securing the ball", () => {
   expect(route?.steps.flatMap(s => s.rolls.map(r => r.kind))).toEqual(["Ramassage"]);
   expect(movementRoutes({ ...state, secureBallPlayerId: player.id }, player, [ball], "manual", pickup).size).toBe(0);
 });
+
+it("forecasts a 2+ pickup only for the player securing the ball", () => {
+  const player = makePlayer({ ag: 4, pm: 2, pos: { x: 5, y: 5 } });
+  const ball = { x: 6, y: 5 };
+  const state = baseState([player], { ball, secureBallPlayerId: player.id });
+  const path = movementRoutes(state, player, [ball], "manual").get("6,5");
+  expect(path?.steps[0].rolls).toEqual([{ kind: "Ramassage", target: 2 }]);
+  expect(path?.chance).toBeCloseTo(5 / 6);
+});

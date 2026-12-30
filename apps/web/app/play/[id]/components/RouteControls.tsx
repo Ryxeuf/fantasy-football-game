@@ -2,6 +2,9 @@ import { BlockForecast } from "./BlockForecast";
 import { routeRisks, routeSummary } from "../utils/route-summary";
 import type { useMovementPlanner } from "../hooks/useMovementPlanner";
 
+const percent = (p: number) =>
+  p.toLocaleString("fr-FR", { style: "percent", maximumFractionDigits: 1 });
+
 export function RouteControls({
   plan,
 }: {
@@ -9,6 +12,7 @@ export function RouteControls({
 }) {
   const { route, busy, error } = plan;
   if (!plan.enabled && !busy && !error) return null;
+  const retry = route && plan.rerolls(route);
   const summary = route && routeSummary(route);
   const button =
     "min-h-11 touch-manipulation rounded-lg border border-slate-500 px-2 py-2 text-sm aria-pressed:bg-amber-400 aria-pressed:text-slate-950";
@@ -73,6 +77,24 @@ export function RouteControls({
                 <p className="text-xs text-slate-300">
                   Trajet seul, hors blocage, relances et réactions
                 </p>
+                {retry && (
+                  <div className="rounded-lg bg-slate-800 p-2 text-xs">
+                    <strong className="text-emerald-200">
+                      {retry.hasSkillOption && (
+                        <>Compétences seules {percent(retry.skills)} · </>
+                      )}
+                      {retry.team ? (
+                        <>Avec relance d’équipe {percent(retry.all)}</>
+                      ) : (
+                        "Sans relance d’équipe"
+                      )}
+                    </strong>
+                    <p>{retry.names.join(" · ")}</p>
+                    <p>
+                      Meilleur choix à chaque échec. Aucun dé relancé deux fois.
+                    </p>
+                  </div>
+                )}
                 {summary.tests.length ? (
                   <details className="my-1 rounded bg-slate-800">
                     <summary className="cursor-pointer py-2 text-amber-200">
@@ -122,6 +144,7 @@ export function RouteControls({
                     >
                       {plan.alternatives.map(({ path, label }) => {
                         const stats = routeSummary(path);
+                        const odds = plan.rerolls(path);
                         return (
                           <button
                             key={label}
@@ -134,6 +157,11 @@ export function RouteControls({
                               {path.steps.length} pas · {stats.tests.length} jet
                               {stats.tests.length === 1 ? "" : "s"} ·{" "}
                               {stats.chance} %
+                              {odds && (
+                                <span className="block">
+                                  Avec relances {percent(odds.all)}
+                                </span>
+                              )}
                             </span>
                           </button>
                         );

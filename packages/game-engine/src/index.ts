@@ -587,3 +587,6 @@ export { squareKey, type Route as MovementRoute } from './mechanics/route-search
 
 export { PRO_ACTION_VERSION, isProActionMove, startProActionResolution, resumeProActionResolution,
   type ProActionMove, type ProActionStart } from './resolution/pro-action-resolution';
+
+export { movementRerollOffer } from './actions/skill-choice';
+export { getLonerThreshold } from './actions/reroll-choose-handler';
