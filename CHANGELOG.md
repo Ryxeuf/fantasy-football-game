@@ -1,3 +1,10 @@
+## [1.284.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.283.0...v1.284.0) (2026-12-30)
+
+
+### ✨ Features
+
+* add Wood Elf, Dark Elf and Chaos Chosen miniature packs ([#1180](https://github.com/Ryxeuf/fantasy-football-game/issues/1180)) ([127a3dc](https://github.com/Ryxeuf/fantasy-football-game/commit/127a3dc18d51a1dec03bdc6fa2752c32805845bb))
+
 ## [1.283.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.282.0...v1.283.0) (2026-12-30)
 
 
