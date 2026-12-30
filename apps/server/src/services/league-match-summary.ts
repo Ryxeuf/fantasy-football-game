@@ -25,6 +25,8 @@ export type MatchEventKind =
   | "interception"
   | "aggression"
   | "expulsion"
+  | "ko"
+  | "ko_return"
   | "crowd_surge"
   | "stalling"
   | "team_throw"
@@ -517,6 +519,8 @@ export const MATCH_EVENT_KINDS: ReadonlyArray<MatchEventKind> = [
   "interception",
   "aggression",
   "expulsion",
+  "ko",
+  "ko_return",
   "crowd_surge",
   "stalling",
   "team_throw",

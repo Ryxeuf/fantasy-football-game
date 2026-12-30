@@ -18,6 +18,7 @@
  * Le summarizer pur (`league-match-summary`) derive score + blesses.
  */
 
+import { LIVE_FLAG, isEnabled as liveFlagEnabled } from "./featureFlags";
 import { prisma } from "../prisma";
 import { afterPrismaCommit, inPrismaTransaction } from "../lib/prisma-transaction-context";
 import { isDeepStrictEqual } from "node:util";
@@ -1554,6 +1555,11 @@ export async function addEvent(input: {
   const side = coachSide(ctx, input.userId);
   if (!side && !(await isCommissioner(ctx, input.userId))) {
     throw new MatchSheetError("forbidden", "Action reservee aux participants");
+  }
+  if (input.event.kind === "ko" || input.event.kind === "ko_return") {
+    if (!(await liveFlagEnabled(LIVE_FLAG, input.userId))) throw new MatchSheetError("forbidden", "Mode Live désactivé");
+    if (!input.event.actorPlayerId || !input.event.team || input.event.injurySeverity || input.event.targetPlayerId)
+      throw new MatchSheetError("invalid_event", "Choisissez un joueur pour le KO ou le retour");
   }
   if (!isMatchEventKind(input.event.kind)) {
     throw new MatchSheetError(

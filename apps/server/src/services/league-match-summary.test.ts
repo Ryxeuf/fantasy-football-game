@@ -997,6 +997,8 @@ describe("eliminationEarnsSpp", () => {
       "pass_complete",
       "interception",
       "expulsion",
+      "ko",
+      "ko_return",
       "team_throw",
     ] as const) {
       expect(eliminationEarnsSpp(elim(kind)), kind).toBe(false);
@@ -1040,8 +1042,8 @@ describe("eliminationEarnsSpp", () => {
 });
 
 describe("Lot G — isMatchEventKind / MATCH_EVENT_KINDS", () => {
-  it("exposes 13 kinds", () => {
-    expect(MATCH_EVENT_KINDS).toHaveLength(13);
+  it("exposes 15 kinds", () => {
+    expect(MATCH_EVENT_KINDS).toHaveLength(15);
   });
   it("validates known kinds", () => {
     expect(isMatchEventKind("touchdown")).toBe(true);
