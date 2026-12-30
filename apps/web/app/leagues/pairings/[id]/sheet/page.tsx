@@ -254,7 +254,7 @@ interface SheetResponse {
    * Compétition d'origine. Absent = serveur antérieur au support des
    * coupes : on retombe sur « ligue », comportement historique.
    */
-  competitionKind?: "league" | "cup";
+  competitionKind?: "league" | "cup" | "friendly";
   /** Ce que la validation écrira. En coupe, tout est `false`. */
   competitionRules?: {
     sppEnabled?: boolean;
@@ -820,7 +820,7 @@ export default function MatchSheetPage() {
   // Profil du formulaire : une coupe en saisie simplifiée RETIRE des champs
   // de la feuille de ligue (même page, mêmes onglets, mêmes libellés).
   const profile = sheetEntryProfile({
-    competitionKind: data?.competitionKind,
+    competitionKind: data?.competitionKind === "friendly" ? "cup" : data?.competitionKind,
     competitionRules: data?.competitionRules,
   });
   // Le mode peut changer feuille ouverte (le commissaire bascule la coupe, la
@@ -1065,11 +1065,13 @@ export default function MatchSheetPage() {
   }
 
   // Une coupe se joue en résurrection : ni fin de match, ni évolutions.
+  const friendly = data.competitionKind === "friendly";
   const isCup = isCupCompetition(data.competitionKind);
+  const exhibition = friendly || isCup;
   const inducementsLocked = preMatchInducementsLocked(data);
   // Fiche de roster depuis les noms : en coupe, tout visiteur de la coupe ;
   // en ligue, la porte de la fiche (commissaire ou coach du match).
-  const canViewRosters = isCup || data.viewerRole !== "none";
+  const canViewRosters = !friendly && (isCup || data.viewerRole !== "none");
 
   return (
     <main className="mx-auto max-w-3xl space-y-4 p-4" data-testid="match-sheet">
@@ -1088,8 +1090,13 @@ export default function MatchSheetPage() {
         ) : (
           <span />
         )}
-        <MatchSheetPdfButton data={data} />
+        {!friendly && <MatchSheetPdfButton data={{...data, competitionKind: isCup ? "cup" : "league"}} />}
       </div>
+      {friendly && (
+        <p className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-950">
+          <strong>Match amical.</strong> Chaque coach clique sur « Valider ma saisie ». La seconde signature valide le score. Les équipes et les classements restent inchangés.
+        </p>
+      )}
       {isCup && (
         <p
           data-testid="cup-sheet-notice"
@@ -1196,7 +1203,7 @@ export default function MatchSheetPage() {
           </span>
         </div>
       )}
-      {doubleValidation && status !== "validated" && (
+      {!friendly && doubleValidation && status !== "validated" && (
         <p
           data-testid="sheet-double-validation-notice"
           className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-900"
@@ -1383,7 +1390,7 @@ export default function MatchSheetPage() {
             { id: "during", label: "En cours" },
             // Ces deux phases n'existent pas en coupe : rien n'y est
             // persisté, les afficher inviterait à une saisie sans effet.
-            ...(isCup
+            ...(exhibition
               ? []
               : ([
                   { id: "after", label: "Fin du match" },
@@ -1453,7 +1460,7 @@ export default function MatchSheetPage() {
             onDirtyChange={setPreDirty}
             reference={data.reference}
             forfeitOnly={profile.preMatch === "forfeit-only"}
-            cupBudget={isCup}
+            cupBudget={exhibition}
             inducementsLocked={inducementsLocked}
             inducementOrder={data.inducementOrder ?? null}
             onInducementsDone={saveInducementsDone}
@@ -1884,7 +1891,7 @@ export default function MatchSheetPage() {
       )}
 
       {/* FIN DU MATCH — hors coupe (aucun effet d'après-match). */}
-      {!isCup &&
+      {!exhibition &&
         (tab === "after" || postDirty) &&
         (isCoach || isCommissioner ? (
           <div hidden={tab !== "after"} className="space-y-3">
@@ -1962,7 +1969,7 @@ export default function MatchSheetPage() {
         ))}
 
       {/* ÉVOLUTIONS DES JOUEURS — hors coupe (aucun PSP gagné). */}
-      {!isCup && tab === "advancements" && (
+      {!exhibition && tab === "advancements" && (
         <section
           className="space-y-3 rounded-lg border bg-white p-4"
           data-testid="advancements-panel"
