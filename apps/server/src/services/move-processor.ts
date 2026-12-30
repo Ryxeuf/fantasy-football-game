@@ -1,3 +1,4 @@
+import { engineVersion, type Frame } from "./engine-journal";
 import { matchAmbiance } from "./match-ambiance";
 import { recordDice } from "./roll-sequence";
 import { actingCoach, finishTurnover, resolveAsync } from "./async-resolution";
@@ -218,14 +219,26 @@ export async function processMove(
           }
           step = { type: "MOVE", playerId: move.playerId, to };
         }
-        const rng = makeRNG(`${match.seed}-move-${initialCount + index}`);
+        const source = makeRNG(`${match.seed}-move-${initialCount + index}`);
 
+        const frame: Frame = {
+          engineVersion, revision, actor: userTeamSide,
+          ruleset: gameState.ruleset ?? "season_3",
+          mode: match.mode !== "async" ? "direct"
+            : match.aiOpponent || gameState.preMatch ? "direct-turnover" : "async",
+          draws: [],
+        };
+        const rng: typeof source = () => {
+          const value = source();
+          frame.draws.push(value);
+          return value;
+        };
         const recordedDice = recordDice(rng);
         // Apply the move
         let metadata: object = {};
 
         try {
-          if (match.mode === "async" && !match.aiOpponent && !gameState.preMatch) {
+          if (frame.mode === "async") {
             const resolved = resolveAsync(gameState, step, userTeamSide, rng, revision,
               index ? revision : expectedRevision, index ? undefined : (lastTurnWithState as any).payload.resolutionReplay);
             newState = resolved.state;
@@ -252,6 +265,7 @@ export async function processMove(
             type: "gameplay-move",
             userId,
             move: step,
+            frame,
             ...metadata,
             ...(recordedDice.length ? { recordedDice } : {}),
             gameState: newState,
