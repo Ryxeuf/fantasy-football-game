@@ -371,6 +371,8 @@ model TeamSelection {
 }
 
 model Team {
+  hostedFriendlies FriendlyFixture[] @relation("FriendlyHome")
+  joinedFriendlies FriendlyFixture[] @relation("FriendlyAway")
   id                   String              @id @default(cuid())
   owner                User                @relation(fields: [ownerId], references: [id])
   ownerId              String
@@ -1587,7 +1589,23 @@ model CompetitionPrediction {
 /// tolerants (array natif OU string serialisee, cf. CLAUDE.md).
 // Feuille de match de COMPÉTITION : rattachement polymorphe ligue XOR coupe
 // (miroir SQLite de schema.prisma).
+model FriendlyFixture {
+  id String @id
+  homeTeamId String
+  homeTeam Team @relation("FriendlyHome", fields: [homeTeamId], references: [id], onDelete: Restrict)
+  awayTeamId String?
+  awayTeam Team? @relation("FriendlyAway", fields: [awayTeamId], references: [id], onDelete: Restrict)
+  invitationHash String? @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  sheet LeagueMatchSheet?
+  @@index([homeTeamId])
+  @@index([awayTeamId])
+}
+
 model LeagueMatchSheet {
+  friendlyId String? @unique
+  friendly FriendlyFixture? @relation(fields: [friendlyId], references: [id], onDelete: Cascade)
   id                     String         @id @default(cuid())
   pairing                LeaguePairing? @relation(fields: [pairingId], references: [id], onDelete: Cascade)
   pairingId              String?        @unique

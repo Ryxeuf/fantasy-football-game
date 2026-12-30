@@ -36,6 +36,7 @@ export const NUFFLE_COACH_TEST_FLAG = "nuffle_coach_test" as const;
  * `apps/server/src/services/featureFlags.ts.OFFLINE_MATCH_FLAG`.
  */
 export const OFFLINE_MATCH_FLAG = "offline_match" as const;
+export const FRIENDLY_FLAG = "friendly_sheets" as const;
 
 /**
  * Exports PDF imprimables des ligues et des coupes (journée, classement,

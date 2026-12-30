@@ -1,5 +1,7 @@
 "use client";
+import { FRIENDLY_FLAG } from "../../lib/featureFlagKeys";
 import { useEffect, useState } from "react";
+import { useFeatureFlagOrOff } from "../../hooks/useFeatureFlag";
 import { useRouter } from "next/navigation";
 import { API_BASE } from "../../auth-client";
 import { apiRequest } from "../../lib/api-client";
@@ -57,6 +59,7 @@ function TeamsSkeleton() {
 }
 
 export default function MyTeamsPage() {
+  const friendlyEnabled = useFeatureFlagOrOff(FRIENDLY_FLAG);
   const { t, language } = useLanguage();
   const router = useRouter();
   const [teams, setTeams] = useState<Team[]>([]);
@@ -194,6 +197,9 @@ export default function MyTeamsPage() {
         />
       )}
       <h1 className="text-xl sm:text-2xl font-bold">{t.teams.title}</h1>
+      {friendlyEnabled && <button type="button" className="min-h-11 rounded-lg bg-emerald-800 px-4 font-bold text-white" onClick={() => router.push("/friendly")}>
+        {language === "en" ? "Friendly matches" : "Matchs amicaux"}
+      </button>}
       {error && <p className="text-red-600 text-sm">{error}</p>}
       {loading && <TeamsSkeleton />}
       {!loading && teams.length > 0 && (

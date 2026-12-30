@@ -18,6 +18,7 @@ export function isCupCompetition(kind: unknown): boolean {
 
 /** Page de la compétition (lien retour depuis une feuille de match). */
 export function competitionHref(kind: unknown, competitionId: string): string {
+  if (kind === "friendly") return "/friendly";
   return isCupCompetition(kind)
     ? `/cups/${competitionId}`
     : `/leagues/${competitionId}`;
@@ -25,6 +26,7 @@ export function competitionHref(kind: unknown, competitionId: string): string {
 
 /** Libellé du lien retour (« ← Retour à la coupe « X » »). */
 export function competitionBackLabel(kind: unknown, name?: string | null): string {
+  if (kind === "friendly") return "← Mes matchs amicaux";
   const what = isCupCompetition(kind) ? "à la coupe" : "à la ligue";
   return name ? `← Retour ${what} « ${name} »` : `← Retour ${what}`;
 }
@@ -35,6 +37,7 @@ export function competitionBackLabel(kind: unknown, name?: string | null): strin
  * deux routes servent la même page.
  */
 export function matchSheetHref(kind: unknown, pairingId: string): string {
+  if (kind === "friendly") return `/friendly/pairings/${pairingId}/sheet`;
   return isCupCompetition(kind)
     ? `/cups/pairings/${pairingId}/sheet`
     : `/leagues/pairings/${pairingId}/sheet`;

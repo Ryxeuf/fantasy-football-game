@@ -6,7 +6,8 @@ export const PLAY_MATCHMAKING_FLAG = "play_matchmaking" as const;
 export const PLAY_ADVANCED_FLAG = "play_advanced_options" as const;
 
 // Les options de présentation restent masquées même pour les coachs admins.
-const PLAY_OPT_IN = new Set<string>([PLAY_MATCHMAKING_FLAG, PLAY_ADVANCED_FLAG, MOVEMENT_PLANNER_FLAG]);
+export const FRIENDLY_FLAG = "friendly_sheets" as const;
+const PLAY_OPT_IN = new Set<string>([FRIENDLY_FLAG, PLAY_MATCHMAKING_FLAG, PLAY_ADVANCED_FLAG, MOVEMENT_PLANNER_FLAG]);
 
 /**
  * Feature Flag service.
@@ -218,6 +219,10 @@ export const KNOWN_FLAGS: ReadonlyArray<KnownFlagSpec> = [
     key: NUFFLE_COACH_TEST_FLAG,
     description:
       "Nuffle Coach (test) — bypass snap-to-next-window. STRICTEMENT OFF en prod.",
+  },
+  {
+    key: FRIENDLY_FLAG,
+    description: "Matchs amicaux avec invitation et feuille commune sans progression.",
   },
   {
     key: OFFLINE_MATCH_FLAG,

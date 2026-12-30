@@ -3,6 +3,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { prisma } from "../prisma";
 import {
   addEvent,
+  getMatchSheet,
   createMatchSheet,
   invalidateMatchSheet,
   removeEvent,
@@ -31,7 +32,7 @@ vi.mock("./league-offline-result", async (importOriginal) => {
   };
 });
 
-async function fixture(kind: "league" | "cup") {
+async function fixture(kind: "league" | "cup" | "friendly") {
   const user = (coachName: string) =>
     prisma.user.create({
       data: {
@@ -68,6 +69,11 @@ async function fixture(kind: "league" | "cup") {
     },
   });
   const createPairing = async () => {
+    if (kind === "friendly") {
+      return prisma.friendlyFixture.create({
+        data: { id: "fr_" + randomUUID(), homeTeamId: homeTeam.id, awayTeamId: awayTeam.id, expiresAt: new Date() },
+      });
+    }
     if (kind === "cup") {
       const cup = await prisma.cup.create({
         data: {
@@ -128,7 +134,7 @@ async function fixture(kind: "league" | "cup") {
       where:
         kind === "league"
           ? { pairingId: pairing.id }
-          : { cupPairingId: pairing.id },
+          : kind === "friendly" ? { friendlyId: pairing.id } : { cupPairingId: pairing.id },
       include: { events: true },
     });
   return {
@@ -148,6 +154,29 @@ describe.runIf(process.env.MATCH_SHEET_DB_TEST === "1")(
   "match sheet with a real database",
   () => {
     afterAll(() => prisma.$disconnect());
+
+    it("closes private exhibitions on the second signature without changing the roster", async () => {
+      vi.stubEnv("FEATURE_FLAGS_FORCE_ENABLED", "true");
+      try {
+        const match = await fixture("friendly");
+        const roster = () => prisma.team.findUniqueOrThrow({ where: { id: match.homeTeam.id }, include: { players: true } });
+        const before = await roster();
+        const opened = await createMatchSheet(match.homeInput);
+        expect((await createMatchSheet(match.awayInput)).id).toBe(opened.id);
+        await expect(getMatchSheet(match.commishInput)).rejects.toMatchObject({ code: "forbidden" });
+        await expect(validateByCommissioner(match.homeInput)).rejects.toMatchObject({ code: "forbidden" });
+        await addEvent({ ...match.homeInput, event: {
+          kind: "touchdown", team: "home", actorPlayerId: match.homePlayer.id, mutationId: "friendly-td",
+        } });
+        await submitByCoach({ ...match.homeInput, contentRevision: 1 });
+        expect((await match.sheet()).status).toBe("submitted_home");
+        await expect(submitByCoach({ ...match.awayInput, contentRevision: 0 })).rejects.toThrow();
+        await submitByCoach({ ...match.awayInput, contentRevision: 1 });
+        expect(await match.sheet()).toMatchObject({ status: "validated", scoreHome: 1, scoreAway: 0 });
+        await expect(submitByCoach(match.homeInput)).rejects.toThrow();
+        expect(await roster()).toEqual(before);
+      } finally { vi.unstubAllEnvs(); }
+    });
 
     it("serializes simultaneous opening and submission in a league", async () => {
       const match = await fixture("league");

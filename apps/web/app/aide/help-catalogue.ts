@@ -7,6 +7,7 @@ import {
   HOME_NEWS_TICKER_FLAG,
   NUFFLE_COACH_FLAG,
   OFFLINE_MATCH_FLAG,
+  FRIENDLY_FLAG,
   ONLINE_PLAY_FLAG,
 } from "../lib/featureFlagKeys";
 
@@ -374,6 +375,16 @@ export const HELP_CATEGORIES: readonly HelpCategory[] = [
         access: "public",
         flags: [ONLINE_PLAY_FLAG],
         description: "Le classement ELO des coachs, calculé sur les matchs joués en ligne.",
+      },
+      {
+        id: "matchs-amicaux",
+        title: "Matchs amicaux",
+        icon: "🤝",
+        href: "/friendly",
+        access: "account",
+        flags: [FRIENDLY_FLAG],
+        description:
+          "Invitez un coach par lien ou QR code valable 24 h. Choisissez deux équipes de même saison et de même format. Vos deux signatures valident le score sans modifier les équipes ni les classements.",
       },
       {
         id: "partie-offline",
