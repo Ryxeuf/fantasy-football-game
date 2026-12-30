@@ -1,4 +1,6 @@
 import { TacticalMarks, type Tactics } from "./TacticalMarks";
+import { PushMarks } from "./PushMarks";
+import type { Projection } from "../utils/push-preview";
 import type { MovementRoute } from "@bb/game-engine";
 import { pitchPaint } from "./pitchPalette";
 import { PlayerDetails } from "@bb/ui";
@@ -20,6 +22,7 @@ export class PitchBoundary extends Component<{
 
 export function LitePitch({
   tactics,
+  preview,
   state,
   moving,
   path = [], targets, portraits, resolveSkill,
@@ -28,6 +31,7 @@ export function LitePitch({
   player,
 }: {
   tactics?: Tactics;
+  preview?: Projection;
   moving?: Position & {id:string};
   state: ExtendedGameState;
   portraits?: Record<string, string>;
@@ -76,7 +80,7 @@ export function LitePitch({
             gridTemplateColumns: "repeat(" + state.height + ",minmax(0,1fr))",
           }}
         >
-          {tactics && <svg className="pointer-events-none absolute inset-0 z-20 h-full w-full" preserveAspectRatio="none" viewBox={`0 0 ${state.height*10} ${state.width*10}`}><TacticalMarks info={tactics}/></svg>}
+          {(preview || tactics) && <svg className="pointer-events-none absolute inset-0 z-20 h-full w-full" preserveAspectRatio="none" viewBox={`0 0 ${state.height*10} ${state.width*10}`}>{tactics && <TacticalMarks info={tactics}/>}{preview && <PushMarks preview={preview}/>}</svg>}
           {Array.from({ length: state.width * state.height }, (_, i) => {
             const x = Math.floor(i / state.height),
               y = i % state.height;

@@ -149,8 +149,11 @@ describe('blocage, poussée et poursuite dans un même rejeu', () => {
     const initial = waiting(start(fixtureChain(false), rng(0.35)));
     const chained = waiting(legacy(initial, push({ x: 1, y: 0 })));
     expect(chained.decision).toMatchObject({ rule: 'chain-push-direction', coach: 'A' });
+    expect(chained.state.pushPreviewIds?.slice(-1)).toEqual(["wall-7"]);
+    expect(chained.state.pushPreviewIds).toHaveLength(3);
     const destination = { x: 13, y: 6 };
     const afterPush = waiting(answer(chained, freeSquare(chained, destination), 'A'));
+    expect(afterPush.state.pushPreviewIds).toBeUndefined();
     const result = completed(legacy(afterPush, follow(true)));
     expect(result.state.players.find(p => p.id === 'wall-7')?.pos).toEqual(destination);
     expect(new Set(result.state.players.map(p => `${p.pos.x},${p.pos.y}`)).size).toBe(

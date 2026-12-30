@@ -231,6 +231,8 @@ export interface GameState {
       | { type: 'BLITZ'; playerId: string; to: Position; targetId: string };
   };
   // Choix de direction de poussée en attente
+  /** Ordered attacker and victims in a suspended interactive push. */
+  pushPreviewIds?: string[];
   pendingPushChoice?: {
     attackerId: string;
     targetId: string;

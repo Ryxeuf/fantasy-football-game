@@ -1,4 +1,6 @@
 "use client";
+import { PushInset } from "./components/PushMarks";
+import { projectPush } from "./utils/push-preview";
 import { blockForecast } from "./utils/block-preview";
 import { blockConsequence } from "./utils/block-consequence";
 import { BlockDialog } from "./components/BlockForecast";
@@ -357,6 +359,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
   };
 
   // Modifier onCellClick pour ignorer si dragging (déjà géré par drop)
+  const [pushPick,setPushPick] = useState<{decision:string;option:string}>();
   const [blockIntent, setBlockIntent] = useState<{ move: Extract<Move, { type: "BLOCK" }>; rev: number }>();
   const candidate = blockIntent?.move;
   const forecast = state && blockIntent && candidate && plan.showBlockPreview && isMyTurn && !moveSubmitting &&
@@ -614,12 +617,23 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
     : pendingPush && victim ? pendingPush.availableDirections.map(d => ({
         x: victim.pos.x + d.x, y: victim.pos.y + d.y,
       })) : [];
+  const selectedPush = decision && decision.coach === myTeamSide && pushPick?.decision === decision.id
+    ? decision.options.find(o => o.id === pushPick.option) : undefined;
+  const preview = selectedPush && decision && !motion ? projectPush(state,decision.rule,selectedPush) : undefined;
+  function selectOption(id:string) {
+    if (!state || !decision || decision.coach !== myTeamSide || moveSubmitting) return;
+    const option = decision.options.find(o => o.id === id);
+    if (!option) return;
+    if (projectPush(state,decision.rule,option)) {
+      setPushPick({decision:decision.id,option:id});
+    } else void answer(decision.id,id);
+  }
   function boardClick(pos: Position) {
     if (!decision && !pendingPush) return onCellClick(pos);
     if (moveSubmitting || (isActiveMatch && !isMyTurn)) return;
     if (decision) {
       const option = pushDecision?.options.find(o => o.position?.x === pos.x && o.position.y === pos.y);
-      if (option && decision.coach === myTeamSide) void answer(decision.id, option.id);
+      if (option) selectOption(option.id);
     } else if (pendingPush && victim) {
       const direction = pendingPush.availableDirections.find(d =>
         victim.pos.x + d.x === pos.x && victim.pos.y + d.y === pos.y);
@@ -658,8 +672,9 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
         {decision.options.map((option, index) => {
           const face = option.kind === "die" && BLOCK_DIE_FACES.find(f => f === option.id.split("/")[0]);
           return <button key={option.id} disabled={moveSubmitting}
-          className={"rounded-lg bg-amber-400 px-3 py-2 font-semibold text-slate-950 disabled:opacity-50" + (face ? " flex w-full items-center gap-3 text-left" : "")}
-          onClick={() => void answer(decision.id, option.id)}>
+          className={"rounded-lg bg-amber-400 px-3 py-2 font-semibold text-slate-950 disabled:opacity-50 aria-pressed:ring-2 aria-pressed:ring-white" + (face ? " flex w-full items-center gap-3 text-left" : "")}
+          aria-pressed={selectedPush ? selectedPush.id === option.id : undefined}
+          onClick={() => selectOption(option.id)}>
           {face ? <>
             <BlockDiceIcon result={face} size={42} />
             <span>Dé {index+1} · {decisionLabel(option,state)}
@@ -667,6 +682,13 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
             </span>
           </> : decisionLabel(option,state)}
         </button>})}
+      </div>}
+      {preview && selectedPush && <div className="mt-2">
+        <div className="flex items-center gap-3"><PushInset preview={preview}/><p aria-live="polite" className="text-sm">{preview.notes.join(" · ")}</p></div>
+        <div className="mt-2 flex gap-2">
+          <button disabled={moveSubmitting} className="min-h-11 flex-1 rounded-lg bg-slate-700" onClick={()=>setPushPick(undefined)}>Annuler</button>
+          <button disabled={moveSubmitting} className="min-h-11 flex-1 rounded-lg bg-emerald-400 font-bold text-slate-950" onClick={()=>void answer(decision.id,selectedPush.id)}>Confirmer</button>
+        </div>
       </div>}
       {moveError && <p role="alert">{moveError}</p>}
     </div>}
@@ -859,6 +881,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
           <div className={state.preMatch?.phase === "setup" && myTeamSide === state.preMatch.currentCoach ? "hidden lg:block" : ""}>
           <RouteControls plan={plan} />
           <BoardSection
+            preview={preview}
             tactics={!decision && !motion && isMyTurn && plan.showBlockPreview ? forecast ?? plan.forecast : undefined}
             motion={motion}
             path={plan.route?.steps}

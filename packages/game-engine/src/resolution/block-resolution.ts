@@ -151,8 +151,8 @@ function bindPushChoices(
   decide: (spec: Omit<DecisionSpec, 'key'>) => DecisionOption
 ): BlockPushChoices {
   return {
-    chooseSkill(state, player, standFirm, squares) {
-      context.state = state;
+    chooseSkill(state, player, standFirm, squares, path) {
+      context.state = { ...state, pushPreviewIds: path };
       const options: DecisionOption[] = squares.map(position => ({
         id: `sidestep:${position.x},${position.y}`,
         kind: 'square',
@@ -164,10 +164,10 @@ function bindPushChoices(
       if (selected.kind === 'accept') return { kind: 'stand-firm' };
       if (selected.kind === 'square') return { kind: 'sidestep', square: selected.position };
     },
-    chooseDirection(state, pending, chained) {
+    chooseDirection(state, pending, chained, path) {
       const target = state.players.find(player => player.id === pending.targetId);
       if (!target) throw new ResolutionIntegrityError('trace-divergence', 'Missing push target');
-      context.state = chained ? state : { ...state, pendingPushChoice: pending };
+      context.state = chained ? { ...state, pushPreviewIds: path } : { ...state, pendingPushChoice: pending };
       const optionId = (direction: Position) =>
         chained ? `chain-${pushOptionId(direction)}` : pushOptionId(direction);
       const selected = decide({
