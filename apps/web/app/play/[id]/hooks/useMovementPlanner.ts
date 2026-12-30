@@ -59,6 +59,8 @@ export function useMovementPlanner(
     targetId?: string;
     /** Explicitly plotted waypoints, before automatic approach to a target. */
     approachPrefix?: MovementRoute;
+    segmentStart?: MovementRoute;
+    alternatives?: { path: MovementRoute; label: string }[];
     recovered?: boolean;
   }>();
   const [error, setError] = useState("");
@@ -104,7 +106,7 @@ export function useMovementPlanner(
     if (!enabled) return false;
     const path = routes.get(squareKey(p));
     if (path && !lock.current) {
-      setDraft({ key, route: path });
+      setDraft({ key, route: path, segmentStart: prefix });
       setError("");
     } else if (!path) setError("Case inaccessible. Modifie le trajet.");
     return true;
@@ -256,22 +258,55 @@ export function useMovementPlanner(
     if (rerolled === restored.revision) void send(rebuilt.steps);
     else setDraft({ key, route: rebuilt, recovered: true });
   });
+  // Search only on request. Comparison never commits a move or replaces
+  // explicit waypoints with a new path from the player's starting square.
+  function compare() {
+    if (!route || !draft || !player || !state || !enabled || lock.current || draft.recovered) return;
+    const target = draft.targetId ? state.players.find(p => p.id === draft.targetId) : undefined;
+    const fixed = target ? draft.approachPrefix : draft.segmentStart;
+    const destination = squareKey(route.steps[route.steps.length - 1]);
+    const options = new Map<string, { path: MovementRoute; label: string }>();
+    for (const strategy of ["safe", "short"] as const) {
+      const paths = movementRoutes(state, player, legal, strategy, fixed, !!target);
+      const path = target
+        ? (fixed && blitzApproach([fixed], target.pos, strategy === "short")) ??
+          blitzApproach(paths.values(), target.pos, strategy === "short")
+        : paths.get(destination);
+      if (!path) continue;
+      const signature = path.steps.map(squareKey).join("/");
+      const same = signature === route.steps.map(squareKey).join("/");
+      const label = options.has(signature) ? "Plus sûr et plus court" :
+        strategy === "safe" ? "Plus sûr" : "Plus court";
+      options.set(signature, { path: same ? route : path, label });
+    }
+    const alternatives = Array.from(options.values());
+    if (!alternatives.some(o => o.path === route)) alternatives.unshift({path: route, label: "Tracé initial"});
+    setDraft({ ...draft, alternatives });
+  }
+  function preview(path: MovementRoute) {
+    if (!route || !draft?.alternatives?.some(o => o.path === path) || lock.current) return;
+    setDraft({ ...draft, route: path });
+    setError("");
+  }
   function undo() {
     if (!route || route.steps.length < 2) return cancel();
     const steps = route.steps.slice(0, -1);
+    const rebuild = (steps: MovementRoute["steps"]) => ({
+      steps,
+      chance: steps.flatMap(s => s.rolls).reduce((p, r) => p * (7 - r.target) / 6, 1),
+    });
     setDraft({
       key,
-      route: {
-        steps,
-        chance: steps
-          .flatMap((s) => s.rolls)
-          .reduce((a, r) => (a * (7 - r.target)) / 6, 1),
-      },
+      segmentStart: steps.length > 1 ? rebuild(steps.slice(0, -1)) : undefined,
+      route: rebuild(steps),
     });
     setError("");
   }
   return {
     enabled,
+    compare,
+    preview,
+    alternatives: route ? draft?.alternatives : undefined,
     recovered: !!(route && draft?.recovered),
     showBlockPreview: !!flag,
     blitz,

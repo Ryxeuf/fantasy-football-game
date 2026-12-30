@@ -201,6 +201,11 @@ test("Versus asynchrone : match complet et reprise sur deux navigateurs sans prÃ
         const route = page.getByTestId("route-planner");
         if (await route.isVisible()) {
           await expect(route).toContainText("1 pas");
+          await route.getByRole("button", { name: "Comparer les trajets" }).click();
+          await expect(route.getByText("MÃªme trajet pour les deux modes.").or(
+            route.getByRole("group", { name: "Comparer les trajets" })
+          )).toBeVisible();
+          await expect(current.root).toHaveAttribute("data-revision", rev!);
           await route.getByRole("button", { name: "Annuler" }).click();
           await expect(current.root).toHaveAttribute("data-revision", rev!);
           await page.getByTestId("action-MOVE").first().click();

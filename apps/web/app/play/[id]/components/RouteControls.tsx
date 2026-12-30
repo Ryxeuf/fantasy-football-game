@@ -1,5 +1,5 @@
 import { BlockForecast } from "./BlockForecast";
-import { routeSummary } from "../utils/route-summary";
+import { routeRisks, routeSummary } from "../utils/route-summary";
 import type { useMovementPlanner } from "../hooks/useMovementPlanner";
 
 export function RouteControls({
@@ -16,7 +16,7 @@ export function RouteControls({
     <section
       aria-label="Trajet"
       data-testid="route-planner"
-      className="relative [@media(min-height:700px)]:sticky top-1 z-20 mx-auto mb-2 max-w-xl rounded-xl bg-slate-950 p-2 text-white shadow-lg"
+      className="relative max-h-[60dvh] overflow-y-auto [@media(min-height:700px)]:sticky top-1 z-20 mx-auto mb-2 max-w-xl rounded-xl bg-slate-950 p-2 text-white shadow-lg"
     >
       {error && (
         <button onClick={plan.cancel} className="text-amber-300">
@@ -51,9 +51,13 @@ export function RouteControls({
                   : "Blitz · Touche un adversaire distant pour préparer ton approche."}
               </p>
             )}
-            {plan.forecast && <BlockForecast info={plan.forecast} ruleset={plan.ruleset}/> }
+            {plan.forecast && (
+              <BlockForecast info={plan.forecast} ruleset={plan.ruleset} />
+            )}
             {plan.frenzyHint && (
-              <p className="text-center text-sm text-amber-200">{plan.frenzyHint}</p>
+              <p className="text-center text-sm text-amber-200">
+                {plan.frenzyHint}
+              </p>
             )}
             {!route || !summary ? (
               <p className="mt-1 text-center text-sm">
@@ -77,15 +81,23 @@ export function RouteControls({
                       {summary.tests[0].label} au pas {summary.tests[0].step}
                     </summary>
                     <ol className="max-h-24 overflow-y-auto px-3 pb-2 text-left">
-                      {summary.tests.map((test, i) => (
+                      {routeRisks(route).map((test) => (
                         <li
-                          className="flex items-center justify-between gap-2"
-                          key={i}
+                          key={test.step}
+                          className="border-t border-slate-600 py-1"
                         >
-                          <span>
+                          <strong>
                             Pas {test.step} · case {test.square}
-                          </span>
-                          <strong>{test.label}</strong>
+                          </strong>{" "}
+                          · {test.rolls}
+                          <div className="flex flex-wrap justify-between gap-1 text-xs">
+                            <span className="text-amber-200">
+                              Échec sur la case {test.risk} %
+                            </span>
+                            <span className="text-emerald-200">
+                              Réussite cumulée {test.cumulative} %
+                            </span>
+                          </div>
                         </li>
                       ))}
                     </ol>
@@ -93,6 +105,41 @@ export function RouteControls({
                 ) : (
                   <p>Aucun jet de déplacement prévu</p>
                 )}
+                {!plan.recovered &&
+                  (!plan.alternatives ? (
+                    <button className={button} onClick={plan.compare}>
+                      Comparer les trajets
+                    </button>
+                  ) : plan.alternatives.length === 1 ? (
+                    <p className="text-xs text-emerald-200">
+                      Même trajet pour les deux modes.
+                    </p>
+                  ) : (
+                    <div
+                      className="mt-1 grid grid-cols-2 gap-1"
+                      role="group"
+                      aria-label="Comparer les trajets"
+                    >
+                      {plan.alternatives.map(({ path, label }) => {
+                        const stats = routeSummary(path);
+                        return (
+                          <button
+                            key={label}
+                            className={button}
+                            aria-pressed={path === route}
+                            onClick={() => plan.preview(path)}
+                          >
+                            <strong>{label}</strong>
+                            <span className="block text-xs">
+                              {path.steps.length} pas · {stats.tests.length} jet
+                              {stats.tests.length === 1 ? "" : "s"} ·{" "}
+                              {stats.chance} %
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ))}
                 <div className="mt-2 grid grid-cols-2 gap-1 sm:flex sm:justify-center">
                   <button className={button} onClick={plan.undo}>
                     Retirer un pas
@@ -104,7 +151,9 @@ export function RouteControls({
                     className="col-span-2 min-h-11 touch-manipulation rounded-lg bg-emerald-400 px-2 py-2 font-bold text-slate-950"
                     onClick={plan.confirm}
                   >
-                    {plan.recovered ? "Reprendre le trajet" : "Confirmer le trajet"}
+                    {plan.recovered
+                      ? "Reprendre le trajet"
+                      : "Confirmer le trajet"}
                   </button>
                 </div>
               </div>
