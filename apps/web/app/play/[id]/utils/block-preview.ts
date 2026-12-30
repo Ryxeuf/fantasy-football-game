@@ -1,3 +1,4 @@
+import { bothDown } from "./block-consequence";
 import { blockRerolls } from "./reroll-forecast";
 import {
   standardPushDirections,
@@ -12,11 +13,7 @@ import {
   BLOCK_DIE_FACES,
   collectModifiers,
   hasSkill,
-  checkBlockNegatesBothDown,
   checkDodgeNegatesStumble,
-  checkWrestleOnBothDown,
-  shouldConvertBothDownToPushBack,
-  isJuggernautActiveForBlock,
 } from "@bb/game-engine";
 
 export function blockPreview(state: ExtendedGameState, move?: Move) {
@@ -91,14 +88,7 @@ export function blockForecast(
         }).strengthModifier ?? 0);
   const attack = attacker.st + offense + bonus;
   const defend = target.st + defense;
-  const jug = isJuggernautActiveForBlock(state, attacker);
-  const push = shouldConvertBothDownToPushBack(state, attacker);
-  const wrestle =
-    checkWrestleOnBothDown(attacker, state) ||
-    (!jug && checkWrestleOnBothDown(target, state));
-  const falls =
-    !push && (wrestle || !checkBlockNegatesBothDown(attacker, state));
-  const drops = !push && (wrestle || !checkBlockNegatesBothDown(target, state));
+  const { falls, drops } = bothDown(state, attacker, target);
   const dodge = checkDodgeNegatesStumble(target, attacker, state);
   // A clean knockdown leaves the attacker standing. The chooser favours
   // a clean knockdown, then safety (the defender reverses both priorities).

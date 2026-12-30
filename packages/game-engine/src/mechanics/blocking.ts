@@ -68,13 +68,8 @@ interface InteractiveChainPush {
   recordCrowdPush(player: Player, outside: Position): void;
 }
 
-function choosePushSkill(
-  state: GameState,
-  player: Player,
-  choices: BlockPushChoices,
-  attacker?: Player,
-): PushSkillChoice | undefined {
-  if (state.hypnotizedPlayers?.includes(player.id)) return;
+export function pushSkillOptions(state: GameState, player: Player, attacker?: Player) {
+  if (state.hypnotizedPlayers?.includes(player.id)) return { standFirm: false, sidestepSquares: [] };
   const standFirm = attacker
     ? isStandFirmActiveForBlock(state, attacker, player)
     : isStandFirmActiveForChainPush(player);
@@ -89,6 +84,16 @@ function choosePushSkill(
       }
     }
   }
+  return { standFirm, sidestepSquares };
+}
+
+function choosePushSkill(
+  state: GameState,
+  player: Player,
+  choices: BlockPushChoices,
+  attacker?: Player,
+): PushSkillChoice | undefined {
+  const { standFirm, sidestepSquares } = pushSkillOptions(state, player, attacker);
   if (standFirm || sidestepSquares.length) {
     return choices.chooseSkill(state, player, standFirm, sidestepSquares);
   }

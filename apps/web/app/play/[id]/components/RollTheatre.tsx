@@ -1,9 +1,10 @@
 "use client";
+import { blockConsequence } from "../utils/block-consequence";
 import { playCue, ROLL_MS } from "./match-timeline";
 import { AwayReplay, type Recap } from "./AwayReplay";
 import type { RestoredRoute } from "../hooks/useMovementPlanner";
 import type { RouteMotion } from "../utils/route-motion";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useId, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   BLOCK_DIE_FACES,
   blockResultNameFr,
@@ -33,6 +34,7 @@ export interface Step {
 type ChooseDie = (step: Step, index: number) => (() => void) | undefined;
 
 export function Scene({
+  choiceState,
   chooseDie,
   busy,
   step,
@@ -44,6 +46,7 @@ export function Scene({
   highlights,
   soundPack,
 }: {
+  choiceState?: ExtendedGameState;
   soundPack?: ExtendedGameState["soundPack"];
   highlights?: React.ReactNode;
   chooseDie?: ChooseDie;
@@ -55,6 +58,7 @@ export function Scene({
   previous?: () => void;
   exitReplay?: () => void;
 }) {
+  const descriptionId = useId();
   const choices = step.dice.map((_, i) => step.block ? chooseDie?.(step, i) : undefined);
   const choosing = choices.some(Boolean);
   const [settled, setSettled] = useState(false);
@@ -122,12 +126,13 @@ export function Scene({
               <span className="arena-die block">
                 <TimelineDie step={step} index={i} tick={frame} settled={settled} size={74} />
                 <span className="mt-2 block text-xs text-slate-300">
-                  {face ? "Blocage" : sides === 8 && step.title === "Déviation" ? "D8 · direction" : "D" + sides}
+                  {face ? choosing ? "Dé " + (i+1) : "Blocage" : sides === 8 && step.title === "Déviation" ? "D8 · direction" : "D" + sides}
                 </span>
               </span>
             );
             return choices[i] ? (
               <button key={i} type="button" disabled={!settled || busy}
+                aria-describedby={settled && choiceState?.pendingBlock ? descriptionId+i : undefined}
                 aria-label={settled ? "Choisir le dé " + (i + 1) + " · " + blockResultNameFr(BLOCK_DIE_FACES[value - 1]) : "Dé en mouvement"}
                 className="rounded-xl p-1 enabled:ring-2 enabled:ring-amber-400 enabled:hover:bg-amber-800"
                 onClick={() => { choices[i]?.(); next(); }}>
@@ -148,6 +153,10 @@ export function Scene({
               : step.result
             : "Résolution…"}
         </p>
+        {settled && choosing && choiceState?.pendingBlock && <ol className="mb-3 space-y-2 text-left text-sm">{step.dice.map(({value}, i) => {
+          const result = BLOCK_DIE_FACES[value - 1];
+          return choices[i] && result ? <li key={i} id={descriptionId+i}><strong className="text-amber-200">Dé {i+1} · {blockResultNameFr(result)}</strong><br/>{blockConsequence(choiceState, result)}</li> : null;
+        })}</ol>}
         {choosing ? <p className="font-bold text-amber-300">Touchez le dé à conserver.</p> :
         <button
           type="button"
@@ -328,6 +337,7 @@ export function RollTheatre({
   return (
     <Scene
       soundPack={state.soundPack}
+      choiceState={state}
       highlights={highlights}
       key={step.id}
       busy={busy}

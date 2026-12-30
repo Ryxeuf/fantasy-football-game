@@ -1,4 +1,5 @@
 "use client";
+import { blockConsequence } from "../utils/block-consequence";
 
 /**
  * Composant qui groupe les 5 popups de choix declenches par le moteur
@@ -89,6 +90,7 @@ export function ChoicePopups({
           }
           chooser={state.pendingBlock.chooser}
           options={state.pendingBlock.options}
+          describe={face => blockConsequence(state,face)}
           onChoose={(result) => {
             applyOrSubmitMove({
               ...submitOptions,

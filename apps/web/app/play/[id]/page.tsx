@@ -1,8 +1,10 @@
 "use client";
 import { blockForecast } from "./utils/block-preview";
+import { blockConsequence } from "./utils/block-consequence";
 import { BlockDialog } from "./components/BlockForecast";
 import { useMemo, useState, useRef, useCallback, useEffect } from "react";
 import {
+  BlockDiceIcon,
   GameScoreboard,
   ToastProvider,
 } from "@bb/ui";
@@ -653,11 +655,18 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
       <h2 className="my-2 text-lg font-bold">{prompts[decision.rule] ?? decision.rule}</h2>
       {decision.coach === myTeamSide && state.pendingReroll?.proFallback && <p className="text-sm">Refuser permet de proposer Pro.</p>}
       {decision.coach === myTeamSide && <div className="flex flex-wrap gap-2">
-        {decision.options.map(option => <button key={option.id} disabled={moveSubmitting}
-          className="rounded-lg bg-amber-400 px-3 py-2 font-semibold text-slate-950 disabled:opacity-50"
+        {decision.options.map((option, index) => {
+          const face = option.kind === "die" && BLOCK_DIE_FACES.find(f => f === option.id.split("/")[0]);
+          return <button key={option.id} disabled={moveSubmitting}
+          className={"rounded-lg bg-amber-400 px-3 py-2 font-semibold text-slate-950 disabled:opacity-50" + (face ? " flex w-full items-center gap-3 text-left" : "")}
           onClick={() => void answer(decision.id, option.id)}>
-          {decisionLabel(option,state)}
-        </button>)}
+          {face ? <>
+            <BlockDiceIcon result={face} size={42} />
+            <span>Dé {index+1} · {decisionLabel(option,state)}
+              <span className="block text-sm font-medium">{blockConsequence(state,option.id)}</span>
+            </span>
+          </> : decisionLabel(option,state)}
+        </button>})}
       </div>}
       {moveError && <p role="alert">{moveError}</p>}
     </div>}
