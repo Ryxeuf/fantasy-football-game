@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import TemplateTools from "./TemplateTools";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { API_BASE } from "../../../auth-client";
@@ -1036,6 +1037,20 @@ export default function NewTeamBuilder() {
         <h1 className="text-xl md:text-2xl font-bold text-gray-900">
           {t.teams.createTeamTitle}
         </h1>
+        {!advancedMode && !cupId && !tournamentRuleset && positions.length > 0 && (
+          <TemplateTools key={[rosterId, ruleset, format].join("/")} en={language === "en"}
+            positions={positions} limits={{ ...staff, maxPlayers: constraints.maxPlayers }}
+            data={{ roster: rosterId, ruleset, format, counts, rerolls, assistants, cheerleaders, dedicatedFans, apothecary }}
+            apply={draft => {
+              setCounts(draft.counts);
+              setRerolls(draft.rerolls);
+              setAssistants(draft.assistants);
+              setCheerleaders(draft.cheerleaders);
+              setDedicatedFans(draft.dedicatedFans);
+              setApothecary(draft.apothecary);
+            }}
+          />
+        )}
 
         {error && (
           <p

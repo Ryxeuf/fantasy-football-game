@@ -60,6 +60,10 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   );
 }
 
+export function useDisplayLanguage(): Language {
+  return useContext(LanguageContext)?.language ?? "fr";
+}
+
 export function useLanguage() {
   const context = useContext(LanguageContext);
   if (context === undefined) {

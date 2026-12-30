@@ -1,8 +1,8 @@
 import { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: "Toutes les équipes Blood Bowl",
-  description: "Découvrez tous les rosters Blood Bowl disponibles. Explorez les équipes officielles et NAF, leurs caractéristiques, budgets et positions. Créez votre équipe dès maintenant.",
+  title: "Rosters Blood Bowl et création d’équipe gratuite",
+  description: "Comparez les postes et budgets des rosters Blood Bowl Saison 3 et Saison 2. Créez votre équipe, préparez un tournoi NAF et partagez votre composition.",
   keywords: [
     "Blood Bowl",
     "Rosters",
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     "Nuffle Arena",
   ],
   openGraph: {
-    title: "Toutes les équipes Blood Bowl - Nuffle Arena",
+    title: "Rosters Blood Bowl et création d’équipe gratuite - Nuffle Arena",
     description: "Découvrez tous les rosters Blood Bowl disponibles. Explorez les équipes officielles et NAF.",
     type: "website",
   },
