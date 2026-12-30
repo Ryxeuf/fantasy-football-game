@@ -1,6 +1,6 @@
 # Figurines personnalisables du plateau
 
-Les packs humains, skavens, gobelins, orques, nains, hommes-lézards, morts ambulants, elfes sylvains, elfes noirs, élus du Chaos, amazones, horreurs nécromantiques et halflings utilisent une planche neutre et deux masques WebP indépendants (maillot et détails d'armure). Les illustrations sont des créations originales du projet. Les accessoires, peaux, fourrures et socles ne sont pas teintés.
+Les packs humains, skavens, gobelins, orques, nains, hommes-lézards, morts ambulants, elfes sylvains, elfes noirs, élus du Chaos, amazones, horreurs nécromantiques, halflings, rois des tombes, vampires et Nurgle utilisent une planche neutre et deux masques WebP indépendants (maillot et détails d'armure). Les illustrations sont des créations originales du projet. Les accessoires, peaux, fourrures et socles ne sont pas teintés.
 
 ## Format et extension
 
@@ -28,6 +28,10 @@ Les packs humains, skavens, gobelins, orques, nains, hommes-lézards, morts ambu
 - Amazones : guerrière aigle, guerrière python, guerrière piranha, guerrière léopard (4 cellules, 640 × 160).
 - Horreurs nécromantiques : trois-quart zombie, coureur goule, spectre, golem de chair, loup-garou (5 cellules, 800 × 160).
 - Halflings : aspirant, balaise, receveur, homme-arbre de l'Altern (4 cellules, 640 × 160).
+
+- Rois des Tombes : trois-quart squelette, gardien des tombes, lanceur, blitzer (4 cellules, 640 × 160).
+- Vampires : trois-quart sbire, coureur vampire, blitzer vampire, lanceur vampire, vargheist (5 cellules, 800 × 160). Le poste Vampire générique de Saison 2 utilise la figurine du blitzer.
+- Nurgle : trois-quart putrescent, boursoufflé, pestigor, rejeton putride (4 cellules, 640 × 160).
 
 La personnalisation de tous ces maillots reste réservée au flag `online_play`, côté interface et API.
 
