@@ -1,4 +1,5 @@
 "use client";
+import { FRIENDLY_FLAG } from "../lib/featureFlagKeys";
 import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
@@ -26,7 +27,7 @@ const button =
 export default function FriendlyPage() {
   const router = useRouter();
   const flags = useOptionalFeatureFlagContext();
-  const enabled = flags?.flags.has("friendly_sheets");
+  const enabled = flags?.flags.has(FRIENDLY_FLAG);
   const [teams, setTeams] = useState<Team[]>([]);
   const [teamId, setTeamId] = useState("");
   const [fixtures, setFixtures] = useState<Fixture[]>([]);

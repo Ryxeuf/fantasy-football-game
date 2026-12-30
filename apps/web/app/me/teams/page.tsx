@@ -1,4 +1,5 @@
 "use client";
+import { FRIENDLY_FLAG } from "../../lib/featureFlagKeys";
 import { useEffect, useState } from "react";
 import { useFeatureFlagOrOff } from "../../hooks/useFeatureFlag";
 import { useRouter } from "next/navigation";
@@ -58,7 +59,7 @@ function TeamsSkeleton() {
 }
 
 export default function MyTeamsPage() {
-  const friendlyEnabled = useFeatureFlagOrOff("friendly_sheets");
+  const friendlyEnabled = useFeatureFlagOrOff(FRIENDLY_FLAG);
   const { t, language } = useLanguage();
   const router = useRouter();
   const [teams, setTeams] = useState<Team[]>([]);
