@@ -1,6 +1,10 @@
 import { z } from "zod";
 
+export const BADGE_RARITIES = ["common", "rare", "epic", "legendary"] as const;
+
 const fields = {
+  rarity: z.enum(BADGE_RARITIES),
+  discoverable: z.boolean(),
   title: z.string().trim().min(1).max(80),
   description: z.string().trim().max(500),
   icon: z.string().trim().min(1).max(16),
@@ -13,6 +17,8 @@ const fields = {
 export const badgeCreateSchema = z.object({
   slug: z.string().trim().min(1).max(64).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
   ...fields,
+  rarity: fields.rarity.default("common"),
+  discoverable: fields.discoverable.default(true),
   description: fields.description.default(""),
   icon: fields.icon.default("🏅"),
   color: fields.color.default("#C89B3C"),

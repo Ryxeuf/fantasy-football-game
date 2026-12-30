@@ -1,17 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const METRICS = {
   matchesPlayed: "Matchs joués", wins: "Victoires", draws: "Matchs nuls", losses: "Défaites",
   touchdowns: "Touchdowns", casualties: "Éliminations", onlineMatches: "Matchs en ligne hors ligue",
   leagueMatches: "Matchs de ligue validés", cupMatches: "Matchs de coupe terminés",
   rostersPlayed: "Types de roster joués", accountDays: "Ancienneté du compte (jours)", elo: "ELO (coach classé)",
+  cupParticipant: "Participant à une coupe terminée", cupChampion: "Champion d’une coupe terminée",
+  leagueSeasonParticipant: "Participant à une saison terminée", leagueSeasonChampion: "Champion d’une saison terminée",
   kofiDonations: "Ko-fi — dons ponctuels", kofiSubscriptionPayments: "Ko-fi — paiements d’abonnement",
   kofiSupportPayments: "Ko-fi — total des soutiens (dons + abonnements)",
 } as const;
 type Metric = keyof typeof METRICS;
-type Condition = { metric: Metric; operator: "gte" | "lte" | "eq"; value: number };
+type Condition = { metric: Metric; operator: "gte" | "lte" | "eq"; value: number; competitionId?: string };
+const isCompetition = (metric: Metric) => ["cupParticipant", "cupChampion", "leagueSeasonParticipant", "leagueSeasonChampion"].includes(metric);
+type Competition = { id: string; name: string; status: string; league?: { name: string } };
 type Rule = { mode: "all" | "any"; conditions: Condition[] };
 type Badge = { id: string; title: string; archived: boolean; ruleDefinition?: string | null; ruleEnabled?: boolean };
 type Result = { scanned: number; eligible: { userId: string; coachName: string }[]; nextCursor: string | null; version: string; granted: number };
@@ -35,6 +39,15 @@ export default function BadgeRuleEditor({ badges, request, refresh, disabled }: 
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [competitions, setCompetitions] = useState<{ cups: Competition[]; seasons: Competition[] } | null>(null);
+  const [competitionError, setCompetitionError] = useState(false);
+  const needsCompetition = rule.conditions.some(c => isCompetition(c.metric));
+  useEffect(() => {
+    if (!needsCompetition || competitions) return;
+    let cancelled = false;
+    request<{ cups: Competition[]; seasons: Competition[] }>("/admin/badges/competitions").then(data => { if (!cancelled) { setCompetitions(data); setCompetitionError(false); } }).catch(() => { if (!cancelled) setCompetitionError(true); });
+    return () => { cancelled = true; };
+  }, [needsCompetition, competitions, request]);
   const badge = badges.find(b => b.id === id);
   const endpoint = "/admin/badges/" + encodeURIComponent(id) + "/rule";
   const locked = busy || disabled;
@@ -46,6 +59,11 @@ export default function BadgeRuleEditor({ badges, request, refresh, disabled }: 
   function change(next: Rule) { setRule(next); setDirty(true); setPreview(null); }
   function condition(index: number, patch: Partial<Condition>) {
     change({ ...rule, conditions: rule.conditions.map((c, i) => i === index ? { ...c, ...patch } : c) });
+  }
+  function changeMetric(index: number, metric: Metric) {
+    change({ ...rule, conditions: rule.conditions.map((c, i) => i !== index ? c :
+      isCompetition(metric) ? { metric, operator: "eq", value: 1, competitionId: "" } :
+        { metric, operator: "gte", value: 10 }) });
   }
   async function run(fn: () => Promise<void>) {
     setBusy(true); setError(""); setMessage("");
@@ -93,17 +111,25 @@ export default function BadgeRuleEditor({ badges, request, refresh, disabled }: 
         <option value="all">Toutes les conditions (ET)</option><option value="any">Au moins une condition (OU)</option>
       </select></label>
       {rule.conditions.map((c, index) => <div key={index} className="grid gap-2 sm:grid-cols-[2fr_1fr_1fr_auto] items-end">
-        <label>Métrique<select className={field} disabled={locked} value={c.metric} onChange={e => condition(index, { metric: e.target.value as Metric })}>{Object.entries(METRICS).map(([key, title]) => <option key={key} value={key}>{title}</option>)}</select></label>
+        <label>Métrique<select className={field} disabled={locked} value={c.metric} onChange={e => changeMetric(index, e.target.value as Metric)}>{Object.entries(METRICS).map(([key, title]) => <option key={key} value={key}>{title}</option>)}</select></label>
+        {isCompetition(c.metric) ? <label className="sm:col-span-2">Compétition<select className={field} disabled={locked || !competitions} value={c.competitionId ?? ""} onChange={e => condition(index, { competitionId: e.target.value })}>
+          <option value="">Choisir une compétition publique</option>
+          {c.competitionId && !(c.metric.startsWith("cup") ? competitions?.cups : competitions?.seasons)?.some(o => o.id === c.competitionId) && <option value={c.competitionId}>{c.competitionId} (indisponible)</option>}
+          {(c.metric.startsWith("cup") ? competitions?.cups : competitions?.seasons)?.map(o => <option key={o.id} value={o.id}>{o.league ? o.league.name + " — " : ""}{o.name} ({o.status})</option>)}
+        </select></label> : <>
         <label>Comparaison<select className={field} disabled={locked} value={c.operator} onChange={e => condition(index, { operator: e.target.value as Condition["operator"] })}><option value="gte">≥</option><option value="lte">≤</option><option value="eq">=</option></select></label>
         <label>Seuil<input className={field} type="number" step={1} min={0} max={10000000} disabled={locked} value={c.value} onChange={e => condition(index, { value: e.target.valueAsNumber })}/></label>
+        </>}
         <button type="button" className={button} disabled={locked || rule.conditions.length === 1} onClick={() => change({ ...rule, conditions: rule.conditions.filter((_, i) => i !== index) })}>Retirer</button>
       </div>)}
       <button type="button" className={button} disabled={locked || rule.conditions.length >= 10} onClick={() => change({ ...rule, conditions: [...rule.conditions, defaultCondition()] })}>Ajouter une condition</button>
       <label className="flex gap-2"><input type="checkbox" checked={enabled} disabled={locked || badge.archived} onChange={e => { setEnabled(e.target.checked); setDirty(true); setPreview(null); }}/>Activer l’attribution automatique</label>
+      {needsCompetition && <p className="text-sm">Les distinctions de compétition sont attribuées après la clôture d’une compétition publique. Les participants inscrits à la clôture et les champions validés sont éligibles selon la métrique choisie.</p>}
+      {needsCompetition && competitionError && <p role="alert">Impossible de charger les compétitions. Revenez sur cette règle pour réessayer.</p>}
       {rule.conditions.some(c => c.metric.startsWith("kofi")) && <p className="text-sm">Les soutiens Ko-fi rattachés au compte sont comptés, y compris les anciens dons. Au moins un paiement de soutien positif est requis, même avec une règle OU. Les achats ne comptent pas. Le coach doit autoriser l’affichage public depuis son espace Supporter.</p>}
       <p className="text-sm">Les attributions par règle sont permanentes. Un badge retiré manuellement ou déjà attribué ne sera pas remis automatiquement. Enregistrez une règle désactivée pour la tester sans déclencher le traitement de fond.</p>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className={button} disabled={locked || (badge.archived && enabled) || rule.conditions.some(c => !Number.isInteger(c.value) || c.value < 0 || c.value > 10000000)} onClick={() => save()}>Enregistrer la règle</button>
+        <button type="button" className={button} disabled={locked || (badge.archived && enabled) || rule.conditions.some(c => (isCompetition(c.metric) && !c.competitionId) || !Number.isInteger(c.value) || c.value < 0 || c.value > 10000000)} onClick={() => save()}>Enregistrer la règle</button>
         <button type="button" className={button} disabled={locked || !badge.ruleDefinition} onClick={() => { if (window.confirm("Supprimer cette règle sans toucher aux badges attribués ?")) save(true); }}>Supprimer la règle</button>
         <button type="button" className={button} disabled={locked || dirty || !badge.ruleDefinition || badge.archived} onClick={() => showPreview()}>Prévisualiser</button>
       </div>

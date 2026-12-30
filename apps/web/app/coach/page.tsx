@@ -11,7 +11,7 @@ export default async function CoachDirectoryPage({searchParams}:{searchParams:{q
   const data=result?.success?result.data:null;
   const href=(n:number)=>"/coach?"+new URLSearchParams({q,page:String(n)});
   return <main className="max-w-4xl mx-auto p-4 sm:p-6 space-y-5">
-    <header><h1 className="text-3xl font-bold font-heading">Annuaire des coachs</h1><a href="/leaderboard" className="text-sm text-nuffle-bronze underline">Classement ELO</a></header>
+    <header><h1 className="text-3xl font-bold font-heading">Annuaire des coachs</h1><a href="/leaderboard" className="text-sm text-nuffle-bronze underline">Classement ELO</a><a href="/badges" className="ml-4 text-sm text-nuffle-bronze underline">Galerie des distinctions</a></header>
     <form method="get" action="/coach" className="flex items-end gap-2"><label className="flex-1 text-sm font-medium">Rechercher un coach<input name="q" defaultValue={q} maxLength={100} className="w-full block border border-gray-300 rounded-lg p-2 text-gray-900 bg-white" placeholder="Pseudo"/></label><button className="px-4 py-2 bg-nuffle-bronze text-white rounded-lg">Rechercher</button></form>
     {!data?<p role="alert">Annuaire momentanément indisponible.</p>:<>
       <p className="text-sm text-gray-600">{data.total.toLocaleString("fr-FR")} coach(s) public(s)</p>

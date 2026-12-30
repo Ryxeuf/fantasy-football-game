@@ -1,11 +1,13 @@
 import { prisma } from "../prisma";
-import { ruleSchema, type BadgeRule } from "../schemas/badge-rule.schemas";
+import { ruleSchema, isCompetitionBadgeMetric, type BadgeRule } from "../schemas/badge-rule.schemas";
 import { computeCoachMatchStats } from "./achievements";
 import { matchesBadgeRule, type BadgeMetrics } from "./badge-rule-evaluation";
 import { notifyCoachBadgeAward } from "./badge-notifications";
 import { recordAdminAction } from "./audit-log";
 import { serverLog } from "../utils/server-log";
 import { isKofiBadgeMetric, isKofiBadgeRule, summarizeKofiBadgePayments, type KofiBadgePayment } from "./kofi-badge-metrics";
+
+import { createCompetitionBadgeCache } from "./competition-badge-metrics";
 
 const PAGE_SIZE = 50;
 const ACCOUNT_METRICS = new Set(["accountDays", "elo"]);
@@ -20,7 +22,7 @@ export function parseBadgeRule(raw: string | null): BadgeRule | null {
   catch { return null; }
 }
 
-async function coachMetrics(coach: Coach, configs: Config[], now: Date): Promise<BadgeMetrics> {
+async function coachMetrics(coach: Coach, configs: Config[], now: Date, competitionMetrics = createCompetitionBadgeCache()): Promise<BadgeMetrics> {
   const values: BadgeMetrics = {
     accountDays: Math.max(0, Math.floor((now.getTime() - coach.createdAt.getTime()) / 86400000)),
     ...(coach.leaderboardStatus === "visible" ? { elo: coach.eloRating } : {}),
@@ -32,7 +34,10 @@ async function coachMetrics(coach: Coach, configs: Config[], now: Date): Promise
     }) as KofiBadgePayment[];
     Object.assign(values, summarizeKofiBadgePayments(rows));
   }
-  if (configs.some(c => c.rule.conditions.some(condition => !ACCOUNT_METRICS.has(condition.metric) && !isKofiBadgeMetric(condition.metric)))) {
+  if (configs.some(c => c.rule.conditions.some(condition => isCompetitionBadgeMetric(condition.metric)))) {
+    values.competitions = await competitionMetrics(coach.id, configs.map(c => c.rule));
+  }
+  if (configs.some(c => c.rule.conditions.some(condition => !isCompetitionBadgeMetric(condition.metric) && !ACCOUNT_METRICS.has(condition.metric) && !isKofiBadgeMetric(condition.metric)))) {
     const stats = await computeCoachMatchStats(coach.id, true);
     return { ...values, ...stats, rostersPlayed: stats.rostersPlayed.size };
   }
@@ -58,12 +63,13 @@ export async function scanBadgeRules(configs: Config[], cursor?: string, now = n
   }) as Coach[];
   const page = rows.slice(0, PAGE_SIZE);
   const eligible: Eligible[] = [];
+  const competitionMetrics = createCompetitionBadgeCache();
   for (const coach of page) {
     const held = new Set(coach.coachBadges.map(a => a.badgeId));
     const remaining = configs.filter(c => !held.has(c.badge.id));
     if (!remaining.length) continue;
     let values: BadgeMetrics;
-    try { values = await coachMetrics(coach, remaining, now); }
+    try { values = await coachMetrics(coach, remaining, now, competitionMetrics); }
     catch (e) {
       if (!skipErrors) throw e;
       serverLog.error("[badge-rules] statistiques indisponibles pour " + coach.id, e);

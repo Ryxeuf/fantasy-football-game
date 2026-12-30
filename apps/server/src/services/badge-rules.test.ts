@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../prisma", () => ({ prisma: {
   user: { findMany: vi.fn(), findFirst: vi.fn() },
   badge: { findFirst: vi.fn(), findMany: vi.fn() },
+  cupParticipant: { findMany: vi.fn() },
+  leagueSeasonAward: { findFirst: vi.fn() },
   kofiTransaction: { findMany: vi.fn() },
   userBadge: { create: vi.fn() },
   $transaction: vi.fn(),
@@ -121,5 +123,25 @@ describe("Ko-fi badge recognition", () => {
   it("does not propagate post-payment badge failures", async () => {
     prisma.badge.findMany.mockRejectedValue(new Error("db"));
     await expect(safelyEvaluateKofiBadges("u")).resolves.toBeUndefined();
+  });
+});
+
+describe("competition badge rules", () => {
+  const event: BadgeRule = { mode: "all", conditions: [{ metric: "cupParticipant", operator: "eq", value: 1, competitionId: "kraken" }] };
+  it("requires a specific competition and positive membership", () => {
+    expect(parseBadgeRule(JSON.stringify(event))).toEqual(event);
+    expect(parseBadgeRule(JSON.stringify({ ...event, conditions: [{ metric: "cupParticipant", operator: "eq", value: 1 }] }))).toBeNull();
+    expect(parseBadgeRule(JSON.stringify({ ...event, conditions: [{ ...event.conditions[0], value: 0 }] }))).toBeNull();
+    expect(matchesBadgeRule(event, { competitions: { "cupParticipant:other": 1 } })).toBe(false);
+    expect(matchesBadgeRule(event, { competitions: { "cupParticipant:kraken": 1 } })).toBe(true);
+  });
+  it("uses only public closed events and caches membership per scan", async () => {
+    prisma.user.findMany.mockResolvedValue([coach, { ...coach, id: "other" }]);
+    prisma.cupParticipant.findMany.mockResolvedValue([{ team: { ownerId: "u" } }]);
+    const preview = await scanBadgeRules([{ badge, rule: event }]);
+    expect(preview.eligible.map(row => row.userId)).toEqual(["u"]);
+    expect(prisma.cupParticipant.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.cupParticipant.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { cupId: "kraken", cup: { id: "kraken", isPublic: true, status: { in: ["terminee", "archivee"] } } } }));
+    expect(computeCoachMatchStats).not.toHaveBeenCalled();
   });
 });
