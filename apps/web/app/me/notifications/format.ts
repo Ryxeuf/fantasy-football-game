@@ -59,6 +59,7 @@ export function notificationIcon(kind: string): string {
   }
   if (kind.endsWith(".round_followup")) return "⏰";
   if (kind.endsWith(".predictions_settled")) return "🔮";
+  if (kind === "badge.awarded") return "🏅";
   if (kind.startsWith("league.")) return "🏅";
   if (kind.startsWith("cup.")) return "🏆";
   if (kind.startsWith("friend.")) return "🤝";

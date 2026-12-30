@@ -30,6 +30,7 @@ describe("formatRelativeTime", () => {
 
 describe("notificationIcon", () => {
   it("choisit le pictogramme par famille", () => {
+    expect(notificationIcon("badge.awarded")).toBe("🏅");
     expect(notificationIcon("league.invitation")).toBe("🏅");
     expect(notificationIcon("league.round_pairing")).toBe("📅");
     expect(notificationIcon("league.match_validation")).toBe("📝");

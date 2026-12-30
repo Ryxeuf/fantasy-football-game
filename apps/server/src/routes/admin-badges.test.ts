@@ -19,6 +19,8 @@ vi.mock("../prisma", () => ({ prisma: {
   userBadge: { findMany: vi.fn(), create: vi.fn(), findUnique: vi.fn(), updateMany: vi.fn() },
 } }));
 vi.mock("../services/badge-rules", () => ({ parseBadgeRule: vi.fn(), processBadgeRulePage: vi.fn() }));
+vi.mock("../services/badge-notifications", () => ({ notifyCoachBadgeAward: vi.fn() }));
+import { notifyCoachBadgeAward } from "../services/badge-notifications";
 vi.mock("../services/audit-log", () => ({ safeRecordAdminActionFromRequest: vi.fn() }));
 vi.mock("../utils/server-log", () => ({ serverLog: { error: vi.fn() } }));
 import { prisma } from "../prisma";
@@ -55,14 +57,16 @@ describe("admin badges", () => {
   });
   it("grants once and rejects duplicates", async () => {
     prisma.user.findFirst.mockResolvedValue({ id: "coach-1" });
-    prisma.badge.findUnique.mockResolvedValue({ id: "badge-1", archived: false });
+    prisma.badge.findUnique.mockResolvedValue({ id: "badge-1", archived: false, title: "Founder", isPublic: true });
     prisma.userBadge.create.mockResolvedValue({ id: "award-1" });
     expect((await call("/coaches/coach-1/badge-1", "POST", { reason: "Merci" })).status).toBe(201);
     expect(prisma.userBadge.create).toHaveBeenCalledWith({ data: {
       userId: "coach-1", badgeId: "badge-1", awardedById: "admin-1", source: "manual", reason: "Merci", expiresAt: null, awardedAt: expect.any(Date), revokedAt: null,
     } });
+    expect(notifyCoachBadgeAward).toHaveBeenCalledWith("coach-1", expect.objectContaining({ title: "Founder", isPublic: true }));
     prisma.userBadge.create.mockRejectedValue({ code: "P2002" });
     expect((await call("/coaches/coach-1/badge-1", "POST", {})).status).toBe(409);
+    expect(notifyCoachBadgeAward).toHaveBeenCalledTimes(1);
   });
   it("validates and stores a rule only for admins", async () => {
     const rule = { mode: "all", conditions: [{ metric: "wins", operator: "gte", value: 10 }] };

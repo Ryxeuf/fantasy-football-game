@@ -65,6 +65,8 @@ model User {
   privateProfile              Boolean                     @default(false)
   /// Consentement explicite à afficher les distinctions liées aux soutiens Ko-fi.
   publicSupporterBadges       Boolean                     @default(false)
+  /// Slugs des trois distinctions épinglées, dans l’ordre choisi (JSON texte).
+  featuredCoachBadges        String                      @default("[]")
   /// Sprint R lot R.D.3 — NAF (Naffinity Federation) opt-in pour
   /// afficher les tournois IRL sur le profil coach. Identifiant NAF
   /// renseigne par le user (case-sensitive, ex: "Ryxeuf"). null = pas

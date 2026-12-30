@@ -6,6 +6,7 @@ import { validate } from "../middleware/validate";
 import { badgeCreateSchema, badgeUpdateSchema, badgeGrantSchema } from "../schemas/badge.schemas";
 import { badgeRuleUpdateSchema, badgeRulePreviewSchema, badgeRuleApplySchema } from "../schemas/badge-rule.schemas";
 import { parseBadgeRule, processBadgeRulePage } from "../services/badge-rules";
+import { notifyCoachBadgeAward } from "../services/badge-notifications";
 import { isKofiBadgeRule } from "../services/kofi-badge-metrics";
 import { safeRecordAdminActionFromRequest } from "../services/audit-log";
 import { serverLog } from "../utils/server-log";
@@ -99,7 +100,7 @@ router.post("/coaches/:userId/:badgeId", validate(badgeGrantSchema), async (req:
   try {
     const { userId, badgeId } = req.params;
     const user = await prisma.user.findFirst({ where: { id: userId, valid: true, deletedAt: null }, select: { id: true } });
-    const badge = await prisma.badge.findUnique({ where: { id: badgeId }, select: { id: true, archived: true, ruleDefinition: true } });
+    const badge = await prisma.badge.findUnique({ where: { id: badgeId }, select: { id: true, archived: true, ruleDefinition: true, title: true, isPublic: true } });
     if (!user || !badge) return res.status(404).json({ error: "Badge ou coach introuvable" });
     if (badge.archived) return res.status(409).json({ error: "Ce badge est archivé." });
     const rule = parseBadgeRule(badge.ruleDefinition);
@@ -115,6 +116,7 @@ router.post("/coaches/:userId/:badgeId", validate(badgeGrantSchema), async (req:
     await safeRecordAdminActionFromRequest(prisma, req, {
       action: "badge.grant", entity: "UserBadge", entityId: award.id, newValue: award,
     });
+    await notifyCoachBadgeAward(userId, badge);
     return res.status(201).json({ award });
   } catch (e) { return fail(res, e); }
 });

@@ -666,6 +666,12 @@ export default function ProfilePage() {
         />
       )}
 
+      <section className="bg-white border border-gray-200 rounded-lg p-6">
+        <h3 className="text-xl font-bold mb-2">Mes distinctions</h3>
+        <p className="text-sm text-gray-600 mb-3">Retrouve tes badges et choisis ceux que tu veux mettre en avant sur ton profil public.</p>
+        <a href="/me/badges" className="font-semibold text-nuffle-bronze underline">Gérer mes badges</a>
+      </section>
+
       {/* Preferences de notifications */}
       <NotificationPreferences />
 

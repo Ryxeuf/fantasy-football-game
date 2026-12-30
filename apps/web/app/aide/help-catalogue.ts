@@ -528,6 +528,14 @@ export const HELP_CATEGORIES: readonly HelpCategory[] = [
           "Nom de coach, identifiant Discord, mot de passe, préférences de notification et suppression du compte. Votre profil public de coach (ELO, titres, succès, équipes récentes) peut être rendu privé.",
       },
       {
+        id: "mes-distinctions",
+        title: "Mes distinctions",
+        icon: "🏅",
+        href: "/me/badges",
+        access: "account",
+        description: "Retrouvez vos badges communautaires et choisissez jusqu’à trois distinctions à mettre en avant sur votre profil public.",
+      },
+      {
         id: "succes",
         title: "Succès",
         icon: "🏅",
