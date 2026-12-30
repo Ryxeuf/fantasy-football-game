@@ -39,7 +39,7 @@ export interface TeamSpriteManifest {
 }
 
 /**
- * Roster slug → sprite manifest. Human, Skaven and Goblin packs ship layered atlases.
+ * Roster slug → sprite manifest. Human, Skaven, Goblin, Orc and Dwarf packs ship layered atlases.
  *
  * Exported as a mutable record to allow the renderer (or tests) to register
  * manifests dynamically, e.g. for storybook fixtures or A/B experiments.
@@ -49,7 +49,7 @@ export interface TabletopMiniatureRole {
   readonly label: string;
   readonly aliases: readonly string[];
 }
-export const TABLETOP_MINIATURE_ROSTERS = ["human", "skaven", "goblin"] as const;
+export const TABLETOP_MINIATURE_ROSTERS = ["human", "skaven", "goblin", "orc", "dwarf"] as const;
 type TabletopRoster = typeof TABLETOP_MINIATURE_ROSTERS[number];
 
 /** Ordered to match the horizontal 160px sprite atlas for each roster. */
@@ -78,6 +78,21 @@ const TABLETOP_ROLES: Record<TabletopRoster, readonly TabletopMiniatureRole[]> =
     { frame: "ooligan", label: "Ouligan", aliases: ["goblin_ooligan", "goblin_ouligan", "Ooligan", "'Ooligan", "Ouligan'"] },
     { frame: "doom_diver", label: "Plongeur de la Mort", aliases: ["goblin_doom_diver", "goblin_plongeur_de_la_mort", "Doom Diver", "Plongeur de la Mort"] },
     { frame: "trained_troll", label: "Troll entraîné", aliases: ["goblin_trained_troll", "goblin_troll_entraine", "Trained Troll", "Troll entrainé", "Troll"] },
+  ],
+  orc: [
+    { frame: "lineman", label: "Trois-quart Orque", aliases: ["orc_orc_lineman", "orc_trois_quart_orque", "Orc Linemen", "Orc Lineman", "Trois-quart Orque", "Lineman"] },
+    { frame: "goblin", label: "Trois-quart Gobelin", aliases: ["orc_goblin", "orc_trois_quart_gobelin", "Goblin", "Gobelin", "Trois-quart Gobelin"] },
+    { frame: "thrower", label: "Lanceur Orque", aliases: ["orc_thrower", "orc_lanceur_orque", "Thrower", "Orc Thrower", "Lanceur Orque", "Lanceur"] },
+    { frame: "blitzer", label: "Blitzer Orque", aliases: ["orc_blitzer", "orc_blitzer_orque", "Blitzer", "Orc Blitzer", "Blitzer Orque"] },
+    { frame: "big_un_blocker", label: "Bloqueur Kosto", aliases: ["orc_big_un_blocker", "orc_bloqueur_kosto", "Big Un Blocker", "Big 'Un Blocker", "Bloqueur Kosto"] },
+    { frame: "troll", label: "Troll", aliases: ["orc_untrained_troll", "orc_troll", "Untrained Troll", "Troll"] },
+  ],
+  dwarf: [
+    { frame: "lineman", label: "Trois-quart Nain", aliases: ["dwarf_blocker_lineman", "dwarf_trois_quart_nain", "Dwarf Blocker Linemen", "Dwarf Blocker Lineman", "Trois-quart Nain", "Lineman"] },
+    { frame: "runner", label: "Coureur Nain", aliases: ["dwarf_runner", "dwarf_coureur_nain", "Runner", "Dwarf Runner", "Coureur Nain", "Coureur"] },
+    { frame: "troll_slayer", label: "Tueur de Trolls", aliases: ["dwarf_troll_slayer", "dwarf_tueur_de_trolls", "Troll Slayer", "Tueur de Trolls"] },
+    { frame: "blitzer", label: "Blitzer Nain", aliases: ["dwarf_blitzer", "dwarf_blitzer_nain", "Blitzer", "Dwarf Blitzer", "Blitzer Nain"] },
+    { frame: "deathroller", label: "Roule-Mort", aliases: ["dwarf_deathroller", "dwarf_roule_mort", "Deathroller", "Death Roller", "Roule-Mort"] },
   ],
 };
 

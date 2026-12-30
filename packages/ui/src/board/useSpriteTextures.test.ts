@@ -38,11 +38,21 @@ describe("Regle: buildSpriteLoadPlan (H.6 sprite sheets - sub-task 5)", () => {
 
   it("returns empty plan when rosters have no registered sprites", () => {
     expect(
-      buildSpriteLoadPlan({ teamA: "orc", teamB: "dwarf" }),
+      buildSpriteLoadPlan({ teamA: "wood_elf", teamB: "high_elf" }),
     ).toEqual([]);
   });
 
-  it("loads both new packs and deduplicates a mirror match", () => {
+  it("loads the Orc and Dwarf packs with three layers each and deduplicates a mirror match", () => {
+    const plan = buildSpriteLoadPlan({ teamA: "orc", teamB: "dwarf" });
+    expect(plan.map(entry => entry.slug)).toEqual(["orc", "dwarf"]);
+    for (const { manifest } of plan) {
+      expect(manifest.primaryMaskUrl).toBeTruthy();
+      expect(manifest.secondaryMaskUrl).toBeTruthy();
+    }
+    expect(buildSpriteLoadPlan({ teamA: "orc", teamB: "orc" })).toHaveLength(1);
+  });
+
+  it("loads the Skaven and Goblin packs and deduplicates a mirror match", () => {
     expect(buildSpriteLoadPlan({ teamA: "skaven", teamB: "goblin" }).map(entry => entry.slug)).toEqual(["skaven", "goblin"]);
     expect(buildSpriteLoadPlan({ teamA: "goblin", teamB: "goblin" })).toHaveLength(1);
   });
@@ -51,7 +61,7 @@ describe("Regle: buildSpriteLoadPlan (H.6 sprite sheets - sub-task 5)", () => {
     const slugA = TEST_SLUGS[0];
     const manifest = registerFakeSprite(slugA);
 
-    const plan = buildSpriteLoadPlan({ teamA: slugA, teamB: "dwarf" });
+    const plan = buildSpriteLoadPlan({ teamA: slugA, teamB: "wood_elf" });
     expect(plan).toHaveLength(1);
     expect(plan[0]).toEqual({ slug: slugA, manifest });
   });
