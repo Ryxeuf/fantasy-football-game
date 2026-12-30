@@ -115,7 +115,7 @@ describe('Regle: team-sprites (H.6 sprite sheets - sub-task 4)', () => {
       }
     });
 
-    it('ships five layered packs and preserves fallback for other rosters', () => {
+    it('ships seven layered packs and preserves fallback for other rosters', () => {
       expect(getTeamSpriteManifest('human')?.primaryMaskUrl).toContain('human-primary');
       expect(getTeamSpriteManifest('human')?.secondaryMaskUrl).toContain('human-secondary');
       for (const slug of Object.keys(ROSTER_COLORS)) {
@@ -179,7 +179,7 @@ describe('Regle: team-sprites (H.6 sprite sheets - sub-task 4)', () => {
 describe("tabletop roster packs", () => {
   it.each(TABLETOP_MINIATURE_ROSTERS)("maps every %s position in both rulesets by slug and display name", roster => {
     const roles = getTabletopMiniatureRoles(roster);
-    expect(roles).toHaveLength({ human: 6, skaven: 5, goblin: 8, orc: 6, dwarf: 5 }[roster]);
+    expect(roles).toHaveLength({ human: 6, skaven: 5, goblin: 8, orc: 6, dwarf: 5, lizardmen: 4, undead: 5 }[roster]);
     for (const ruleset of RULESETS) {
       for (const position of getTeamPositions(roster, ruleset)) {
         const frame = resolveTabletopMiniatureFrame(roster, position.slug);

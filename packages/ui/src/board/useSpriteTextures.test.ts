@@ -42,6 +42,16 @@ describe("Regle: buildSpriteLoadPlan (H.6 sprite sheets - sub-task 5)", () => {
     ).toEqual([]);
   });
 
+  it("loads the Lizardmen and Undead packs with three layers each and deduplicates a mirror match", () => {
+    const plan = buildSpriteLoadPlan({ teamA: "lizardmen", teamB: "undead" });
+    expect(plan.map(entry => entry.slug)).toEqual(["lizardmen", "undead"]);
+    for (const { manifest } of plan) {
+      expect(manifest.primaryMaskUrl).toBeTruthy();
+      expect(manifest.secondaryMaskUrl).toBeTruthy();
+    }
+    expect(buildSpriteLoadPlan({ teamA: "undead", teamB: "undead" })).toHaveLength(1);
+  });
+
   it("loads the Orc and Dwarf packs with three layers each and deduplicates a mirror match", () => {
     const plan = buildSpriteLoadPlan({ teamA: "orc", teamB: "dwarf" });
     expect(plan.map(entry => entry.slug)).toEqual(["orc", "dwarf"]);
