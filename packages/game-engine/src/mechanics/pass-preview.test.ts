@@ -58,3 +58,16 @@ it('excludes natural ones from Pass, includes Catch and separates possession fro
   s.players[0].skills = ['hail-mary-pass'];
   expect(passPreview(s, 'a', 'b')!.turnover).toBeCloseTo(1 / 3);
 });
+
+it("hands off without a throw, interception or passer skill", () => {
+  const s = fixture();
+  expect(passPreview(s, "a", "b", true)).toBeUndefined();
+  s.players[1].pos = { x: 5, y: 5 };
+  s.players[0].skills = ["hail-mary-pass", "safe-pass"];
+  s.players[1].skills = ["catch"];
+  const p = passPreview(s, "a", "b", true)!;
+  expect(p.throwTarget).toBeNull();
+  expect(p.interception).toBe(0);
+  expect(p.complete).toBeCloseTo(8 / 9);
+  expect(p.turnover).toBeCloseTo(1 / 9);
+});

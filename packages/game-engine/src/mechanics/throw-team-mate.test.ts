@@ -5,6 +5,7 @@ import {
   canThrowTeamMate,
   getThrowRange,
   executeThrowTeamMate,
+  throwPreview,
 } from './throw-team-mate';
 
 function makeTestRNG(values: number[]): RNG {
@@ -371,5 +372,29 @@ describe('Regle: Throw Team-Mate', () => {
       // State unchanged
       expect(result.players.find(p => p.id === 'A2')!.pos).toEqual({ x: 11, y: 7 });
     });
+  });
+});
+
+describe('throw preview', () => {
+  const move = { playerId: 'A1', thrownPlayerId: 'A2', targetPos: { x: 15, y: 7 } };
+  it('weights all 512 three-scatter sequences without changing the state', () => {
+    const state = createTTMTestState();
+    const snapshot = structuredClone(state);
+    const p = throwPreview(state, move)!;
+    expect(p.threshold).toBe(4);
+    expect(p.landings).toHaveLength(49);
+    expect(p.landings.find(c => c.pos.x === 15 && c.pos.y === 7)?.chance).toBeCloseTo(2/6 * 24/512);
+    expect(p.upright).toBeCloseTo(5/6 * 5/6);
+    expect(p.fumble + p.crowd + p.collision + p.upright + p.fall).toBeCloseTo(1);
+    expect(state).toEqual(snapshot);
+  });
+  it('counts crowd exits and collisions separately and rejects illegal targets', () => {
+    const state = createTTMTestState();
+    state.players[2].pos = { x: 16, y: 0 };
+    const p = throwPreview(state, { ...move, targetPos: { x: 15, y: 0 } })!;
+    expect(p.crowd).toBeGreaterThan(0);
+    expect(p.collision).toBeGreaterThan(0);
+    expect(p.fumble + p.crowd + p.collision + p.upright + p.fall).toBeCloseTo(1);
+    expect(throwPreview(state, { ...move, targetPos: { x: 24, y: 7 } })).toBeUndefined();
   });
 });

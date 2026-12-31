@@ -24,6 +24,7 @@ import { applyOrSubmitMove } from "./apply-or-submit-move";
 import type { ActivationAction } from "./available-actions";
 
 interface HandleThrowTeamMateClickContext {
+  previewThrow?: (move: Extract<Move,{type:"THROW_TEAM_MATE"}>) => void;
   pos: Position;
   state: ExtendedGameState;
   legal: readonly LegalAction[];
@@ -105,6 +106,7 @@ export function handleThrowTeamMateClick(
       m.targetPos.y === pos.y,
   );
   if (!move) return true; // hors portee : ignore le clic mais sort du flow
+  if (ctx.previewThrow) { ctx.previewThrow(move); return true; }
 
   applyOrSubmitMove({
     move,

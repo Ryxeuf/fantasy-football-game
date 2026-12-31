@@ -98,11 +98,19 @@ export function PassPreview({
     <dialog
       ref={ref}
       onCancel={cancel}
-      aria-label="Prévisualiser la passe"
+      aria-label={
+        info.handoff
+          ? "Prévisualiser la transmission"
+          : "Prévisualiser la passe"
+      }
       className="m-auto w-[min(94vw,28rem)] max-h-[88dvh] overflow-auto rounded-2xl bg-slate-950 p-4 text-sm text-white backdrop:bg-black/40"
     >
       <h2 className="text-lg font-bold text-amber-300">
-        {info.range ? ranges[info.range] : "Passe désespérée"}
+        {info.handoff
+          ? "Transmission"
+          : info.range
+            ? ranges[info.range]
+            : "Passe désespérée"}
       </h2>
       <p>
         <span className="text-cyan-200">
@@ -115,7 +123,11 @@ export function PassPreview({
       </p>
       <svg
         role="img"
-        aria-label="Trajectoire et intercepteurs en rouge"
+        aria-label={
+          info.handoff
+            ? "Transmission au voisin"
+            : "Trajectoire et intercepteurs en rouge"
+        }
         className="my-2 h-32 w-full rounded-lg bg-emerald-950"
         viewBox={view.join(" ")}
       >
@@ -123,7 +135,7 @@ export function PassPreview({
       </svg>
       <div className="mb-2 grid grid-cols-2 gap-2 text-center">
         <div className="rounded-lg bg-emerald-950 p-2">
-          Passe complétée
+          {info.handoff ? "Transmission réussie" : "Passe complétée"}
           <strong className="block text-xl text-emerald-200">
             {pct(info.complete)}
           </strong>
@@ -135,19 +147,26 @@ export function PassPreview({
           </strong>
         </div>
       </div>
-      <p>Interception · {pct(info.interception)}</p>
-      {info.threats.map((t) => (
-        <p key={t.player.id} className="text-rose-200">
-          #{t.player.number} {t.player.name} · {t.threshold}+ · {pct(t.chance)}
-        </p>
-      ))}
-      {info.cloud && info.threats.length > 0 && (
-        <p>Interceptions réussies à relancer.</p>
+      {info.handoff ? (
+        <p>Transmission directe · aucun jet de passe ni interception.</p>
+      ) : (
+        <>
+          <p>Interception · {pct(info.interception)}</p>
+          {info.threats.map((t) => (
+            <p key={t.player.id} className="text-rose-200">
+              #{t.player.number} {t.player.name} · {t.threshold}+ ·{" "}
+              {pct(t.chance)}
+            </p>
+          ))}
+          {info.cloud && info.threats.length > 0 && (
+            <p>Interceptions réussies à relancer.</p>
+          )}
+          <p>
+            Lancer {info.throwTarget}+ · {pct(info.accurate)}
+            {info.pass ? " (Passe, sauf sur un 1)" : ""}
+          </p>
+        </>
       )}
-      <p>
-        Lancer {info.throwTarget}+ · {pct(info.accurate)}
-        {info.pass ? " (Passe, sauf sur un 1)" : ""}
-      </p>
       <p>
         {info.scatter ? (
           "Déviation obligatoire · aucune réception directe"
@@ -165,14 +184,16 @@ export function PassPreview({
       {hasAnimosityAgainst(a, b) && (
         <p className="text-amber-200">Animosité · test préalable à 2+.</p>
       )}
-      {!!getOnTheBallReactivePlayers(state, a.team).length && (
+      {!info.handoff && !!getOnTheBallReactivePlayers(state, a.team).length && (
         <p className="text-amber-200">
           Sur le ballon peut modifier ces chances.
         </p>
       )}
       <p className="mt-2 text-xs text-slate-300">
-        Si le lancer est tenté, aux positions actuelles, hors rebonds
-        {hasSkill(a, "pro") ? " et Pro" : ""}.
+        {info.handoff
+          ? "Si la transmission est tentée, hors rebonds"
+          : "Si le lancer est tenté, aux positions actuelles, hors rebonds"}
+        {!info.handoff && hasSkill(a, "pro") ? " et Pro" : ""}.
       </p>
       <div className="mt-3 flex gap-2">
         <button
@@ -185,7 +206,7 @@ export function PassPreview({
           className="min-h-11 flex-1 rounded-lg bg-emerald-400 font-bold text-slate-950"
           onClick={confirm}
         >
-          Confirmer la passe
+          {info.handoff ? "Confirmer la transmission" : "Confirmer la passe"}
         </button>
       </div>
     </dialog>
