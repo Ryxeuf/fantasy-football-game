@@ -39,7 +39,7 @@ export interface TeamSpriteManifest {
 }
 
 /**
- * Roster slug → sprite manifest. Twenty-two roster packs ship layered atlases.
+ * Roster slug → sprite manifest. Thirty-two roster packs ship layered atlases.
  *
  * Exported as a mutable record to allow the renderer (or tests) to register
  * manifests dynamically, e.g. for storybook fixtures or A/B experiments.
@@ -49,7 +49,7 @@ export interface TabletopMiniatureRole {
   readonly label: string;
   readonly aliases: readonly string[];
 }
-export const TABLETOP_MINIATURE_ROSTERS = ["human", "skaven", "goblin", "orc", "dwarf", "lizardmen", "undead", "wood_elf", "dark_elf", "chaos_chosen", "amazon", "necromantic_horror", "halfling", "tomb_kings", "vampire", "nurgle", "black_orc", "high_elf", "ogre", "chaos_dwarf", "imperial_nobility", "bretonnian"] as const;
+export const TABLETOP_MINIATURE_ROSTERS = ["human", "skaven", "goblin", "orc", "dwarf", "lizardmen", "undead", "wood_elf", "dark_elf", "chaos_chosen", "amazon", "necromantic_horror", "halfling", "tomb_kings", "vampire", "nurgle", "black_orc", "high_elf", "ogre", "chaos_dwarf", "imperial_nobility", "bretonnian", "old_world_alliance", "underworld", "gnome", "khorne", "norse", "chaos_renegade", "slann", "snotling", "elven_union", "night_goblin"] as const;
 type TabletopRoster = typeof TABLETOP_MINIATURE_ROSTERS[number];
 
 /** Ordered to match the horizontal 160px sprite atlas for each roster. */
@@ -202,6 +202,95 @@ const TABLETOP_ROLES: Record<TabletopRoster, readonly TabletopMiniatureRole[]> =
     { frame: "thrower", label: "Lanceur Chevalier Bretonnien", aliases: ["bretonnian_lanceur_chevalier", "Lanceur Chevalier Bretonnien", "Knight Thrower"] },
     { frame: "catcher", label: "Receveur Chevalier Bretonnien", aliases: ["bretonnian_receveur_chevalier", "Receveur Chevalier Bretonnien", "Knight Catcher"] },
     { frame: "grail_knight", label: "Chevalier du Graal", aliases: ["bretonnian_chevalier_du_graal", "Chevalier du Graal", "Grail Knight"] },
+  ],
+  old_world_alliance: [
+    { frame: "human_lineman", label: "Trois-Quart Humain", aliases: ["old_world_alliance_trois_quart_humain", "Trois-Quart Humain", "old_world_alliance_old_world_human_lineman", "Old World Human Linemen", "Old World Human Lineman", "Human Lineman"] },
+    { frame: "halfling", label: "Aspirant Halfling", aliases: ["old_world_alliance_aspirant_halfling", "Aspirant Halfling", "old_world_alliance_old_world_halfling_hopeful", "Old World Halfling Hopeful", "Halfling Hopeful"] },
+    { frame: "dwarf_blocker", label: "Trois-Quart Nain", aliases: ["old_world_alliance_trois_quart_nain", "Trois-Quart Nain", "old_world_alliance_old_world_dwarf_blocker", "Old World Dwarf Blocker", "Dwarf Blocker"] },
+    { frame: "human_thrower", label: "Lanceur Humain", aliases: ["old_world_alliance_lanceur_humain", "Lanceur Humain", "old_world_alliance_old_world_human_thrower", "Old World Human Thrower", "Human Thrower"] },
+    { frame: "human_catcher", label: "Receveur Humain", aliases: ["old_world_alliance_receveur_humain", "Receveur Humain", "old_world_alliance_old_world_human_catcher", "Old World Human Catcher", "Human Catcher"] },
+    { frame: "dwarf_runner", label: "Coureur Nain", aliases: ["old_world_alliance_coureur_nain", "Coureur Nain", "old_world_alliance_old_world_dwarf_runner", "Old World Dwarf Runner", "Dwarf Runner"] },
+    { frame: "human_blitzer", label: "Blitzer Humain", aliases: ["old_world_alliance_blitzer_humain", "Blitzer Humain", "old_world_alliance_old_world_human_blitzer", "Old World Human Blitzer", "Human Blitzer"] },
+    { frame: "dwarf_slayer", label: "Tueur de Trolls Nain", aliases: ["old_world_alliance_tueur_de_trolls_nain", "Tueur de Trolls Nain", "old_world_alliance_old_world_dwarf_troll_slayer", "Old World Dwarf Troll Slayer", "Troll Slayer"] },
+    { frame: "dwarf_blitzer", label: "Blitzer Nain", aliases: ["old_world_alliance_blitzer_nain", "Blitzer Nain", "old_world_alliance_old_world_dwarf_blitzer", "Old World Dwarf Blitzer", "Dwarf Blitzer"] },
+    { frame: "treeman", label: "Homme-arbre", aliases: ["old_world_alliance_homme_arbre", "Homme-arbre *", "old_world_alliance_altern_forest_treeman", "Altern Forest Treeman", "Treeman"] },
+    { frame: "ogre", label: "Ogre", aliases: ["old_world_alliance_ogre", "Ogre *", "Ogre"] },
+  ],
+  underworld: [
+    { frame: "goblin", label: "Trois-quart Gobelin", aliases: ["underworld_gobelin_des_bas_fond", "Trois-quart Gobelin", "underworld_underworld_goblin_lineman", "Underworld Goblin Linemen", "Underworld Goblin Lineman", "Underworld Goblin"] },
+    { frame: "snotling", label: "Trois-quart Snotling", aliases: ["underworld_snotling_des_bas_fond", "Trois-quart Snotling", "underworld_underworld_snotling", "Underworld Snotling"] },
+    { frame: "clanrat", label: "Skaven du Clan du Rat", aliases: ["underworld_skaven_du_clan_du_rat", "Skaven du Clan du Rat", "underworld_skaven_clanrat", "Skaven Clanrat"] },
+    { frame: "thrower", label: "Lanceur Skaven", aliases: ["underworld_lanceur_skaven", "Lanceur Skaven", "underworld_skaven_thrower", "Skaven Thrower"] },
+    { frame: "gutter_runner", label: "Coureur d'égout", aliases: ["underworld_coureur_d_egout", "Coureur d'égout", "underworld_gutter_runner", "Gutter Runner"] },
+    { frame: "blitzer", label: "Blitzer Skaven", aliases: ["underworld_blitzer_skaven", "Blitzer Skaven", "underworld_skaven_blitzer", "Skaven Blitzer"] },
+    { frame: "troll", label: "Troll", aliases: ["underworld_troll", "Troll *", "underworld_underworld_troll", "Underworld Troll", "Troll"] },
+    { frame: "rat_ogre", label: "Rat-ogre", aliases: ["underworld_rat_ogre", "Rat-ogre *", "underworld_mutant_rat_ogre", "Mutant Rat Ogre", "Rat Ogre"] },
+  ],
+  gnome: [
+    { frame: "lineman", label: "Trois-quart Gnome", aliases: ["gnome_trois_quart_gnome", "Trois-quart Gnome", "gnome_lineman", "Trois-Quart Coureur", "Gnome Lineman"] },
+    { frame: "illusionist", label: "Gnome Illusioniste", aliases: ["gnome_gnome_illusioniste", "Gnome Illusioniste", "Gnome Illusionist"] },
+    { frame: "fox", label: "Renard Sylvestre", aliases: ["gnome_renard_sylvestre", "Renard Sylvestre", "Woodland Fox"] },
+    { frame: "beastmaster", label: "Belluaire Gnome", aliases: ["gnome_belluaire_gnome", "Belluaire Gnome", "gnome_beastmaster", "Maître des bêtes Gnomes", "Gnome Beastmaster"] },
+    { frame: "treeman", label: "Homme-Arbre", aliases: ["gnome_homme_arbre", "Homme-Arbre", "gnome_treeman", "Treeman"] },
+    { frame: "piston", label: "Gnome avec pilonneuse (S2)", aliases: ["gnome_gnome_with_piston", "Gnome avec pilonneuse", "Gnome avec pilonneuse (S2)"] },
+    { frame: "dynamite", label: "Lanceur de Dynamite (S2)", aliases: ["gnome_dynamite_thrower", "Lanceur de Dynamite", "Lanceur de Dynamite (S2)"] },
+  ],
+  khorne: [
+    { frame: "marauder", label: "Marauder Sanglant", aliases: ["khorne_marauder_sanglant", "Marauder Sanglant", "khorne_marauder", "Marauder", "Bloodborn Marauder"] },
+    { frame: "bloodseeker", label: "Rabatteur Sanglant", aliases: ["khorne_rabatteur_sanglant", "Rabatteur Sanglant", "Bloodseeker"] },
+    { frame: "khorngor", label: "Khorngor", aliases: ["khorne_khorngor", "Khorngor"] },
+    { frame: "bloodspawn", label: "Rejeton Sanglant", aliases: ["khorne_rejeton_sanglant", "Rejeton Sanglant", "khorne_bloodspawn", "Bloodspawn"] },
+    { frame: "bloodletter", label: "Bloodletter (S2)", aliases: ["khorne_bloodletter", "Bloodletter", "Bloodletter (S2)"] },
+  ],
+  norse: [
+    { frame: "lineman", label: "Pillard Nordique", aliases: ["norse_trois_quart", "Pillard Nordique", "norse_lineman", "Ligne-Quart", "Norse Lineman"] },
+    { frame: "boar", label: "Sanglier de Secours", aliases: ["norse_sanglier_a_biere", "Sanglier de Secours", "Beer Boar"] },
+    { frame: "berserker", label: "Berzerker Nordique", aliases: ["norse_berzerker", "Berzerker Nordique", "Berserker"] },
+    { frame: "valkyrie", label: "Valkyrie", aliases: ["norse_valkyrie", "Valkyrie"] },
+    { frame: "ulfwerener", label: "Ulfwerener", aliases: ["norse_ulfwerener", "Ulfwerener", "norse_ulfwernar", "Ulfwernar"] },
+    { frame: "yhetee", label: "Yéti", aliases: ["norse_yeti", "Yéti", "norse_yhetee", "Yhetee"] },
+    { frame: "runner", label: "Coureur à bâton (S2)", aliases: ["norse_runner", "Coureur à bâton", "Coureur à bâton (S2)"] },
+    { frame: "thrower", label: "Lanceur (S2)", aliases: ["norse_thrower", "Lanceur", "Lanceur (S2)"] },
+  ],
+  chaos_renegade: [
+    { frame: "human_lineman", label: "Trois-Quart Humain Renégat", aliases: ["chaos_renegade_trois_quart_humain_renegat", "Trois-Quart Humain Renégat", "chaos_renegade_human_lineman", "Renegade Human Linemen", "Renegade Human Lineman"] },
+    { frame: "goblin", label: "Gobelin Renégat", aliases: ["chaos_renegade_gobelin_renegat", "Gobelin Renégat", "chaos_renegade_goblin", "Renegade Goblin"] },
+    { frame: "orc", label: "Orque Renégat", aliases: ["chaos_renegade_orque_renegat", "Orque Renégat", "chaos_renegade_orc", "Renegade Orc"] },
+    { frame: "skaven", label: "Skaven Renégat", aliases: ["chaos_renegade_skaven_renegat", "Skaven Renégat", "chaos_renegade_skaven", "Renegade Skaven"] },
+    { frame: "dark_elf", label: "Elf noir Renégat", aliases: ["chaos_renegade_elf_noir_renegat", "Elf noir Renégat", "chaos_renegade_dark_elf", "Renegade Dark Elf"] },
+    { frame: "thrower", label: "Lanceur Humain Renégat", aliases: ["chaos_renegade_lanceur_humain_renegat", "Lanceur Humain Renégat", "chaos_renegade_human_thrower", "Renegade Human Thrower"] },
+    { frame: "troll", label: "Troll Renégat", aliases: ["chaos_renegade_troll_renegat", "Troll Renégat", "chaos_renegade_troll", "Renegade Troll"] },
+    { frame: "ogre", label: "Ogre Renégat", aliases: ["chaos_renegade_ogre_renegat", "Ogre Renégat", "chaos_renegade_ogre", "Renegade Ogre"] },
+    { frame: "minotaur", label: "Minotaure Renégat", aliases: ["chaos_renegade_minotaure_renegat", "Minotaure Renégat", "chaos_renegade_minotaur", "Renegade Minotaur"] },
+    { frame: "rat_ogre", label: "Rat Ogre Renégat", aliases: ["chaos_renegade_rat_ogre_renegat", "Rat Ogre Renégat", "chaos_renegade_rat_ogre", "Renegade Rat Ogre"] },
+  ],
+  slann: [
+    { frame: "lineman", label: "Trois-quart Slann", aliases: ["slann_trois_quart", "Trois-quart Slann", "slann_lineman", "Lineman", "Slann Lineman"] },
+    { frame: "catcher", label: "Receveur Slann", aliases: ["slann_receveur", "Receveur Slann", "slann_catcher", "Catcher", "Slann Catcher"] },
+    { frame: "blitzer", label: "Blitzer Slann", aliases: ["slann_blitzer", "Blitzer Slann", "Blitzer", "Slann Blitzer"] },
+    { frame: "kroxigor", label: "Kroxigor", aliases: ["slann_kroxigor", "Kroxigor"] },
+  ],
+  snotling: [
+    { frame: "lineman", label: "Trois-quart Snotling", aliases: ["snotling_trois_quart_snotling", "Trois-quart Snotling", "snotling_snotling_lineman", "Snotling", "Snotling Lineman"] },
+    { frame: "stilty_runner", label: "Échassier", aliases: ["snotling_echassier", "Échassier", "snotling_stilty_runna", "Milky Snotling", "Stilty Runna"] },
+    { frame: "fun_hoppa", label: "R'bondisseur", aliases: ["snotling_r_bondisseur", "R'bondisseur", "snotling_fun_hoppa", "Fan Happa", "Fun Hoppa"] },
+    { frame: "fungus_flinga", label: "Lance-champis", aliases: ["snotling_lance_champis", "Lance-champis", "snotling_fungus_flinga", "Fungus Flinga"] },
+    { frame: "pump_wagon", label: "Chariot à Pompe", aliases: ["snotling_chariot_a_pompe", "Chariot à Pompe", "snotling_pump_wagon", "Pump Wagon"] },
+    { frame: "troll", label: "Troll entrainé", aliases: ["snotling_troll_entraine", "Troll entrainé", "snotling_trained_troll", "Trained Troll"] },
+  ],
+  elven_union: [
+    { frame: "lineman", label: "Trois-quart Elfe", aliases: ["elven_union_trois_quart_elfe", "Trois-quart Elfe", "elven_union_lineman", "Linemen", "Elven Union Lineman", "Elf Lineman"] },
+    { frame: "thrower", label: "Lanceur Elfe", aliases: ["elven_union_lanceur_elfe", "Lanceur Elfe", "elven_union_thrower", "Thrower", "Elf Thrower"] },
+    { frame: "catcher", label: "Receveur Elfe", aliases: ["elven_union_receveur_elfe", "Receveur Elfe", "elven_union_catcher", "Catcher", "Elf Catcher"] },
+    { frame: "blitzer", label: "Blitzer Elfe", aliases: ["elven_union_blitzer_elfe", "Blitzer Elfe", "elven_union_blitzer", "Blitzer", "Elf Blitzer"] },
+  ],
+  night_goblin: [
+    { frame: "lineman", label: "Trois-quart Gobelin de la Nuit", aliases: ["night_goblin_trois_quart_gobelin_de_la_nuit", "Trois-quart Gobelin de la Nuit", "Night Goblin Lineman"] },
+    { frame: "herder", label: "Gardien de Squigs", aliases: ["night_goblin_gardien_de_squigs", "Gardien de Squigs", "Squig Herder"] },
+    { frame: "rider", label: "Chevaucheur de Squig", aliases: ["night_goblin_chevaucheur_de_squig", "Chevaucheur de Squig", "Squig Rider", "Squig Hopper"] },
+    { frame: "tamer", label: "Dompteur de Squig", aliases: ["night_goblin_dompteur_de_squig", "Dompteur de Squig", "Squig Tamer", "Squig Wrangler"] },
+    { frame: "cave_squig", label: "Squig des Cavernes", aliases: ["night_goblin_squig_des_cavernes", "Squig des Cavernes", "Cave Squig"] },
+    { frame: "troll", label: "Troll entrainé", aliases: ["night_goblin_troll_entraine", "Troll entrainé", "Trained Troll"] },
   ],
 };
 
