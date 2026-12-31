@@ -39,7 +39,7 @@ export interface TeamSpriteManifest {
 }
 
 /**
- * Roster slug → sprite manifest. Nineteen roster packs ship layered atlases.
+ * Roster slug → sprite manifest. Twenty-two roster packs ship layered atlases.
  *
  * Exported as a mutable record to allow the renderer (or tests) to register
  * manifests dynamically, e.g. for storybook fixtures or A/B experiments.
@@ -49,7 +49,7 @@ export interface TabletopMiniatureRole {
   readonly label: string;
   readonly aliases: readonly string[];
 }
-export const TABLETOP_MINIATURE_ROSTERS = ["human", "skaven", "goblin", "orc", "dwarf", "lizardmen", "undead", "wood_elf", "dark_elf", "chaos_chosen", "amazon", "necromantic_horror", "halfling", "tomb_kings", "vampire", "nurgle", "black_orc", "high_elf", "ogre"] as const;
+export const TABLETOP_MINIATURE_ROSTERS = ["human", "skaven", "goblin", "orc", "dwarf", "lizardmen", "undead", "wood_elf", "dark_elf", "chaos_chosen", "amazon", "necromantic_horror", "halfling", "tomb_kings", "vampire", "nurgle", "black_orc", "high_elf", "ogre", "chaos_dwarf", "imperial_nobility", "bretonnian"] as const;
 type TabletopRoster = typeof TABLETOP_MINIATURE_ROSTERS[number];
 
 /** Ordered to match the horizontal 160px sprite atlas for each roster. */
@@ -181,6 +181,27 @@ const TABLETOP_ROLES: Record<TabletopRoster, readonly TabletopMiniatureRole[]> =
     { frame: "gnoblar", label: "Trois-Quart Gnoblar", aliases: ["ogre_gnoblar_lineman", "ogre_trois_quart_gnoblar", "Gnoblar Linemen", "Gnoblar Lineman", "Trois-Quart Gnoblar"] },
     { frame: "blocker", label: "Bloqueur Ogre", aliases: ["ogre_blocker", "ogre_bloqueur_ogre", "Ogre Blocker", "Bloqueur Ogre"] },
     { frame: "runt_punter", label: "Botte-nabots Ogre", aliases: ["ogre_runt_punter", "ogre_botte_nabots_ogre", "Ogre Runt Punter", "Botte-nabots Ogre"] },
+  ],
+  chaos_dwarf: [
+    { frame: "hobgoblin", label: "Trois-quart Hobgobelin", aliases: ["chaos_dwarf_hobgoblin_lineman", "chaos_dwarf_trois_quart_hobgobelin", "Hobgoblin Linemen", "Hobgoblin Lineman", "Trois-quart Hobgobelin"] },
+    { frame: "blocker", label: "Bloqueur Nain du Chaos", aliases: ["chaos_dwarf_chaos_dwarf_blocker", "chaos_dwarf_bloqueur_nain_du_chaos", "Chaos Dwarf Blocker", "Bloqueur Nain du Chaos"] },
+    { frame: "stabba", label: "Surineur sournois", aliases: ["chaos_dwarf_hobgoblin_sneaky_stabba", "chaos_dwarf_surineur_sournois", "Hobgoblin Sneaky Stabba", "Surineur sournois"] },
+    { frame: "flamesmith", label: "Forgeflamme", aliases: ["chaos_dwarf_chaos_dwarf_flamesmith", "chaos_dwarf_forgeflamme", "Chaos Dwarf Flamesmith", "Forgeflamme"] },
+    { frame: "bull_centaur", label: "Centaure taureau", aliases: ["chaos_dwarf_bull_centaur_blitzer", "chaos_dwarf_centaure_taureau", "Bull Centaur Blitzer", "Centaure taureau"] },
+    { frame: "minotaur", label: "Minotaure", aliases: ["chaos_dwarf_renegade_minotaur", "chaos_dwarf_minotaure", "Renegade Minotaur", "Minotaure"] },
+  ],
+  imperial_nobility: [
+    { frame: "retainer", label: "Valet impériale", aliases: ["imperial_nobility_imperial_retainer_lineman", "imperial_nobility_valet_imperiale", "Imperial Retainer Linemen", "Imperial Retainer Lineman", "Valet impériale", "Valet impérial"] },
+    { frame: "bodyguard", label: "Garde du corps", aliases: ["imperial_nobility_bodyguard", "imperial_nobility_garde_du_corps", "Bodyguard", "Garde du corps"] },
+    { frame: "thrower", label: "Lanceur impérial", aliases: ["imperial_nobility_imperial_thrower", "imperial_nobility_lanceur_imperial", "Imperial Thrower", "Lanceur impérial"] },
+    { frame: "blitzer", label: "Blitzer Noble", aliases: ["imperial_nobility_noble_blitzer", "imperial_nobility_blitzer_noble", "Noble Blitzer", "Blitzer Noble"] },
+    { frame: "ogre", label: "Ogre", aliases: ["imperial_nobility_ogre", "Ogre"] },
+  ],
+  bretonnian: [
+    { frame: "squire", label: "Écuyer Bretonnien", aliases: ["bretonnian_ecuyer", "Écuyer Bretonnien", "Squire"] },
+    { frame: "thrower", label: "Lanceur Chevalier Bretonnien", aliases: ["bretonnian_lanceur_chevalier", "Lanceur Chevalier Bretonnien", "Knight Thrower"] },
+    { frame: "catcher", label: "Receveur Chevalier Bretonnien", aliases: ["bretonnian_receveur_chevalier", "Receveur Chevalier Bretonnien", "Knight Catcher"] },
+    { frame: "grail_knight", label: "Chevalier du Graal", aliases: ["bretonnian_chevalier_du_graal", "Chevalier du Graal", "Grail Knight"] },
   ],
 };
 

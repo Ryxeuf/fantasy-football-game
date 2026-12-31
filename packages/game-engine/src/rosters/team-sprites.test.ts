@@ -115,7 +115,7 @@ describe('Regle: team-sprites (H.6 sprite sheets - sub-task 4)', () => {
       }
     });
 
-    it('ships nineteen layered packs and preserves fallback for other rosters', () => {
+    it('ships twenty-two layered packs and preserves fallback for other rosters', () => {
       expect(getTeamSpriteManifest('human')?.primaryMaskUrl).toContain('human-primary');
       expect(getTeamSpriteManifest('human')?.secondaryMaskUrl).toContain('human-secondary');
       for (const slug of Object.keys(ROSTER_COLORS)) {
@@ -179,7 +179,7 @@ describe('Regle: team-sprites (H.6 sprite sheets - sub-task 4)', () => {
 describe("tabletop roster packs", () => {
   it.each(TABLETOP_MINIATURE_ROSTERS)("maps every %s position in both rulesets by slug and display name", roster => {
     const roles = getTabletopMiniatureRoles(roster);
-    expect(roles).toHaveLength({ human: 6, skaven: 5, goblin: 8, orc: 6, dwarf: 5, lizardmen: 4, undead: 5, wood_elf: 5, dark_elf: 5, chaos_chosen: 5, amazon: 4, necromantic_horror: 5, halfling: 4, tomb_kings: 4, vampire: 5, nurgle: 4, black_orc: 3, high_elf: 4, ogre: 3 }[roster]);
+    expect(roles).toHaveLength({ human: 6, skaven: 5, goblin: 8, orc: 6, dwarf: 5, lizardmen: 4, undead: 5, wood_elf: 5, dark_elf: 5, chaos_chosen: 5, amazon: 4, necromantic_horror: 5, halfling: 4, tomb_kings: 4, vampire: 5, nurgle: 4, black_orc: 3, high_elf: 4, ogre: 3, chaos_dwarf: 6, imperial_nobility: 5, bretonnian: 4 }[roster]);
     for (const ruleset of RULESETS) {
       for (const position of getTeamPositions(roster, ruleset)) {
         const frame = resolveTabletopMiniatureFrame(roster, position.slug);
