@@ -1,3 +1,10 @@
+## [1.290.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.289.0...v1.290.0) (2026-12-31)
+
+
+### ✨ Features
+
+* complete all Season 3 tabletop miniature packs ([#1191](https://github.com/Ryxeuf/fantasy-football-game/issues/1191)) ([53040d4](https://github.com/Ryxeuf/fantasy-football-game/commit/53040d47740373004932146c87acd5b3e0fdf8e8))
+
 ## [1.289.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.288.0...v1.289.0) (2026-12-31)
 
 
