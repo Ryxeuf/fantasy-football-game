@@ -154,3 +154,16 @@ it.each([1, 3])("ne dévoile pas le ramassage avant le jet (trajet confirmé sur
   }
   expect(before.players[0].hasBall).toBe(false);
 });
+
+it("réduit les animations sans franchir une décision en attente", () => {
+  vi.stubGlobal("matchMedia", () => ({ matches:true }));
+  const { motion, advance, done } = play(risky,12);
+  expect(advance(5)).toMatchObject(steps[0]);
+  motion.finish(steps[2],3);
+  motion.syncRolls(15,13);
+  expect(advance(30)).toMatchObject(steps[0]);
+  expect(done).not.toHaveBeenCalled();
+  motion.syncRolls(15);
+  expect(advance(30)).toMatchObject(steps[2]);
+  expect(done).toHaveBeenCalledOnce();
+});

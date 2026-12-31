@@ -15,7 +15,7 @@ import type { Projection } from "../utils/push-preview";
  * Extrait de `play/[id]/page.tsx` dans le cadre du refactor S26.0v.
  */
 
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import type { RouteMotion } from "../utils/route-motion";
 import { getSkillDescription } from "../../../me/teams/skills-data";
 import { useSkillsCacheReady } from "../../../me/teams/use-skills-cache";
@@ -89,6 +89,7 @@ export function BoardSection({
   onCellSizeChange,
 }: BoardSectionProps) {
   useSkillsCacheReady("fr", state.ruleset);
+  const [simple,setSimple] = useState(false);
   const moving = useSyncExternalStore(motion?.subscribe ?? idle, motion?.getSnapshot ?? noPosition, noPosition);
   state = motion?.board() ?? state;
   const lite = <LitePitch passInfo={passInfo} preview={preview} tactics={tactics} moving={moving} path={path} state={state} portraits={portraits}
@@ -97,7 +98,11 @@ export function BoardSection({
     cell={onCellClick} player={onPlayerClick}/>;
   if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("terrain")==="simple") return lite;
   return (
-    <PitchBoundary fallback={lite}>
+    <div className="w-full min-w-0">
+    <button type="button" className="mb-1 min-h-11 rounded-lg bg-slate-900 px-3 text-sm font-bold text-white" onClick={()=>setSimple(!simple)}>
+      {simple ? "Afficher les figurines" : "Terrain simplifié"}
+    </button>
+    {simple ? lite : <PitchBoundary fallback={lite}>
     <div
       className="flex flex-col lg:flex-row items-start gap-6 mb-6"
     >
@@ -141,6 +146,7 @@ export function BoardSection({
       </div>
       {/* PlayerDetails is now integrated in GameBoardWithDugouts */}
     </div>
-    </PitchBoundary>
+    </PitchBoundary>}
+    </div>
   );
 }

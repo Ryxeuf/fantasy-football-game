@@ -37,6 +37,7 @@ vi.mock("../../../lib/api-client", () => ({
       : undefined,
     steps: ["first", "last"].map((id) => ({
       id, title: id, actor: "Coach", skin: "nuffle", result: "OK",
+      commandRevision: id === "first" ? 11 : 12,
       movementRevision: id === "first" ? 11 : 12,
       block: true, dice: [{ value: 3, sides: 6 }],
     })),
@@ -125,5 +126,21 @@ it("offers the missed actions once when returning to an async turn", async () =>
   } finally {
     localStorage.removeItem(key);
     localStorage.removeItem(key + ":visible");
+  }
+});
+
+it("saute uniquement les révisions acquittées quand le curseur a disparu", async () => {
+  const key = "arena-rolls:compact:A";
+  localStorage.setItem(key, "ancien-id");
+  localStorage.setItem(key + ":ack", "11");
+  localStorage.setItem(key + ":visible", "12");
+  try {
+    const view = render(<RollTheatre matchId="compact" side="A" state={{commandRevision:12} as unknown as ExtendedGameState}/>);
+    const ui = within(view.container);
+    expect(await ui.findByRole("dialog",{name:"last"})).toBeTruthy();
+    expect(ui.queryByRole("dialog",{name:"first"})).toBeNull();
+    view.unmount();
+  } finally {
+    for(const suffix of ["",":ack",":visible"]) localStorage.removeItem(key+suffix);
   }
 });
