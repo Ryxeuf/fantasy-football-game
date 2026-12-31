@@ -39,7 +39,7 @@ export interface TeamSpriteManifest {
 }
 
 /**
- * Roster slug → sprite manifest. Thirteen roster packs ship layered atlases.
+ * Roster slug → sprite manifest. Sixteen roster packs ship layered atlases.
  *
  * Exported as a mutable record to allow the renderer (or tests) to register
  * manifests dynamically, e.g. for storybook fixtures or A/B experiments.
@@ -49,7 +49,7 @@ export interface TabletopMiniatureRole {
   readonly label: string;
   readonly aliases: readonly string[];
 }
-export const TABLETOP_MINIATURE_ROSTERS = ["human", "skaven", "goblin", "orc", "dwarf", "lizardmen", "undead", "wood_elf", "dark_elf", "chaos_chosen", "amazon", "necromantic_horror", "halfling"] as const;
+export const TABLETOP_MINIATURE_ROSTERS = ["human", "skaven", "goblin", "orc", "dwarf", "lizardmen", "undead", "wood_elf", "dark_elf", "chaos_chosen", "amazon", "necromantic_horror", "halfling", "tomb_kings", "vampire", "nurgle"] as const;
 type TabletopRoster = typeof TABLETOP_MINIATURE_ROSTERS[number];
 
 /** Ordered to match the horizontal 160px sprite atlas for each roster. */
@@ -146,6 +146,25 @@ const TABLETOP_ROLES: Record<TabletopRoster, readonly TabletopMiniatureRole[]> =
     { frame: "hefty", label: "Balaise Halfling", aliases: ["halfling_hefty", "halfling_balaise_halfling", "Halfling Hefty", "Balaise Halfling"] },
     { frame: "catcher", label: "Receveur Halfling", aliases: ["halfling_catcher", "halfling_receveur_halfling", "Halfling Catcher", "Receveur Halfling"] },
     { frame: "treeman", label: "Homme-Arbre de l'Altern", aliases: ["halfling_altern_forest_treeman", "halfling_homme_arbre_de_l_altern", "Altern Forest Treeman", "Homme-Arbre de l'Altern"] },
+  ],
+  tomb_kings: [
+    { frame: "skeleton", label: "Trois-quart Squelette", aliases: ["tomb_kings_skeleton", "tomb_kings_trois_quart_squelette", "Squelette", "Skeleton", "Trois-quart Squelette"] },
+    { frame: "tomb_guardian", label: "Gardien des Tombes", aliases: ["tomb_kings_tomb_guardian", "tomb_kings_gardien_des_tombes", "Tomb Guardian", "Gardien des Tombes"] },
+    { frame: "thrower", label: "Lanceur des Rois des Tombes", aliases: ["tomb_kings_thrower", "tomb_kings_lanceur_des_rois_des_tombes", "Lanceur", "Thrower", "Lanceur des Rois des Tombes"] },
+    { frame: "blitzer", label: "Blitzer des Rois des Tombes", aliases: ["tomb_kings_blitzer", "tomb_kings_blitzer_des_rois_des_tombes", "Blitzer", "Blitzer des Rois des Tombes"] },
+  ],
+  vampire: [
+    { frame: "thrall", label: "Trois-quart Sbire", aliases: ["vampire_thrall", "vampire_trois_quart_sbire", "Thrall", "Trois-quart Sbire"] },
+    { frame: "runner", label: "Coureur Vampire", aliases: ["vampire_coureur_vampire", "Vampire Runner", "Coureur Vampire"] },
+    { frame: "blitzer", label: "Blitzer Vampire", aliases: ["vampire_vampire", "vampire_blitzer_vampire", "Vampire", "Vampire Blitzer", "Blitzer Vampire"] },
+    { frame: "thrower", label: "Lanceur Vampire", aliases: ["vampire_lanceur_vampire", "Vampire Thrower", "Lanceur Vampire"] },
+    { frame: "vargheist", label: "Vargheist", aliases: ["vampire_vargheist", "Vargheist"] },
+  ],
+  nurgle: [
+    { frame: "rotter", label: "Trois-Quart Putrescent", aliases: ["nurgle_rotter_lineman", "nurgle_trois_quart_putrescent", "Rotter Linemen", "Rotter Lineman", "Trois-Quart Putrescent"] },
+    { frame: "bloater", label: "Boursoufflé", aliases: ["nurgle_bloater", "nurgle_boursouffle", "Bloater", "Boursoufflé"] },
+    { frame: "pestigor", label: "Pestigor", aliases: ["nurgle_pestigor", "Pestigor"] },
+    { frame: "rotspawn", label: "Rejeton Putride", aliases: ["nurgle_rotspawn", "nurgle_rejeton_putride", "Rotspawn", "Rejeton Putride"] },
   ],
 };
 
