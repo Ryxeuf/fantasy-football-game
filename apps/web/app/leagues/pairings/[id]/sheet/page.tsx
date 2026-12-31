@@ -1,5 +1,6 @@
 "use client";
 
+import LiveClock from "./LiveClock";
 import LiveLineup from "./LiveLineup";
 import { useFeatureFlagOrOff } from "../../../../hooks/useFeatureFlag";
 import { MATCH_SHEET_LIVE_FLAG } from "../../../../lib/featureFlagKeys";
@@ -479,6 +480,10 @@ export default function MatchSheetPage() {
   const [kickoffEvent, setKickoffEvent] = useState("");
   const [eventHalf, setEventHalf] = useState<1 | 2>(1);
   const [eventTurn, setEventTurn] = useState<string>("");
+  const [liveLimit,setLiveLimit] = useState(8);
+  const syncTurn = useCallback((half:1|2,turn:number,limit:number)=>{
+    setEventHalf(half); setEventTurn(String(turn)); setLiveLimit(limit);
+  },[]);
   const eventAttempt = useRef<{ payload: string; id: string } | null>(null);
   const [possibleDuplicate, setPossibleDuplicate] = useState<{ id: string; payload: string } | null>(null);
 
@@ -1096,6 +1101,7 @@ export default function MatchSheetPage() {
           </button>)}
         </div>}
       </div>}
+      {live && canEdit && <LiveClock key={pairingId} pairingId={pairingId} names={{home:home?.name??"Domicile",away:away?.name??"Extérieur"}} onTurn={syncTurn}/>}
       <div className="flex flex-wrap items-start justify-between gap-2">
         {/* Retour vers la page de la ligue */}
         {data.leagueId ? (
@@ -1567,7 +1573,7 @@ export default function MatchSheetPage() {
                         className="mt-1 block w-full rounded border px-2 py-2 text-sm"
                       >
                         <option value="">—</option>
-                        {Array.from({ length: 8 }, (_, i) => i + 1).map((t) => (
+                        {Array.from({ length: live ? liveLimit : 8 }, (_, i) => i + 1).map((t) => (
                           <option key={t} value={t}>
                             Tour {t}
                           </option>
