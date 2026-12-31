@@ -1,3 +1,10 @@
+## [1.289.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.288.0...v1.289.0) (2026-12-31)
+
+
+### ✨ Features
+
+* add Chaos Dwarf, Imperial Nobility and Bretonnian miniature packs ([#1188](https://github.com/Ryxeuf/fantasy-football-game/issues/1188)) ([701e55c](https://github.com/Ryxeuf/fantasy-football-game/commit/701e55ca7e0c8d0e7beff9778e33670cba031ffa))
+
 ## [1.288.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.287.0...v1.288.0) (2026-12-31)
 
 
