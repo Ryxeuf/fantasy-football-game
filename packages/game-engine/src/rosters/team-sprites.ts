@@ -39,7 +39,7 @@ export interface TeamSpriteManifest {
 }
 
 /**
- * Roster slug → sprite manifest. Sixteen roster packs ship layered atlases.
+ * Roster slug → sprite manifest. Nineteen roster packs ship layered atlases.
  *
  * Exported as a mutable record to allow the renderer (or tests) to register
  * manifests dynamically, e.g. for storybook fixtures or A/B experiments.
@@ -49,7 +49,7 @@ export interface TabletopMiniatureRole {
   readonly label: string;
   readonly aliases: readonly string[];
 }
-export const TABLETOP_MINIATURE_ROSTERS = ["human", "skaven", "goblin", "orc", "dwarf", "lizardmen", "undead", "wood_elf", "dark_elf", "chaos_chosen", "amazon", "necromantic_horror", "halfling", "tomb_kings", "vampire", "nurgle"] as const;
+export const TABLETOP_MINIATURE_ROSTERS = ["human", "skaven", "goblin", "orc", "dwarf", "lizardmen", "undead", "wood_elf", "dark_elf", "chaos_chosen", "amazon", "necromantic_horror", "halfling", "tomb_kings", "vampire", "nurgle", "black_orc", "high_elf", "ogre"] as const;
 type TabletopRoster = typeof TABLETOP_MINIATURE_ROSTERS[number];
 
 /** Ordered to match the horizontal 160px sprite atlas for each roster. */
@@ -165,6 +165,22 @@ const TABLETOP_ROLES: Record<TabletopRoster, readonly TabletopMiniatureRole[]> =
     { frame: "bloater", label: "Boursoufflé", aliases: ["nurgle_bloater", "nurgle_boursouffle", "Bloater", "Boursoufflé"] },
     { frame: "pestigor", label: "Pestigor", aliases: ["nurgle_pestigor", "Pestigor"] },
     { frame: "rotspawn", label: "Rejeton Putride", aliases: ["nurgle_rotspawn", "nurgle_rejeton_putride", "Rotspawn", "Rejeton Putride"] },
+  ],
+  black_orc: [
+    { frame: "goblin_bruiser", label: "Malabar Gobelin", aliases: ["black_orc_goblin_bruiser_lineman", "black_orc_malabar_gobelin", "Goblin Bruiser Linemen", "Goblin Bruiser Lineman", "Malabar Gobelin"] },
+    { frame: "black_orc", label: "Orque Noir", aliases: ["black_orc_black_orc", "black_orc_orque_noir", "Black Orc", "Orque Noir"] },
+    { frame: "trained_troll", label: "Troll entraîné", aliases: ["black_orc_trained_troll", "black_orc_troll_entraine", "Trained Troll", "Troll entrainé", "Troll entraîné"] },
+  ],
+  high_elf: [
+    { frame: "lineman", label: "Trois-quart Haut Elfe", aliases: ["high_elf_lineman", "high_elf_trois_quart_haut_elfe", "High Elf Lineman", "Trois-quart Haut Elfe"] },
+    { frame: "thrower", label: "Guerrier Phoenix", aliases: ["high_elf_thrower", "high_elf_lanceur_haut_elfe", "High Elf Thrower", "Guerrier Phoenix", "Lanceur Haut Elfe"] },
+    { frame: "catcher", label: "Prince Dragon", aliases: ["high_elf_catcher", "high_elf_receveur_haut_elfe", "High Elf Catcher", "Prince Dragon", "Receveur Haut Elfe"] },
+    { frame: "blitzer", label: "Lion Blanc", aliases: ["high_elf_blitzer", "high_elf_blitzer_haut_elfe", "High Elf Blitzer", "Lion Blanc", "Blitzer Haut Elfe"] },
+  ],
+  ogre: [
+    { frame: "gnoblar", label: "Trois-Quart Gnoblar", aliases: ["ogre_gnoblar_lineman", "ogre_trois_quart_gnoblar", "Gnoblar Linemen", "Gnoblar Lineman", "Trois-Quart Gnoblar"] },
+    { frame: "blocker", label: "Bloqueur Ogre", aliases: ["ogre_blocker", "ogre_bloqueur_ogre", "Ogre Blocker", "Bloqueur Ogre"] },
+    { frame: "runt_punter", label: "Botte-nabots Ogre", aliases: ["ogre_runt_punter", "ogre_botte_nabots_ogre", "Ogre Runt Punter", "Botte-nabots Ogre"] },
   ],
 };
 
