@@ -73,7 +73,7 @@ export function LitePitch({
   const legal = new Set(targets.map(key));
   return (
     <section
-      className="min-w-0 w-full rounded-xl bg-slate-950 p-2 text-white"
+      className="mx-auto max-w-2xl min-w-0 w-full rounded-xl bg-slate-950 p-2 text-white"
       aria-label="Terrain simplifié"
       data-testid="lite-pitch"
     >

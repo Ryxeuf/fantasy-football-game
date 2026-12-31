@@ -23,6 +23,7 @@ export function routeMotion(
     ball: undefined,
     players: before.players.map(p => p.id === id ? { ...p, hasBall: true } : p),
   } : undefined;
+  const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const path = [origin, ...steps];
   const risk = steps.findIndex((step) => step.rolls?.length);
   let goal = risk < 0 ? steps.length : risk + 1;
@@ -89,14 +90,14 @@ export function routeMotion(
       b = path[index + 1];
     const duration =
       (back ? 100 : 185) * (a.x !== b.x && a.y !== b.y ? 1.22 : 1);
-    progress = back
+    progress = reduced ? goal : back
       ? Math.max(goal, progress - dt / duration)
       : Math.min(goal, progress + dt / duration);
     // Land exactly on a vertex despite floating-point accumulation.
     if (Math.abs(progress - Math.round(progress)) < 1e-9)
       progress = Math.round(progress);
     const i = Math.floor(progress);
-    if (!back && i > index) footfall?.();
+    if (!reduced && !back && i > index) footfall?.();
     const from = path[i],
       to = path[i + 1] ?? from;
     const t = progress - i;

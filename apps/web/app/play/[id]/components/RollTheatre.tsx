@@ -97,17 +97,17 @@ export function Scene({
       ref={dialog}
       onCancel={(e) => { e.preventDefault(); exitReplay?.(); }}
       aria-label={step.title}
-      className="m-auto w-[min(92vw,26rem)] overflow-auto rounded-3xl border border-amber-400/50 bg-slate-950 p-0 text-center text-white shadow-2xl backdrop:bg-slate-950/75"
+      className="m-auto max-h-[90dvh] w-[min(96vw,26rem)] overflow-auto overscroll-contain rounded-3xl border border-amber-400/50 bg-slate-950 p-0 text-center text-white shadow-2xl backdrop:bg-slate-950/75"
     >
       <style>{`@keyframes arena-tumble{0%{transform:translate(-45px,-24px) rotate(-330deg) scale(.6)}65%{transform:translate(6px,7px) rotate(25deg)}85%{transform:translateY(-5px) rotate(-8deg)}100%{transform:none}}@media(prefers-reduced-motion:no-preference){.arena-die{animation:arena-tumble .82s ease-out both}}`}</style>
-      <div className="bg-gradient-to-b from-emerald-900 to-slate-950 p-6">
+      <div className="bg-gradient-to-b from-emerald-900 to-slate-950 p-3 sm:p-6">
         <div className="text-xs font-bold uppercase tracking-widest text-amber-300">
           {exitReplay ? "Relecture" : "Journal"} · {index + 1} / {total}
         </div>
         {highlights}
         <h2 className="mt-4 font-heading text-2xl font-bold">{step.title}</h2>
         <p className="break-words text-sm text-emerald-100">{step.actor}</p>
-        <div className="flex flex-wrap justify-center gap-5 py-7">
+        <div className="flex flex-wrap justify-center gap-2 py-4 sm:gap-5 sm:py-7">
           {!step.dice.length && !step.playerIds?.length && (step.title === "Météo" || step.title === "Coup d’envoi") && (
             <p className="text-sm text-slate-300">Seul le total a été conservé dans cette partie.</p>
           )}
@@ -123,9 +123,9 @@ export function Scene({
           ) : null}
           {step.dice.map(({ value, sides }, i) => {
             const content = (
-              <span className="arena-die block">
-                <TimelineDie step={step} index={i} tick={frame} settled={settled} size={74} />
-                <span className="mt-2 block text-xs text-slate-300">
+              <span className="arena-die block [&>img]:max-w-full">
+                <TimelineDie step={step} index={i} tick={frame} settled={settled} size={step.dice.length === 3 ? 66 : 74} />
+                <span className="mt-2 block text-sm font-bold text-slate-200">
                   {face ? choosing ? "Dé " + (i+1) : "Blocage" : sides === 8 && step.title === "Déviation" ? "D8 · direction" : "D" + sides}
                 </span>
               </span>
@@ -134,7 +134,7 @@ export function Scene({
               <button key={i} type="button" disabled={!settled || busy}
                 aria-describedby={settled && choiceState?.pendingBlock ? descriptionId+i : undefined}
                 aria-label={settled ? "Choisir le dé " + (i + 1) + " · " + blockResultNameFr(BLOCK_DIE_FACES[value - 1]) : "Dé en mouvement"}
-                className="rounded-xl p-1 enabled:ring-2 enabled:ring-amber-400 enabled:hover:bg-amber-800"
+                className="rounded-xl p-1 enabled:ring-2 enabled:ring-amber-400 enabled:hover:bg-amber-800 focus-visible:outline focus-visible:outline-4 focus-visible:outline-white"
                 onClick={() => { choices[i]?.(); next(); }}>
                 {content}
               </button>
@@ -211,6 +211,7 @@ export function RollTheatre({
 }) {
   const [steps, setSteps] = useState<Step[]>([]);
   const [replay, setReplay] = useState<number | null>(null);
+  const acknowledged = useRef(0);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loadedRevision, setLoadedRevision] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
@@ -235,7 +236,10 @@ export function RollTheatre({
     setReplay(null);
     setSteps([]);
     setLoadedRevision(null);
+    acknowledged.current = 0;
     try {
+      const confirmed = Number(localStorage.getItem(key + ":ack"));
+      if (Number.isSafeInteger(confirmed) && confirmed > 0) acknowledged.current = confirmed;
       setCursor(localStorage.getItem(key));
     } catch {
       setCursor(null);
@@ -289,7 +293,13 @@ export function RollTheatre({
     onPortraits,
     retry,
   ]);
-  const index = steps.findIndex((s) => s.id === cursor || (cursor && s.rollIds?.includes(cursor))) + 1;
+  // A compacted journal can lose the exact roll id. Only skip revisions
+  // explicitly acknowledged through their last scene, never merely fetched.
+  const exact = steps.findIndex((s) => s.id === cursor || (cursor && s.rollIds?.includes(cursor)));
+  let index = exact + 1;
+  if (exact < 0 && acknowledged.current > 0) {
+    while (index < steps.length && (steps[index].commandRevision ?? Infinity) <= acknowledged.current) index++;
+  }
   const step = steps[index];
   const reached = useSyncExternalStore(motion?.subscribe ?? idle, motion?.atRoll ?? ready, ready);
   useEffect(() => {
@@ -349,6 +359,10 @@ export function RollTheatre({
         setCursor(step.id);
         try {
           localStorage.setItem(key, step.id);
+          if (step.commandRevision && step.commandRevision !== steps[index+1]?.commandRevision) {
+            acknowledged.current = step.commandRevision;
+            localStorage.setItem(key + ":ack", String(step.commandRevision));
+          }
         } catch {
           /* session only */
         }
