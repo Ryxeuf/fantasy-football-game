@@ -728,7 +728,7 @@ export function executeHandoff(
 
 
 /** Conditional on the throw being attempted, before optional Pro or defensive movement. */
-export function passPreview(state: GameState, passerId: string, receiverId: string) {
+export function passPreview(state: GameState, passerId: string, receiverId: string, handoff = false) {
   const passer = state.players.find(p => p.id === passerId);
   const target = state.players.find(p => p.id === receiverId);
   if (!passer?.hasBall || !target || target.team !== passer.team || target === passer) return;
@@ -737,6 +737,17 @@ export function passPreview(state: GameState, passerId: string, receiverId: stri
   const staged = { ...state, ball: undefined, players: state.players.map(p =>
     p.id === passer.id ? { ...p, hasBall: false } : p) };
   const probability = (threshold: number) => (7 - threshold) / 6;
+  const noHands = hasSkill(target, 'no-hands');
+  const catchTarget = catchThreshold(target, calculateCatchModifiers(staged, target));
+  const retry = catchRetry(target, state.ruleset);
+  const p = probability(catchTarget);
+  const caught = noHands ? 0 : retry ? p + (1 - p) * p : p;
+  if (handoff) {
+    if (!isAdjacent(passer.pos, target.pos)) return;
+    return { handoff, passer, target, range, threats: [], cloud: false, interception: 0,
+      throwTarget: null, pass: false, accurate: 1, safe: false, scatter: false,
+      noHands, catchTarget, retry, reception: caught, complete: caught, turnover: 1 - caught };
+  }
   const cloud = (range === 'long' || range === 'bomb') &&
     (hasSkill(passer, 'cloud-burster') || hasSkill(passer, 'cloud_burster'));
   const threats = findInterceptors(staged, passer.pos, target.pos, passer.team).map(player => {
@@ -751,14 +762,10 @@ export function passPreview(state: GameState, passerId: string, receiverId: stri
   const accurate = probability(throwTarget) * (1 + (pass ? (throwTarget - 2) / 6 : 0));
   const safe = hasSkill(passer, 'safe-pass') || hasSkill(passer, 'safe_pass');
   const scatter = hasSkill(passer, 'hail-mary-pass') || hasSkill(passer, 'hail_mary_pass');
-  const noHands = hasSkill(target, 'no-hands');
-  const catchTarget = catchThreshold(target, calculateCatchModifiers(staged, target));
-  const retry = catchRetry(target, state.ruleset);
-  const p = probability(catchTarget);
-  const reception = scatter || noHands ? 0 : retry ? p + (1 - p) * p : p;
+  const reception = scatter ? 0 : caught;
   const complete = clear * accurate * reception;
   const turnover = (1 - clear) + clear * ((safe ? 0 : 1 - accurate) +
     (scatter ? 0 : accurate * (1 - reception)));
-  return { passer, target, range, threats, cloud, interception: 1 - clear, throwTarget,
+  return { handoff, passer, target, range, threats, cloud, interception: 1 - clear, throwTarget,
     pass, accurate, safe, scatter, noHands, catchTarget, retry, reception, complete, turnover };
 }

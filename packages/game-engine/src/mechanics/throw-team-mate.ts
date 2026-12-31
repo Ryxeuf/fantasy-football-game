@@ -101,9 +101,13 @@ function calculateThrowModifiers(
 /**
  * Effectue un jet de lancer (PA du lanceur)
  */
+function throwThreshold(thrower: Player, modifiers: number) {
+  return Math.max(2, Math.min(6, thrower.pa - modifiers));
+}
+
 function performThrowRoll(thrower: Player, rng: RNG, modifiers: number): DiceResult & { naturalRoll: number } {
   const diceRoll = rng.rollDie ? rollDie(rng, 6, 'throw-team-mate', thrower.id) : rollD6(rng);
-  const targetNumber = Math.max(2, Math.min(6, thrower.pa - modifiers));
+  const targetNumber = throwThreshold(thrower, modifiers);
   const success = diceRoll >= targetNumber && diceRoll !== 1; // Natural 1 is always a fumble
 
   return {
@@ -120,14 +124,7 @@ function performThrowRoll(thrower: Player, rng: RNG, modifiers: number): DiceRes
 /**
  * Effectue un jet d'atterrissage (AG du joueur lancé)
  */
-function performLandingRoll(
-  state: GameState,
-  player: Player,
-  landingPos: Position,
-  rng: RNG,
-): DiceResult {
-  const diceRoll = rng.rollDie ? rollDie(rng, 6, 'landing', player.id) : rollD6(rng);
-
+function landingCheck(state: GameState, player: Player, landingPos: Position) {
   // Modificateurs d'atterrissage
   let modifiers = 0;
 
@@ -141,6 +138,18 @@ function performLandingRoll(
   }
 
   const targetNumber = Math.max(2, Math.min(6, player.ag - modifiers));
+  return { targetNumber, modifiers };
+}
+
+function performLandingRoll(
+  state: GameState,
+  player: Player,
+  landingPos: Position,
+  rng: RNG,
+): DiceResult {
+  const diceRoll = rng.rollDie ? rollDie(rng, 6, 'landing', player.id) : rollD6(rng);
+
+  const { targetNumber, modifiers } = landingCheck(state, player, landingPos);
   const success = diceRoll >= targetNumber;
 
   return {
@@ -405,3 +414,45 @@ function handleCrashLanding(state: GameState, playerId: string, rng: RNG): GameS
   return checkTouchdowns(newState);
 }
 
+
+/** Conditional on reaching the throw roll. Never draw from the match RNG. */
+export function throwPreview(state: GameState, move: {playerId:string; thrownPlayerId:string; targetPos:Position}) {
+  const thrower = state.players.find(p => p.id === move.playerId);
+  const thrown = state.players.find(p => p.id === move.thrownPlayerId);
+  const target = move.targetPos;
+  if (!thrower || !thrown || !canThrowTeamMate(state, thrower, thrown) ||
+      !inBounds(state, target) || !getThrowRange(thrower.pos, target)) return;
+  const threshold = throwThreshold(thrower, calculateThrowModifiers(state, thrower, thrown, target));
+  const accurate = (7 - threshold) / 6;
+  const inaccurate = (threshold - 2) / 6;
+  const cells = new Map<string, {pos:Position; chance:number}>();
+  function scatter(pos: Position, depth:number, chance:number) {
+    if (!chance) return;
+    if (!depth) {
+      const key = pos.x + ',' + pos.y;
+      const cell = cells.get(key) ?? {pos, chance:0};
+      cell.chance += chance;
+      cells.set(key,cell);
+      return;
+    }
+    for (let x=-1;x<=1;x++) for(let y=-1;y<=1;y++) {
+      if(x || y) scatter({x:pos.x+x,y:pos.y+y},depth-1,chance/8);
+    }
+  }
+  scatter(target,1,accurate);
+  scatter(target,3,inaccurate);
+  let crowd=0, collision=0, upright=0, fall=0, touchdown=0;
+  const landings=[];
+  for(const {pos,chance} of cells.values()) {
+    if(!inBounds(state,pos)){ crowd+=chance; continue; }
+    const occupant=state.players.find(p=>p.id!==thrown.id && samePos(p.pos,pos));
+    const roll=occupant ? null : landingCheck(state, thrown, pos).targetNumber;
+    const success=roll ? (7-roll)/6 : 0;
+    if(occupant) collision+=chance;
+    else fall+=chance*(1-success);
+    upright+=chance*success;
+    if(thrown.hasBall && isInOpponentEndzone(state,{...thrown,pos})) touchdown+=chance*success;
+    landings.push({pos,chance,roll,occupant:occupant?.name});
+  }
+  return {thrower,thrown,target,threshold,accurate,inaccurate,fumble:1/6,crowd,collision,upright,fall,touchdown,landings};
+}

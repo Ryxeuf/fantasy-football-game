@@ -198,7 +198,7 @@ export {
 } from './mechanics/passing';
 
 // Export du Lancer de Coéquipier (Throw Team-Mate)
-export { canThrowTeamMate, getThrowRange, executeThrowTeamMate } from './mechanics/throw-team-mate';
+export { canThrowTeamMate, getThrowRange, throwPreview, executeThrowTeamMate } from './mechanics/throw-team-mate';
 
 // Export de Frenzy (Frénésie)
 export { hasFrenzy } from './mechanics/frenzy';

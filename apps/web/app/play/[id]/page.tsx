@@ -1,7 +1,8 @@
 "use client";
 import { PushInset } from "./components/PushMarks";
 import { PassPreview } from "./components/PassPreview";
-import { passPreview } from "@bb/game-engine";
+import { ThrowPreview } from "./components/ThrowPreview";
+import { passPreview, throwPreview } from "@bb/game-engine";
 import { projectPush } from "./utils/push-preview";
 import { blockForecast } from "./utils/block-preview";
 import { blockConsequence } from "./utils/block-consequence";
@@ -361,15 +362,27 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
   };
 
   // Modifier onCellClick pour ignorer si dragging (déjà géré par drop)
-  type PassMove = Extract<Move, { type: "PASS" }>;
+  type ThrowMove = Extract<Move, { type: "THROW_TEAM_MATE" }>;
+  const [throwIntent,setThrowIntent] = useState<{move:ThrowMove;rev:number}>();
+  const throwInfo = state && throwIntent && isMyTurn && !moveSubmitting &&
+    currentAction === "THROW_TEAM_MATE" && throwTeamMateThrownId === throwIntent.move.thrownPlayerId &&
+    state.selectedPlayerId === throwIntent.move.playerId && revision(state) === throwIntent.rev &&
+    legal.some(m => m.type === "THROW_TEAM_MATE" && m.playerId === throwIntent.move.playerId &&
+      m.thrownPlayerId === throwIntent.move.thrownPlayerId && m.targetPos.x === throwIntent.move.targetPos.x &&
+      m.targetPos.y === throwIntent.move.targetPos.y)
+    ? throwPreview(state, throwIntent.move) : undefined;
+  useEffect(() => {
+    if (throwIntent && !throwInfo) setThrowIntent(undefined);
+  }, [throwIntent,throwInfo]);
+  type PassMove = Extract<Move, { type: "PASS" | "HANDOFF" }>;
   const [passIntent, setPassIntent] = useState<{move:PassMove; rev:number}>();
   function previewPass(move:PassMove) {
     if (state && !moveSubmitting && isMyTurn) setPassIntent({move, rev:revision(state)});
   }
   const passInfo = state && passIntent && isMyTurn && !moveSubmitting &&
     revision(state) === passIntent.rev && state.selectedPlayerId === passIntent.move.playerId &&
-    legal.some(m => m.type === "PASS" && m.playerId === passIntent.move.playerId && m.targetId === passIntent.move.targetId)
-    ? passPreview(state,passIntent.move.playerId,passIntent.move.targetId) : undefined;
+    legal.some(m => m.type === passIntent.move.type && m.playerId === passIntent.move.playerId && m.targetId === passIntent.move.targetId)
+    ? passPreview(state,passIntent.move.playerId,passIntent.move.targetId,passIntent.move.type === "HANDOFF") : undefined;
   useEffect(() => {
     if (passIntent && !passInfo) setPassIntent(undefined);
   }, [passIntent,passInfo]);
@@ -444,7 +457,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
          currentAction === "HANDOFF" || currentAction === "FOUL")) {
       const command = legal.find(m => "playerId" in m && "targetId" in m &&
         m.type === currentAction && m.playerId === state.selectedPlayerId && m.targetId === player.id);
-      if (command?.type === "PASS" && plan.showBlockPreview) return previewPass(command);
+      if ((command?.type === "PASS" || command?.type === "HANDOFF") && plan.showBlockPreview) return previewPass(command);
       if (command && command.type !== "PLACE") {
         applyOrSubmitMove({ move: command, isActiveMatch, submitMove, setState, setIsMyTurn, createRNG });
       }
@@ -478,6 +491,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
       // Handle THROW_TEAM_MATE: 2-click flow (S26.0q — extracted)
       if (
         handleThrowTeamMateClick({
+          previewThrow: plan.showBlockPreview ? move => setThrowIntent({ move, rev:revision(extState) }) : undefined,
           pos,
           state: extState,
           legal,
@@ -676,6 +690,14 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
 
   return (
     <ToastProvider>
+    {throwInfo && throwIntent && !decision && <ThrowPreview info={throwInfo}
+      cancel={()=>setThrowIntent(undefined)}
+      confirm={()=>{
+        setThrowIntent(undefined);
+        applyOrSubmitMove({move:throwIntent.move,isActiveMatch,submitMove,setState,setIsMyTurn,createRNG,withDicePopup:true,setShowDicePopup});
+        setThrowTeamMateThrownId(null);
+        setCurrentAction(null);
+      }}/>}
     {passInfo && passIntent && !decision && <PassPreview state={state} info={passInfo}
       cancel={() => setPassIntent(undefined)}
       confirm={() => {
@@ -902,6 +924,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
           <div className={state.preMatch?.phase === "setup" && myTeamSide === state.preMatch.currentCoach ? "hidden lg:block" : ""}>
           <RouteControls plan={plan} />
           <BoardSection
+            throwInfo={throwInfo}
             passInfo={passInfo}
             preview={preview}
             tactics={!decision && !motion && isMyTurn && plan.showBlockPreview ? forecast ?? plan.forecast : undefined}
@@ -930,7 +953,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
                 if (player && state.preMatch.kickoffStep === "place-ball") onCellClick(player.pos);
                 return;
               }
-              if (currentAction === "PASS" || currentAction === "HANDOFF") {
+              if (currentAction === "PASS" || currentAction === "HANDOFF" || (currentAction === "THROW_TEAM_MATE" && throwTeamMateThrownId)) {
                 const target = state.players.find(p => p.id === playerId);
                 if (target) onCellClick(target.pos);
                 return;
