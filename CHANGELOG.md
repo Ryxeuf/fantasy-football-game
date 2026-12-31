@@ -1,3 +1,10 @@
+## [1.291.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.290.0...v1.291.0) (2026-12-31)
+
+
+### ✨ Features
+
+* **play:** GAME-UX-02 et ART-01 — terrain de secours, figurines et reprise des jets ([#1193](https://github.com/Ryxeuf/fantasy-football-game/issues/1193)) ([fc309d7](https://github.com/Ryxeuf/fantasy-football-game/commit/fc309d7d7ad774772ffbedfbbb8018c96d6e9b4f))
+
 ## [1.290.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.289.0...v1.290.0) (2026-12-31)
 
 
