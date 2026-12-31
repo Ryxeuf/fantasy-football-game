@@ -68,3 +68,20 @@ it("lit les anciennes fiches sans modifier la sauvegarde et identifie les choix 
     /Stabilité/,
   );
 });
+
+it("bascule sur les deux fosses sans recharger après perte du contexte GPU", () => {
+  const state = normalizeState(setup());
+  state.players[0].state = "stunned";
+  state.players[0].stunned = false;
+  const view = render(<PitchBoundary fallback={<LitePitch state={state} selected={null} targets={[]} cell={vi.fn()} player={vi.fn()}/>}>
+    <canvas data-testid="gpu"/>
+  </PitchBoundary>);
+  const ui = within(view.container);
+  fireEvent(ui.getByTestId("gpu"),new Event("webglcontextlost"));
+  expect(ui.getByRole("status").textContent).toMatch(/simplifié/);
+  expect(ui.getByText(/^Fosse A/)).toBeTruthy();
+  expect(ui.getByText(/^Fosse B/)).toBeTruthy();
+  expect(ui.getByLabelText(/Grim Ironjaw · Sonné/).textContent).toContain("Zz");
+  fireEvent.click(ui.getByText("Réessayer"));
+  expect(ui.getByTestId("gpu")).toBeTruthy();
+});

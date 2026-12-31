@@ -2,8 +2,8 @@
 import * as React from "react";
 import { Stage, Container, Graphics, Text, Sprite } from "@pixi/react";
 import type { Graphics as PixiGraphics } from "@pixi/graphics";
-import { canPlayerContinueMoving, isTabletopMiniatureRoster, resolveTabletopMiniatureFrame } from "@bb/game-engine";
-import type { GameState, Position, Player, TackleZoneHeatmap, ReachableCell, PassRangeBand } from "@bb/game-engine";
+import { isTabletopMiniatureRoster, resolveTabletopMiniatureFrame } from "@bb/game-engine";
+import type { GameState, Position, TackleZoneHeatmap, ReachableCell, PassRangeBand } from "@bb/game-engine";
 import {
   resolveTeamFillColor,
   resolveTeamOutlineColor,
@@ -21,7 +21,7 @@ import { resolveTeamSpriteManifest } from "./team-color-resolver";
 import { getTerrainSkin, type TerrainSkinId } from "./terrain-skins";
 import { isPitchTap, pitchCellAt, pitchEndzoneLabel } from "./pitch-layout";
 import { drawTabletopPitch, drawTabletopBall } from "./tabletop-pitch";
-import { getBoardCellSize, getHumanMiniatureFrame, getMiniatureNameplate, getMiniaturePose } from "./miniature-layout";
+import { getBoardCellSize, getHumanMiniatureFrame, getMiniatureNameplate } from "./miniature-layout";
 import { getBlockDisplayFace } from "./diceEffects";
 import { useDiceSkin } from "../dice/DiceSkinContext";
 import { Texture } from "@pixi/core";
@@ -33,17 +33,7 @@ import {
   isSingleD6Roll,
 } from "../dice/skins";
 
-/** Extract up to 2 initials from a player's name (e.g. "Grim Ironjaw" -> "GI") */
-function getInitials(player: Player): string {
-  if (!player.name) return String(player.number);
-  const parts = player.name.trim().split(/\s+/);
-  if (parts.length >= 2) {
-    return (parts[0][0] + parts[1][0]).toUpperCase();
-  }
-  // Single word: take first 2 letters
-  return player.name.slice(0, 2).toUpperCase();
-}
-
+import { pieceStatus } from "./piece-status";
 
 type Props = {
   replayPose?: { fall: Record<string, number>; impact?: Position; pulse: number };
@@ -369,10 +359,7 @@ export default function PixiBoard({
           {state.players?.map((player) => {
             const isSelected = player.id === selectedPlayerId;
             const isSelectedForRepositioning = player.id === selectedForRepositioning;
-            const isCurrentTeam = player.team === state.currentPlayer;
-            const done = isCurrentTeam && !!state.playerActions?.[player.id] &&
-              !canPlayerContinueMoving(state, player.id);
-            const initials = getInitials(player);
+            const { done, available, pose, mark } = pieceStatus(state, player);
             // Use animated position if available, else actual position
             const animPos = moving?.id === player.id ? moving : anim.players[player.id];
             const posX = animPos ? animPos.x : player.pos.x;
@@ -397,7 +384,6 @@ export default function PixiBoard({
             const useSpritePath = !!spriteTexture;
             const layered = !!manifest?.primaryMaskUrl;
             const nameplate = getMiniatureNameplate(player.name ?? "", cs);
-            const pose = isTabletop && useSpritePath ? getMiniaturePose(player) : "standing";
             const grounded = pose !== "standing";
             const jerseyPlayer = grounded ? { ...player, stunned: false } : player;
 
@@ -470,7 +456,7 @@ export default function PixiBoard({
                       g.drawCircle(x, y, radius);
                     }
 
-                    if (!done && isCurrentTeam && !isSelected && !isSelectedForRepositioning) {
+                    if (available && !isSelected && !isSelectedForRepositioning) {
                       g.lineStyle(Math.max(.8, cs * .035), 0xa2eaa5, .85);
                       if (useSpritePath) {
                         // Side rail stays visible above the cartouche even at fit-to-screen size.
@@ -519,24 +505,24 @@ export default function PixiBoard({
                         style={{ fill: 0xf3ecd4, fontFamily: "Arial", fontSize: Math.min(11, cs * .15), fontWeight: "bold" } as any} />
                     </> : (
                       <Text x={cs / 2} y={cs * .855} anchor={{ x: 0.5, y: 0.5 }}
-                        text={`${player.number} ${getMiniatureNameplate(player.name ?? "", Math.max(8, cs - 13))}`}
-                        style={{ fill: 0xf3ecd4, fontFamily: "Arial", fontSize: Math.max(5, Math.min(8, cs * .19)), fontWeight: "bold" } as any} />
+                        text={cs < 32 ? String(player.number) : `${player.number} ${getMiniatureNameplate(player.name ?? "", Math.max(8, cs - 13))}`}
+                        style={{ fill: 0xf3ecd4, fontFamily: "Arial", fontSize: cs < 32 ? Math.max(6, cs * .26) : Math.max(6, Math.min(8, cs * .19)), fontWeight: "bold" } as any} />
                     )}
                   </Container>
                 ) : (
                 <Text
                   x={posY * cs + cs / 2 + shakeX}
                   y={posX * cs + cs / 2 + shakeY}
-                  text={initials}
+                  text={String(player.number)}
                   anchor={{ x: 0.5, y: 0.5 }}
                   style={
                     {
                       align: "center",
-                      fill: player.stunned ? 0x333333 : 0xffffff,
+                      fill: grounded ? 0x111827 : 0xffffff,
                       fontFamily: "Arial",
                       fontSize: Math.max(9, cs * 0.32),
                       fontWeight: "bold",
-                      stroke: player.stunned ? 0xcccccc : 0x000000,
+                      stroke: grounded ? 0xcccccc : 0x000000,
                       strokeThickness: Math.max(1, cs * 0.06),
                       letterSpacing: 0,
                     } as any
@@ -553,21 +539,22 @@ export default function PixiBoard({
                     const bx = posY * cs + cs - r + shakeX;
                     const by = posX * cs + r + shakeY;
                     g.beginFill(
-                      pose === "stunned" ? 0xffc857 : player.stunned ? 0xeeeeee : 0x111111,
+                      pose === "stunned" ? 0xffc857 : grounded ? 0xeeeeee : 0x111111,
                       0.85,
                     );
-                    g.drawCircle(bx, by, r);
+                    if (player.team === "A") g.drawCircle(bx, by, r);
+                    else g.drawRoundedRect(bx-r, by-r, r*2, r*2, r*.2);
                     g.endFill();
                   }}
                 />
                 <Text
                   x={posY * cs + cs - cs * 0.2 + shakeX}
                   y={posX * cs + cs * 0.2 + shakeY}
-                  text={pose === "stunned" ? "Zz" : pose === "prone" ? "↓" : String(player.pm)}
+                  text={mark || String(player.pm)}
                   anchor={{ x: 0.5, y: 0.5 }}
                   style={
                     {
-                      fill: player.stunned ? 0x333333 : 0xffffff,
+                      fill: grounded ? 0x111827 : 0xffffff,
                       fontSize: Math.max(8, cs * 0.22),
                       fontFamily: "Arial",
                       fontWeight: "bold",

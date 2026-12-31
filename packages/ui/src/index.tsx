@@ -80,3 +80,4 @@ export {
   useDiceNotifications,
 } from "./components/DiceNotification";
 export { DiceNotificationDemo } from "./components/DiceNotificationDemo";
+export { pieceStatus, tokenColor } from "./board/piece-status";
