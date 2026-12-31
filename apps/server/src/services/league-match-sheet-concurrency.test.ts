@@ -3,6 +3,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { prisma } from "../prisma";
 import {
   addEvent,
+  sheetClock,
   getMatchSheet,
   createMatchSheet,
   invalidateMatchSheet,
@@ -154,6 +155,24 @@ describe.runIf(process.env.MATCH_SHEET_DB_TEST === "1")(
   "match sheet with a real database",
   () => {
     afterAll(() => prisma.$disconnect());
+
+    it("sérialise deux changements simultanés sans modifier les signatures", async () => {
+      vi.stubEnv("FEATURE_FLAGS_FORCE_ENABLED", "true");
+      try {
+        const { homeInput, awayInput, commishInput, pairing, sheet } = await fixture("friendly");
+        await createMatchSheet(homeInput);
+        await expect(sheetClock(pairing.id, commishInput.userId)).rejects.toMatchObject({code:"forbidden"});
+        await sheetClock(pairing.id, homeInput.userId, { action:"start", revision:0, mode:"bank", seconds:900, first:"home" });
+        const writes = await Promise.allSettled([homeInput, awayInput].map(({userId}) =>
+          sheetClock(pairing.id, userId, { action:"next", revision:1 })));
+        expect(writes.filter(w => w.status === "fulfilled")).toHaveLength(1);
+        expect((await sheetClock(pairing.id, awayInput.userId)).clock).toMatchObject({active:"away",revision:2});
+        expect((await sheet()).contentRevision).toBe(0);
+        await submitByCoach({...homeInput,contentRevision:0});
+        await submitByCoach({...awayInput,contentRevision:0});
+        await expect(sheetClock(pairing.id, homeInput.userId,{ action:"next", revision:2 })).rejects.toMatchObject({code:"invalid_status"});
+      } finally { vi.unstubAllEnvs(); }
+    });
 
     it("closes private exhibitions on the second signature without changing the roster", async () => {
       vi.stubEnv("FEATURE_FLAGS_FORCE_ENABLED", "true");

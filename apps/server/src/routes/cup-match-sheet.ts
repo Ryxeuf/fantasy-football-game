@@ -1,3 +1,4 @@
+import { clockCommand } from "../services/sheet-clock";
 /**
  * Feuille de match d'une rencontre de COUPE.
  *
@@ -19,6 +20,7 @@ import { Router } from "express";
 import { authUser } from "../middleware/authUser";
 import { validate, validateQuery } from "../middleware/validate";
 import {
+  handleSheetClock,
   handleAddMatchSheetEvent,
   handleCanInvalidate,
   handleCreateMatchSheet,
@@ -78,6 +80,8 @@ router.patch(
   validate(postMatchSchema),
   handleUpdatePostMatch,
 );
+router.get("/pairings/:pairingId/sheet/clock", authUser, handleSheetClock);
+router.post("/pairings/:pairingId/sheet/clock", authUser, validate(clockCommand), handleSheetClock);
 router.post(
   "/pairings/:pairingId/sheet/events",
   authUser,

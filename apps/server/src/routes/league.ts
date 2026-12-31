@@ -1,3 +1,5 @@
+import { clockCommand } from "../services/sheet-clock";
+import { sheetClock } from "../services/league-match-sheet";
 /**
  * L.3 — Routes API ligue (Sprint 17).
  *
@@ -2512,6 +2514,16 @@ export async function handleCanInvalidate(
   }
 }
 
+export async function handleSheetClock(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const userId = requireUserId(req, res);
+  if (!userId) return;
+  try {
+    sendSuccess(res, await sheetClock(req.params.pairingId, userId, req.method === "POST" ? req.body : undefined));
+  } catch (error) {
+    domainError(res, error);
+  }
+}
+
 /** POST /leagues/pairings/:pairingId/sheet/events */
 export async function handleAddMatchSheetEvent(
   req: AuthenticatedRequest,
@@ -3449,6 +3461,8 @@ router.patch(
   validate(hateChoicesSchema),
   handleUpdateHateChoices,
 );
+router.get("/pairings/:pairingId/sheet/clock", authUser, handleSheetClock);
+router.post("/pairings/:pairingId/sheet/clock", authUser, validate(clockCommand), handleSheetClock);
 router.post(
   "/pairings/:pairingId/sheet/events",
   authUser,
