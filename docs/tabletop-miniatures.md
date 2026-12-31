@@ -1,6 +1,6 @@
 # Figurines personnalisables du plateau
 
-Les packs humains, skavens, gobelins, orques, nains, hommes-lézards, morts ambulants, elfes sylvains, elfes noirs, élus du Chaos, amazones, horreurs nécromantiques, halflings, rois des tombes, vampires, Nurgle, orques noirs, hauts elfes et ogres utilisent une planche neutre et deux masques WebP indépendants (maillot et détails d'armure). Les illustrations sont des créations originales du projet. Les accessoires, peaux, fourrures et socles ne sont pas teintés.
+Les packs humains, skavens, gobelins, orques, nains, hommes-lézards, morts ambulants, elfes sylvains, elfes noirs, élus du Chaos, amazones, horreurs nécromantiques, halflings, rois des tombes, vampires, Nurgle, orques noirs, hauts elfes, ogres, nains du Chaos, noblesse impériale et bretonniens utilisent une planche neutre et deux masques WebP indépendants (maillot et détails d'armure). Les illustrations sont des créations originales du projet. Les accessoires, peaux, fourrures et socles ne sont pas teintés.
 
 ## Format et extension
 
@@ -36,6 +36,10 @@ Les packs humains, skavens, gobelins, orques, nains, hommes-lézards, morts ambu
 - Orques noirs : malabar gobelin, orque noir, troll entraîné (3 cellules, 480 × 160).
 - Hauts Elfes : trois-quart, guerrier Phoenix, prince Dragon, lion Blanc (4 cellules, 640 × 160).
 - Ogres : trois-quart gnoblar, bloqueur ogre, botte-nabots ogre (3 cellules, 480 × 160).
+
+- Nains du Chaos : trois-quart hobgobelin, bloqueur nain du Chaos, surineur sournois, forgeflamme, centaure taureau, minotaure (6 cellules, 960 × 160).
+- Noblesse impériale : valet impérial, garde du corps, lanceur impérial, blitzer noble, ogre (5 cellules, 800 × 160).
+- Bretonniens : écuyer, lanceur chevalier, receveur chevalier, chevalier du Graal (4 cellules, 640 × 160).
 
 La personnalisation de tous ces maillots reste réservée au flag `online_play`, côté interface et API.
 

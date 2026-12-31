@@ -372,7 +372,7 @@ describe("Regle: resolveTeamSpriteManifest (H.6 sprite sheets - sub-task 4)", ()
 
     it("returns null when the roster slug has no registered sprite", () => {
       expect(
-        resolveTeamSpriteManifest(makePlayer("A"), { teamA: "bretonnian" }),
+        resolveTeamSpriteManifest(makePlayer("A"), { teamA: "elven_union" }),
       ).toBeNull();
     });
 
@@ -423,13 +423,13 @@ describe("Regle: resolveTeamSpriteManifest (H.6 sprite sheets - sub-task 4)", ()
         expect(
           resolveTeamSpriteManifest(makePlayer("A"), {
             teamA: slugA,
-            teamB: "bretonnian",
+            teamB: "elven_union",
           }),
         ).not.toBeNull();
         expect(
           resolveTeamSpriteManifest(makePlayer("B"), {
             teamA: slugA,
-            teamB: "bretonnian",
+            teamB: "elven_union",
           }),
         ).toBeNull();
       });
@@ -450,7 +450,7 @@ describe("Regle: shouldUseTeamSprite (H.6 sprite sheets - sub-task 4)", () => {
   });
 
   it("returns false when the roster slug has no registered sprite", () => {
-    expect(shouldUseTeamSprite(makePlayer("A"), { teamA: "bretonnian" })).toBe(
+    expect(shouldUseTeamSprite(makePlayer("A"), { teamA: "elven_union" })).toBe(
       false,
     );
   });
@@ -489,17 +489,17 @@ describe("Regle: shouldUseTeamSprite (H.6 sprite sheets - sub-task 4)", () => {
     }
   });
 
-  it.each(["human", "skaven", "goblin", "orc", "dwarf", "lizardmen", "undead", "wood_elf", "dark_elf", "chaos_chosen", "amazon", "necromantic_horror", "halfling", "tomb_kings", "vampire", "nurgle", "black_orc", "high_elf", "ogre"])("keeps the %s miniature for prone or stunned players", roster => {
+  it.each(["human", "skaven", "goblin", "orc", "dwarf", "lizardmen", "undead", "wood_elf", "dark_elf", "chaos_chosen", "amazon", "necromantic_horror", "halfling", "tomb_kings", "vampire", "nurgle", "black_orc", "high_elf", "ogre", "chaos_dwarf", "imperial_nobility", "bretonnian"])("keeps the %s miniature for prone or stunned players", roster => {
     expect(shouldUseTeamSprite(makePlayer("A", true), { teamA: roster })).toBe(true);
     expect(resolveTeamSpriteManifest(makePlayer("A", true), { teamA: roster })?.atlasUrl).toContain(roster + "-base");
   });
 
-  it("uses all nineteen registered atlases and preserves other roster fallbacks", () => {
+  it("uses all twenty-two registered atlases and preserves other roster fallbacks", () => {
     for (const slug of Object.keys(ROSTER_COLORS)) {
       expect(
         shouldUseTeamSprite(makePlayer("A"), { teamA: slug }),
         `unexpected sprite path for "${slug}"`,
-      ).toBe(["human", "skaven", "goblin", "orc", "dwarf", "lizardmen", "undead", "wood_elf", "dark_elf", "chaos_chosen", "amazon", "necromantic_horror", "halfling", "tomb_kings", "vampire", "nurgle", "black_orc", "high_elf", "ogre"].includes(slug));
+      ).toBe(["human", "skaven", "goblin", "orc", "dwarf", "lizardmen", "undead", "wood_elf", "dark_elf", "chaos_chosen", "amazon", "necromantic_horror", "halfling", "tomb_kings", "vampire", "nurgle", "black_orc", "high_elf", "ogre", "chaos_dwarf", "imperial_nobility", "bretonnian"].includes(slug));
     }
   });
 });

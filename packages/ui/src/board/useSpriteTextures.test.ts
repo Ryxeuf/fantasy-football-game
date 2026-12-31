@@ -38,8 +38,17 @@ describe("Regle: buildSpriteLoadPlan (H.6 sprite sheets - sub-task 5)", () => {
 
   it("returns empty plan when rosters have no registered sprites", () => {
     expect(
-      buildSpriteLoadPlan({ teamA: "norse", teamB: "bretonnian" }),
+      buildSpriteLoadPlan({ teamA: "norse", teamB: "elven_union" }),
     ).toEqual([]);
+  });
+
+  it("loads the Chaos Dwarf, Imperial Nobility and Bretonnian atlases with both masks", () => {
+    const plan = [...buildSpriteLoadPlan({ teamA: "chaos_dwarf", teamB: "imperial_nobility" }), ...buildSpriteLoadPlan({ teamA: "bretonnian", teamB: "bretonnian" })];
+    expect(plan.map(entry => entry.slug)).toEqual(["chaos_dwarf", "imperial_nobility", "bretonnian"]);
+    for (const { manifest } of plan) {
+      expect(manifest.primaryMaskUrl).toBeTruthy();
+      expect(manifest.secondaryMaskUrl).toBeTruthy();
+    }
   });
 
   it("loads the Black Orc, High Elf and Ogre atlases with both masks", () => {
@@ -107,7 +116,7 @@ describe("Regle: buildSpriteLoadPlan (H.6 sprite sheets - sub-task 5)", () => {
     const slugA = TEST_SLUGS[0];
     const manifest = registerFakeSprite(slugA);
 
-    const plan = buildSpriteLoadPlan({ teamA: slugA, teamB: "bretonnian" });
+    const plan = buildSpriteLoadPlan({ teamA: slugA, teamB: "elven_union" });
     expect(plan).toHaveLength(1);
     expect(plan[0]).toEqual({ slug: slugA, manifest });
   });
