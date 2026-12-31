@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from "vitest";
 import type { TeamSpriteManifest } from "@bb/game-engine";
-import { TEAM_SPRITE_MANIFESTS } from "@bb/game-engine";
+import { TEAM_SPRITE_MANIFESTS, TABLETOP_MINIATURE_ROSTERS } from "@bb/game-engine";
 import { buildSpriteLoadPlan } from "./useSpriteTextures";
 
 /** Registers fake sprites for the duration of a test. */
@@ -38,8 +38,16 @@ describe("Regle: buildSpriteLoadPlan (H.6 sprite sheets - sub-task 5)", () => {
 
   it("returns empty plan when rosters have no registered sprites", () => {
     expect(
-      buildSpriteLoadPlan({ teamA: "norse", teamB: "elven_union" }),
+      buildSpriteLoadPlan({ teamA: "unknown_a", teamB: "unknown_b" }),
     ).toEqual([]);
+  });
+
+  it.each(TABLETOP_MINIATURE_ROSTERS)("loads all three layers and deduplicates mirror matches for %s", slug => {
+    const plan = buildSpriteLoadPlan({ teamA: slug, teamB: slug });
+    expect(plan).toHaveLength(1);
+    expect(plan[0].slug).toBe(slug);
+    expect(plan[0].manifest.primaryMaskUrl).toContain(slug + "-primary.webp");
+    expect(plan[0].manifest.secondaryMaskUrl).toContain(slug + "-secondary.webp");
   });
 
   it("loads the Chaos Dwarf, Imperial Nobility and Bretonnian atlases with both masks", () => {
@@ -116,7 +124,7 @@ describe("Regle: buildSpriteLoadPlan (H.6 sprite sheets - sub-task 5)", () => {
     const slugA = TEST_SLUGS[0];
     const manifest = registerFakeSprite(slugA);
 
-    const plan = buildSpriteLoadPlan({ teamA: slugA, teamB: "elven_union" });
+    const plan = buildSpriteLoadPlan({ teamA: slugA, teamB: "unknown_roster" });
     expect(plan).toHaveLength(1);
     expect(plan[0]).toEqual({ slug: slugA, manifest });
   });

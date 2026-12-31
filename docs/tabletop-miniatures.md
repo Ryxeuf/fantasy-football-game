@@ -1,6 +1,6 @@
 # Figurines personnalisables du plateau
 
-Les packs humains, skavens, gobelins, orques, nains, hommes-lézards, morts ambulants, elfes sylvains, elfes noirs, élus du Chaos, amazones, horreurs nécromantiques, halflings, rois des tombes, vampires, Nurgle, orques noirs, hauts elfes, ogres, nains du Chaos, noblesse impériale et bretonniens utilisent une planche neutre et deux masques WebP indépendants (maillot et détails d'armure). Les illustrations sont des créations originales du projet. Les accessoires, peaux, fourrures et socles ne sont pas teintés.
+Les 32 équipes du compendium Saison 3 utilisent une planche neutre et deux masques WebP indépendants (maillot et détails d'armure). Les illustrations sont des créations originales du projet. Les accessoires, peaux, fourrures et socles ne sont pas teintés.
 
 ## Format et extension
 
@@ -40,6 +40,19 @@ Les packs humains, skavens, gobelins, orques, nains, hommes-lézards, morts ambu
 - Nains du Chaos : trois-quart hobgobelin, bloqueur nain du Chaos, surineur sournois, forgeflamme, centaure taureau, minotaure (6 cellules, 960 × 160).
 - Noblesse impériale : valet impérial, garde du corps, lanceur impérial, blitzer noble, ogre (5 cellules, 800 × 160).
 - Bretonniens : écuyer, lanceur chevalier, receveur chevalier, chevalier du Graal (4 cellules, 640 × 160).
+
+- Alliance du Vieux Monde : Trois-Quart Humain, Aspirant Halfling, Trois-Quart Nain, Lanceur Humain, Receveur Humain, Coureur Nain, Blitzer Humain, Tueur de Trolls Nain, Blitzer Nain, Homme-arbre, Ogre (11 cellules, 1760 × 160).
+- Bas-Fonds : Trois-quart Gobelin, Trois-quart Snotling, Skaven du Clan du Rat, Lanceur Skaven, Coureur d'égout, Blitzer Skaven, Troll, Rat-ogre (8 cellules, 1280 × 160).
+- Gnomes : Trois-quart Gnome, Gnome Illusioniste, Renard Sylvestre, Belluaire Gnome, Homme-Arbre, Gnome avec pilonneuse (S2), Lanceur de Dynamite (S2) (7 cellules, 1120 × 160).
+- Khorne : Marauder Sanglant, Rabatteur Sanglant, Khorngor, Rejeton Sanglant, Bloodletter (S2) (5 cellules, 800 × 160).
+- Nordiques : Pillard Nordique, Sanglier de Secours, Berzerker Nordique, Valkyrie, Ulfwerener, Yéti, Coureur à bâton (S2), Lanceur (S2) (8 cellules, 1280 × 160).
+- Renégats du Chaos : Trois-Quart Humain Renégat, Gobelin Renégat, Orque Renégat, Skaven Renégat, Elf noir Renégat, Lanceur Humain Renégat, Troll Renégat, Ogre Renégat, Minotaure Renégat, Rat Ogre Renégat (10 cellules, 1600 × 160).
+- Slann : Trois-quart Slann, Receveur Slann, Blitzer Slann, Kroxigor (4 cellules, 640 × 160).
+- Snotlings : Trois-quart Snotling, Échassier, R'bondisseur, Lance-champis, Chariot à Pompe, Troll entrainé (6 cellules, 960 × 160).
+- Union elfique : Trois-quart Elfe, Lanceur Elfe, Receveur Elfe, Blitzer Elfe (4 cellules, 640 × 160).
+- Gobelins de la Nuit : Trois-quart Gobelin de la Nuit, Gardien de Squigs, Chevaucheur de Squig, Dompteur de Squig, Squig des Cavernes, Troll entrainé (6 cellules, 960 × 160).
+
+Les figurines de l’Alliance du Vieux Monde réutilisent les illustrations humaines, naines et halflings existantes, dans un atlas indépendant. Les cinq postes historiques propres à la Saison 2 ont des cellules supplémentaires identifiées (S2).
 
 La personnalisation de tous ces maillots reste réservée au flag `online_play`, côté interface et API.
 
