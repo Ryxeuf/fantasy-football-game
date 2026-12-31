@@ -1,5 +1,6 @@
 "use client";
 import { TacticalMarks, type Tactics } from "./TacticalMarks";
+import { PassLine, type PassInfo } from "./PassPreview";
 import { PushMarks } from "./PushMarks";
 import type { Projection } from "../utils/push-preview";
 
@@ -48,6 +49,7 @@ const noPosition = () => undefined;
 
 interface BoardSectionProps {
   tactics?: Tactics;
+  passInfo?: PassInfo;
   preview?: Projection;
   motion?: RouteMotion;
   path?: MovementRoute["steps"];
@@ -68,6 +70,7 @@ interface BoardSectionProps {
 
 export function BoardSection({
   tactics,
+  passInfo,
   preview,
   path,
   motion,
@@ -88,7 +91,7 @@ export function BoardSection({
   useSkillsCacheReady("fr", state.ruleset);
   const moving = useSyncExternalStore(motion?.subscribe ?? idle, motion?.getSnapshot ?? noPosition, noPosition);
   state = motion?.board() ?? state;
-  const lite = <LitePitch preview={preview} tactics={tactics} moving={moving} path={path} state={state} portraits={portraits}
+  const lite = <LitePitch passInfo={passInfo} preview={preview} tactics={tactics} moving={moving} path={path} state={state} portraits={portraits}
     resolveSkill={slug => getSkillDescription(slug, "fr", state.ruleset)} selected={selectedFromReserve ?? state.selectedPlayerId ?? null}
     targets={selectedFromReserve && state.preMatch?.phase==="setup" ? state.preMatch.legalSetupPositions : [...movesForSelected,...blockTargets]}
     cell={onCellClick} player={onPlayerClick}/>;
@@ -102,7 +105,7 @@ export function BoardSection({
       <div className="w-full min-w-0 flex-1 flex justify-center">
         <GameBoardWithDugouts
           moving={moving}
-          overlay={preview || tactics || path?.length ? <svg width="100%" height="100%" viewBox={`0 0 ${state.height*10} ${state.width*10}`}>
+          overlay={passInfo || preview || tactics || path?.length ? <svg width="100%" height="100%" viewBox={`0 0 ${state.height*10} ${state.width*10}`}>
             <polyline fill="none" stroke="#fbbf24" strokeWidth="1.5" points={path?.map(p => (p.y*10+5)+","+(p.x*10+5)).join(" ")} />
             {path?.map((p,i)=><g key={i} transform={`translate(${p.y*10+5} ${p.x*10+5})`}>
               {p.rolls.length ? <rect x="-3.8" y="-3.8" width="7.6" height="7.6" rx=".8" fill="#9f1239" stroke="#fff" strokeWidth=".6"/> :
@@ -110,7 +113,7 @@ export function BoardSection({
               <text y="1.6" fontSize="4.6" textAnchor="middle" fill="white">{i+1}</text>
             </g>)}
             {tactics && <TacticalMarks info={tactics}/>}
-            {preview && <PushMarks preview={preview}/>}
+            {passInfo && <PassLine info={passInfo}/>}{preview && <PushMarks preview={preview}/>}
           </svg> : undefined}
           showDiceOverlay={false}
           state={state}

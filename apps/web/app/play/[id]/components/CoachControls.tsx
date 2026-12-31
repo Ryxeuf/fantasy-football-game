@@ -59,6 +59,7 @@ export function CoachControls({
   state,
   moves,
   select,
+  previewPass,
   planMove,
   showBlockPreview,
   play,
@@ -68,6 +69,7 @@ export function CoachControls({
   moves: Move[];
   select: (id: string) => void;
   showBlockPreview?: boolean;
+  previewPass?: (move: Extract<Move, {type:"PASS"}>) => void;
   planMove?: (to: {x:number;y:number}) => void;
   play: (move: Move) => Promise<void>;
   busy: boolean;
@@ -185,7 +187,10 @@ export function CoachControls({
             disabled={busy}
             data-testid={"action-" + m.type}
             onClick={() => {
-              if (m.type === "MOVE" && planMove) {
+              if (m.type === "PASS" && previewPass) {
+                setChoice(null);
+                previewPass(m);
+              } else if (m.type === "MOVE" && planMove) {
                 setChoice(null);
                 planMove(m.to);
               } else setChoice(m);
