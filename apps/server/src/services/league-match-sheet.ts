@@ -1,3 +1,5 @@
+import {advanceClock, ClockConflict, type ClockCommand} from "./sheet-clock";
+import type {SheetClock,SheetClockView} from "@bb/shared-types";
 /**
  * Lot G — Service de feuille de match v2.
  *
@@ -5983,4 +5985,50 @@ export async function getMatchSheet(input: {
           }),
     snapshotFreshness: await loadSnapshotFreshness(ctx, sheet),
   };
+}
+
+export async function sheetClock(pairingId: string, userId: string, command?: ClockCommand): Promise<SheetClockView> {
+  if (!(await liveFlagEnabled(LIVE_FLAG, userId))) throw new MatchSheetError("forbidden", "Mode Live désactivé");
+  const ctx = await loadPairingContext(pairingId);
+  const actor = coachSide(ctx, userId) ?? (await isCommissioner(ctx, userId) ? "commissioner" : null);
+  if (!actor) throw new MatchSheetError("forbidden", "Horloge réservée aux participants");
+  async function read() {
+    const sheet = await loadSheetOrThrow(ctx);
+    const editable = sheet.status !== "validated" && sheet.status !== "invalidated";
+    const clock = (sheet.liveClock ?? null) as SheetClock | null;
+    return { sheet, editable, clock };
+  }
+  if (!command) {
+    const { clock, editable } = await read();
+    return { clock, editable, now: Date.now() };
+  }
+  return withSheetWrite(ctx, async () => {
+    const { sheet, editable, clock } = await read();
+    if (!editable) throw new MatchSheetError("invalid_status", "Feuille clôturée");
+    let defaults;
+    if (command.action === "start") {
+      const teams = await prisma.team.findMany({
+        where: { id: { in: [ctx.homeTeamId, ctx.awayTeamId] } },
+        select: { id: true, format: true, rerolls: true },
+      }) as { id: string; format: string; rerolls: number }[];
+      const home = teams.find(t => t.id === ctx.homeTeamId);
+      const away = teams.find(t => t.id === ctx.awayTeamId);
+      defaults = {
+        limit: home?.format === "sevens" ? 6 : 8,
+        initial: {
+          home: parseFrozenTeamValues(sheet.rosterSnapshotHome)?.rerolls ?? home?.rerolls ?? 0,
+          away: parseFrozenTeamValues(sheet.rosterSnapshotAway)?.rerolls ?? away?.rerolls ?? 0,
+        },
+      };
+    }
+    const now = Date.now();
+    try {
+      const next = advanceClock(clock, command, now, actor, defaults);
+      await prisma.leagueMatchSheet.update({ where: { id: sheet.id }, data: { liveClock: next } });
+      return { clock: next, editable, now };
+    } catch (error) {
+      if (error instanceof ClockConflict) throw new MatchSheetError("sheet_conflict", error.message);
+      throw error;
+    }
+  });
 }

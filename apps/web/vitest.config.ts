@@ -6,6 +6,7 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
+      "@bb/shared-types": path.resolve(__dirname, "../../packages/shared-types/src"),
       "@bb/game-engine": path.resolve(
         __dirname,
         "../../packages/game-engine/src",

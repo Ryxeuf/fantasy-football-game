@@ -186,6 +186,7 @@ export { applyApothecaryChoice, isApothecaryAvailable } from './mechanics/apothe
 // Export des fonctions de passe et remise
 export {
   executePass,
+  passPreview,
   executeHandoff,
   getPassRange,
   getDistance,

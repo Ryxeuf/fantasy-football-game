@@ -1,3 +1,10 @@
+## [1.288.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.287.0...v1.288.0) (2026-12-31)
+
+
+### ✨ Features
+
+* **fdm:** FDM-05a et FDM-05b — horloges, tours et relances en Live ([#1190](https://github.com/Ryxeuf/fantasy-football-game/issues/1190)) ([47587f3](https://github.com/Ryxeuf/fantasy-football-game/commit/47587f311b01504c2c7ff9b536d1738a13a27a72))
+
 ## [1.287.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.286.0...v1.287.0) (2026-12-31)
 
 

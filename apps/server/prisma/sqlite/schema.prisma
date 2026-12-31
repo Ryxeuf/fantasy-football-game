@@ -1604,6 +1604,7 @@ model FriendlyFixture {
 }
 
 model LeagueMatchSheet {
+  liveClock Json?
   friendlyId String? @unique
   friendly FriendlyFixture? @relation(fields: [friendlyId], references: [id], onDelete: Cascade)
   id                     String         @id @default(cuid())

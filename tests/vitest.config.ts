@@ -38,6 +38,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "@bb/game-engine": resolve(__dirname, "../packages/game-engine/src"),
+      "@bb/shared-types": resolve(__dirname, "../packages/shared-types/src"),
       "@bb/ui": resolve(__dirname, "../packages/ui/src"),
     },
   },

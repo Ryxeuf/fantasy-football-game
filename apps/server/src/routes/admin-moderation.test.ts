@@ -366,9 +366,7 @@ describe("POST /admin/users/:id/ban", () => {
   });
 
   it("etend la duree existante si plus longue (idempotence preserve la fin la plus tardive)", async () => {
-    // L'échéance existante doit rester postérieure au nouveau ban d'un jour,
-    // quelle que soit la date d'exécution de la CI.
-    const longerFuture = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    const longerFuture = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
     mockedPrisma.user.findUnique
       .mockResolvedValueOnce({
         bannedAt: new Date("2026-05-01T00:00:00Z"),
