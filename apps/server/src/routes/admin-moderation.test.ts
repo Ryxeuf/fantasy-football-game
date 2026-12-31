@@ -366,7 +366,7 @@ describe("POST /admin/users/:id/ban", () => {
   });
 
   it("etend la duree existante si plus longue (idempotence preserve la fin la plus tardive)", async () => {
-    const longerFuture = new Date("2027-01-01T00:00:00Z");
+    const longerFuture = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
     mockedPrisma.user.findUnique
       .mockResolvedValueOnce({
         bannedAt: new Date("2026-05-01T00:00:00Z"),
