@@ -38,8 +38,17 @@ describe("Regle: buildSpriteLoadPlan (H.6 sprite sheets - sub-task 5)", () => {
 
   it("returns empty plan when rosters have no registered sprites", () => {
     expect(
-      buildSpriteLoadPlan({ teamA: "halfling", teamB: "high_elf" }),
+      buildSpriteLoadPlan({ teamA: "norse", teamB: "high_elf" }),
     ).toEqual([]);
+  });
+
+  it("loads the Amazon, Necromantic Horror and Halfling atlases with both masks", () => {
+    const plan = [...buildSpriteLoadPlan({ teamA: "amazon", teamB: "necromantic_horror" }), ...buildSpriteLoadPlan({ teamA: "halfling", teamB: "halfling" })];
+    expect(plan.map(entry => entry.slug)).toEqual(["amazon", "necromantic_horror", "halfling"]);
+    for (const { manifest } of plan) {
+      expect(manifest.primaryMaskUrl).toBeTruthy();
+      expect(manifest.secondaryMaskUrl).toBeTruthy();
+    }
   });
 
   it("loads the new elf and Chaos atlases with both masks", () => {

@@ -1,6 +1,6 @@
 # Figurines personnalisables du plateau
 
-Les packs humains, skavens, gobelins, orques, nains, hommes-lézards, morts ambulants, elfes sylvains, elfes noirs et élus du Chaos utilisent une planche neutre et deux masques WebP indépendants (maillot et détails d'armure). Les illustrations sont des créations originales du projet. Les accessoires, peaux, fourrures et socles ne sont pas teintés.
+Les packs humains, skavens, gobelins, orques, nains, hommes-lézards, morts ambulants, elfes sylvains, elfes noirs, élus du Chaos, amazones, horreurs nécromantiques et halflings utilisent une planche neutre et deux masques WebP indépendants (maillot et détails d'armure). Les illustrations sont des créations originales du projet. Les accessoires, peaux, fourrures et socles ne sont pas teintés.
 
 ## Format et extension
 
@@ -24,6 +24,10 @@ Les packs humains, skavens, gobelins, orques, nains, hommes-lézards, morts ambu
 - Elfes sylvains : trois-quart, lanceur, receveur, danseur de guerre, homme-arbre de la Loren (5 cellules, 800 × 160).
 - Elfes noirs : trois-quart, coureur, assassin, blitzer, furie (5 cellules, 800 × 160).
 - Élus du Chaos : trois-quart homme-bête, bloqueur élu, troll du Chaos, ogre du Chaos, minotaure (5 cellules, 800 × 160).
+
+- Amazones : guerrière aigle, guerrière python, guerrière piranha, guerrière léopard (4 cellules, 640 × 160).
+- Horreurs nécromantiques : trois-quart zombie, coureur goule, spectre, golem de chair, loup-garou (5 cellules, 800 × 160).
+- Halflings : aspirant, balaise, receveur, homme-arbre de l'Altern (4 cellules, 640 × 160).
 
 La personnalisation de tous ces maillots reste réservée au flag `online_play`, côté interface et API.
 
