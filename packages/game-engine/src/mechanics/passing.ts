@@ -111,21 +111,13 @@ export function calculatePassModifiers(
 /**
  * Effectue un jet de passe
  */
+function passThreshold(passer: Player, modifiers: number) {
+  return passer.pa <= 0 ? 6 : Math.max(2, Math.min(6, passer.pa - modifiers));
+}
+
 export function performPassRoll(passer: Player, rng: RNG, modifiers: number): DiceResult {
   const diceRoll = rollDie(rng, 6, 'pass', passer.id);
-  // BB3 S3 PA (Passing Ability) : target de base ajuste par les
-  // modificateurs. BUG fix : si pa = 0 (joueur sans stat passing, ex.
-  // certaines positions Big Guy), le clamp `Math.max(2, ...)` rendait
-  // la passe trop facile (target=2). BB3 S3 : un joueur avec PA=0 ne
-  // peut PAS tenter de passe — on force target=6 et clamp `1` au
-  // diceRoll (donc echec quasi systematique), matchant la regle qui
-  // veut qu'un Big Guy ne devrait jamais reussir une passe.
-  let targetNumber: number;
-  if (passer.pa <= 0) {
-    targetNumber = 6; // PA=0 force le seuil maximum.
-  } else {
-    targetNumber = Math.max(2, Math.min(6, passer.pa - modifiers));
-  }
+  const targetNumber = passThreshold(passer, modifiers);
   const success = diceRoll >= targetNumber;
 
   return {
@@ -179,6 +171,17 @@ export function calculateCatchModifiers(
  * BB2020 : "If this player fails to catch a Pass, Pick Up, Intercept or Bounce,
  * they may re-roll the dice." — implemente ici uniquement sur Catch.
  */
+function catchRetry(catcher: Player, ruleset?: GameRuleset) {
+  // Catch (relance standard). Grande Gueule offre la meme relance au texte
+  // 2020 seulement : en Saison 3 elle donne le Croquement a la place.
+  const hasCatch = catcher.skills.some(s => s.toLowerCase() === 'catch');
+  const hasMouthReroll =
+    isSeason2Rules(ruleset) &&
+    (catcher.skills.includes('monstrous-mouth') ||
+      catcher.skills.includes('monstrous_mouth'));
+  return hasCatch || hasMouthReroll;
+}
+
 export function performCatchRollWithSkill(
   catcher: Player,
   rng: RNG,
@@ -189,14 +192,7 @@ export function performCatchRollWithSkill(
   if (first.success) {
     return { result: first, rerolled: false };
   }
-  // Catch (relance standard). Grande Gueule offre la meme relance au texte
-  // 2020 seulement : en Saison 3 elle donne le Croquement a la place.
-  const hasCatch = catcher.skills.some(s => s.toLowerCase() === 'catch');
-  const hasMouthReroll =
-    isSeason2Rules(ruleset) &&
-    (catcher.skills.includes('monstrous-mouth') ||
-      catcher.skills.includes('monstrous_mouth'));
-  if (!hasCatch && !hasMouthReroll) {
+  if (!catchRetry(catcher, ruleset)) {
     return { result: first, rerolled: false };
   }
   const second = performCatchRoll(catcher, rng, modifiers);
@@ -234,9 +230,13 @@ export function performPassRollWithSkill(
   return { result: second, rerolled: true };
 }
 
+function catchThreshold(catcher: Player, modifiers: number) {
+  return Math.max(2, Math.min(6, catcher.ag - modifiers));
+}
+
 export function performCatchRoll(catcher: Player, rng: RNG, modifiers: number): DiceResult {
   const diceRoll = rollDie(rng, 6, 'catch', catcher.id);
-  const targetNumber = Math.max(2, Math.min(6, catcher.ag - modifiers));
+  const targetNumber = catchThreshold(catcher, modifiers);
   const success = diceRoll >= targetNumber;
 
   return {
@@ -298,12 +298,7 @@ export function findInterceptors(
  * Applique egalement le malus Disturbing Presence (-1 par adversaire avec
  * le skill a <= 3 cases de l'intercepteur) et, au texte 2025, le -1 de Minus.
  */
-export function performInterceptionRoll(
-  interceptor: Player,
-  rng: RNG,
-  state?: GameState,
-): DiceResult {
-  const diceRoll = rollDie(rng, 6, 'interception', interceptor.id);
+function interceptionCheck(interceptor: Player, state?: GameState) {
   const dpModifier = state
     ? getDisturbingPresenceModifier(state, interceptor.pos, interceptor.team)
     : 0;
@@ -313,6 +308,16 @@ export function performInterceptionRoll(
   const totalModifier = -2 + dpModifier + stuntyModifier;
   // targetNumber base = interceptor.ag - totalModifier (un modificateur negatif augmente le target)
   const targetNumber = Math.max(2, Math.min(6, interceptor.ag - totalModifier));
+  return { targetNumber, totalModifier };
+}
+
+export function performInterceptionRoll(
+  interceptor: Player,
+  rng: RNG,
+  state?: GameState,
+): DiceResult {
+  const diceRoll = rollDie(rng, 6, 'interception', interceptor.id);
+  const { targetNumber, totalModifier } = interceptionCheck(interceptor, state);
   const success = diceRoll >= targetNumber;
 
   return {
@@ -721,3 +726,39 @@ export function executeHandoff(
   }
 }
 
+
+/** Conditional on the throw being attempted, before optional Pro or defensive movement. */
+export function passPreview(state: GameState, passerId: string, receiverId: string) {
+  const passer = state.players.find(p => p.id === passerId);
+  const target = state.players.find(p => p.id === receiverId);
+  if (!passer?.hasBall || !target || target.team !== passer.team || target === passer) return;
+  const range = getPassRange(passer.pos, target.pos);
+  if (!canAttemptPassForRange(passer, range)) return;
+  const staged = { ...state, ball: undefined, players: state.players.map(p =>
+    p.id === passer.id ? { ...p, hasBall: false } : p) };
+  const probability = (threshold: number) => (7 - threshold) / 6;
+  const cloud = (range === 'long' || range === 'bomb') &&
+    (hasSkill(passer, 'cloud-burster') || hasSkill(passer, 'cloud_burster'));
+  const threats = findInterceptors(staged, passer.pos, target.pos, passer.team).map(player => {
+    const { targetNumber } = interceptionCheck(player, staged);
+    const p = probability(targetNumber);
+    return { player, threshold: targetNumber, chance: cloud ? p * p : p };
+  });
+  const clear = threats.reduce((p, threat) => p * (1 - threat.chance), 1);
+  const throwTarget = passThreshold(passer, calculatePassModifiers(staged, passer, target.pos));
+  const pass = passer.skills.some(s => s.toLowerCase() === 'pass');
+  // Pass cannot reroll a natural one.
+  const accurate = probability(throwTarget) * (1 + (pass ? (throwTarget - 2) / 6 : 0));
+  const safe = hasSkill(passer, 'safe-pass') || hasSkill(passer, 'safe_pass');
+  const scatter = hasSkill(passer, 'hail-mary-pass') || hasSkill(passer, 'hail_mary_pass');
+  const noHands = hasSkill(target, 'no-hands');
+  const catchTarget = catchThreshold(target, calculateCatchModifiers(staged, target));
+  const retry = catchRetry(target, state.ruleset);
+  const p = probability(catchTarget);
+  const reception = scatter || noHands ? 0 : retry ? p + (1 - p) * p : p;
+  const complete = clear * accurate * reception;
+  const turnover = (1 - clear) + clear * ((safe ? 0 : 1 - accurate) +
+    (scatter ? 0 : accurate * (1 - reception)));
+  return { passer, target, range, threats, cloud, interception: 1 - clear, throwTarget,
+    pass, accurate, safe, scatter, noHands, catchTarget, retry, reception, complete, turnover };
+}
