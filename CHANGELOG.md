@@ -1,3 +1,12 @@
+## [1.287.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.286.0...v1.287.0) (2026-12-31)
+
+
+### ✨ Features
+
+* add Amazon, Necromantic Horror and Halfling miniature packs ([9e51fa6](https://github.com/Ryxeuf/fantasy-football-game/commit/9e51fa68e286aa7ecbaa63d9135013dd83c33f19))
+* add Black Orc, High Elf and Ogre miniature packs ([fb76f6e](https://github.com/Ryxeuf/fantasy-football-game/commit/fb76f6ec6cded49d63547e32e133a376844baad5))
+* add Tomb Kings, Vampire and Nurgle miniature packs ([f5a6f4d](https://github.com/Ryxeuf/fantasy-football-game/commit/f5a6f4d2909e391e328a6f3ea782e7976aa71d37))
+
 ## [1.286.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.285.0...v1.286.0) (2026-12-30)
 
 
