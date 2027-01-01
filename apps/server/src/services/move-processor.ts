@@ -52,6 +52,7 @@ export interface MoveError {
   code:
     | "INVALID_COMMAND"
     | "STALE_REVISION"
+    | "VERSION_MISMATCH"
     | "REQUEST_CONFLICT"
     | "NOT_FOUND"
     | "INVALID_STATUS"
@@ -248,6 +249,11 @@ export async function processMove(
           }
           if (match.mode === "async") newState = finishTurnover(newState, rng);
         } catch (e: unknown) {
+          if (!index && e instanceof Error && e.name === "ResolutionIntegrityError" &&
+              "code" in e && e.code === "version-mismatch") {
+            return { success: false, code: "VERSION_MISMATCH",
+              error: "Version du moteur incompatible avec la décision en attente. Partie conservée, contactez un administrateur." };
+          }
           const message = e instanceof Error ? e.message : "Erreur moteur de jeu";
           if (!index) return { success: false, error: message, code: "ENGINE_ERROR" };
           throw e;
@@ -284,6 +290,16 @@ export async function processMove(
       });
       const moveCount = initialCount + rows.length - 1;
       step = last.payload.move;
+      // Pause the original coach's budget across all nested decisions. The
+      // receipt stays server-side and survives restarts and coach changes.
+      const now = new Date();
+      const prior = (lastTurnWithState as any).payload;
+      const paused = match.mode !== "async" ? undefined :
+        prior.pausedTurn ?? (match.currentTurnDeadline && match.currentTurnUserId ? {
+          userId: match.currentTurnUserId,
+          remainingMs: Math.max(0, new Date(match.currentTurnDeadline).getTime() - now.getTime()),
+        } : undefined);
+      if (paused && (newState as any).asyncDecision) Object.assign(last.payload, { pausedTurn: paused });
       if (route) await tx.turn.createMany({ data: rows });
       else await tx.turn.create({ data: last });
 
@@ -310,7 +326,9 @@ export async function processMove(
                   ? null
                   : match.currentTurnUserId === nextUserId && match.currentTurnDeadline
                     ? match.currentTurnDeadline
-                    : computeDeadline(new Date(), match.turnDeadlineHours),
+                    : paused && paused.userId === nextUserId
+                      ? new Date(now.getTime() + paused.remainingMs)
+                      : computeDeadline(now, match.turnDeadlineHours),
               }
             : {}),
           lastMoveAt: new Date(),
