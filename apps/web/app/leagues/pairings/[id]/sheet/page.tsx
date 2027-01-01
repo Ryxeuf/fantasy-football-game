@@ -4,7 +4,7 @@ import { useOfflineSheet } from "../../../../components/useOfflineSheet";
 import LiveClock from "./LiveClock";
 import LiveLineup from "./LiveLineup";
 import { useFeatureFlagOrOff } from "../../../../hooks/useFeatureFlag";
-import { MATCH_SHEET_LIVE_FLAG } from "../../../../lib/featureFlagKeys";
+import { MATCH_SHEET_LIVE_FLAG, ONLINE_PLAY_FLAG } from "../../../../lib/featureFlagKeys";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -202,6 +202,8 @@ interface SheetResponse {
     status: string;
     /** Soumissions des coachs (ISO). Lues par la double validation. */
     contentRevision?: number;
+    engineMatchId?: string | null;
+    engineImportedAt?: string | null;
     submittedByHomeAt?: string | null;
     submittedByAwayAt?: string | null;
     events?: MatchEvent[];
@@ -507,6 +509,9 @@ export default function MatchSheetPage() {
     "before" | "during" | "after" | "advancements"
   >("before");
 
+  const allowEngine = useFeatureFlagOrOff(ONLINE_PLAY_FLAG);
+  const [engineId, setEngineId] = useState("");
+  const enginePending = !!data?.sheet.engineMatchId && !data.sheet.engineImportedAt;
   const available = useFeatureFlagOrOff(MATCH_SHEET_LIVE_FLAG);
   const [liveMode,setLiveMode] = useState(false);
   const live = available && liveMode && tab === "during";
@@ -936,6 +941,12 @@ export default function MatchSheetPage() {
     }
   };
 
+  const connectGame = (matchId: string | null) => run(() =>
+    apiRequest(`/leagues/pairings/${pairingId}/sheet/engine`, {
+      method: "POST",
+      body: JSON.stringify({ matchId, contentRevision: data?.sheet.contentRevision }),
+    }),
+  );
   const role = data?.viewerRole ?? "none";
   // `myTeamId` doit refléter l'équipe possédée par le viewer, y compris quand
   // il est commissaire ET participant (viewerRole="commissioner"). On lit
@@ -1114,6 +1125,30 @@ export default function MatchSheetPage() {
           </button>)}
         </div>}
       </div>}
+      {allowEngine && (isCoach || isCommissioner) && (
+        data.sheet.engineImportedAt ? (
+          <p className="rounded border bg-emerald-50 p-3 text-sm text-emerald-950">
+            Journal issu de la partie en ligne. Vérifiez les joueurs, les blessures et les JDM avant validation.
+          </p>
+        ) : status === "draft" && !events.length && !data.sheet.forfeitSide ? (
+          <details open={enginePending} className="rounded border bg-white p-3 text-sm text-slate-900">
+            <summary className="cursor-pointer font-semibold">{enginePending ? "Partie liée · en attente du résultat" : "Remplir depuis une partie en ligne"}</summary>
+            <p className="my-2">Les deux équipes et leurs coachs doivent correspondre. La fin de partie remplit le journal sans valider la feuille.</p>
+            <div className="flex flex-wrap gap-2">
+              {enginePending ? <span>{data.sheet.engineMatchId}</span> :
+                <input aria-label="Identifiant de partie" placeholder="Identifiant ou lien /play/…" className="rounded border p-2"
+                  value={engineId} onChange={e => setEngineId(e.target.value)} />}
+              <button type="button" className="rounded bg-emerald-800 px-3 py-2 text-white disabled:opacity-50"
+                disabled={offline.blocked || busy || preDirty || postDirty || (!enginePending && !engineId.trim())}
+                onClick={() => connectGame(data.sheet.engineMatchId || engineId.trim().split(/[?#]/)[0].split("/").filter(Boolean).pop() || "")}>
+                {enginePending ? "Actualiser le résultat" : "Lier et importer"}
+              </button>
+              {enginePending && <button type="button" className="underline" disabled={busy || offline.blocked}
+                onClick={() => connectGame(null)}>Détacher la partie</button>}
+            </div>
+          </details>
+        ) : null
+      )}
       {offline.panel}
       {live && canEdit && <LiveClock key={pairingId} pairingId={pairingId} names={{home:home?.name??"Domicile",away:away?.name??"Extérieur"}} onTurn={syncTurn}/>}
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1759,7 +1794,7 @@ export default function MatchSheetPage() {
                 className="min-h-12 w-full rounded bg-blue-600 px-3 py-2 text-sm text-white disabled:opacity-50"
                 onClick={() => void addEvent()}
                 disabled={
-                  busy || ((kind==="ko"||kind==="ko_return")&&!actorPlayerId) ||
+                  enginePending || busy || ((kind==="ko"||kind==="ko_return")&&!actorPlayerId) ||
                   (profile.injuryDetails &&
                     injurySeverity === "stat_loss" &&
                     !injuryStat)
@@ -2201,7 +2236,7 @@ export default function MatchSheetPage() {
               type="button"
               className="rounded bg-green-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
               onClick={submit}
-              disabled={offline.blocked || busy || preDirty || postDirty}
+              disabled={enginePending || offline.blocked || busy || preDirty || postDirty}
               data-testid="submit-sheet"
             >
               {bothSidesOwned && mySide
@@ -2228,7 +2263,7 @@ export default function MatchSheetPage() {
               type="button"
               className="rounded bg-amber-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
               onClick={validate}
-              disabled={offline.blocked || busy || preDirty || postDirty || pendingSides.length > 0}
+              disabled={enginePending || offline.blocked || busy || preDirty || postDirty || pendingSides.length > 0}
               title={pendingLabel || undefined}
               data-testid="validate-sheet"
             >
