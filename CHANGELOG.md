@@ -1,3 +1,10 @@
+## [1.291.1](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.291.0...v1.291.1) (2027-01-01)
+
+
+### 🐛 Bug Fixes
+
+* **play:** ENGINE-02 — reprise après coupure et protection contre les doubles commandes ([#1195](https://github.com/Ryxeuf/fantasy-football-game/issues/1195)) ([368225d](https://github.com/Ryxeuf/fantasy-football-game/commit/368225d5ba6eb94c856c617daa08eb388423d874))
+
 ## [1.291.0](https://github.com/Ryxeuf/fantasy-football-game/compare/v1.290.0...v1.291.0) (2026-12-31)
 
 
