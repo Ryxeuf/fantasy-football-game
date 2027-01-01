@@ -196,6 +196,11 @@ export function handlePushChoose(
   // crowd rolls).
   newState = applyChainPush(newState, target.id, move.direction, rng);
 
+  // Une poussée bloquée ne libère aucune case, même pour Frénésie.
+  if (newState.players.some(p => p.pos.x === target.pos.x && p.pos.y === target.pos.y)) {
+    return checkTouchdowns(newState);
+  }
+
   const frenzyActive = hasFrenzy(attacker) && (newState.pendingFrenzyBlock?.attackerId === attacker.id ||
     newState.frenzySecondBlockTriggered?.includes(attacker.id));
 
@@ -272,7 +277,10 @@ export function handleFollowUpChoose(
 
   const newState = { ...state, pendingFollowUpChoice: undefined };
 
-  if (move.followUp) {
+  // Un ancien état sauvegardé peut encore proposer une case occupée.
+  const destination = state.pendingFollowUpChoice.targetOldPosition;
+  const occupied = state.players.some(p => p.pos.x === destination.x && p.pos.y === destination.y);
+  if (move.followUp && !occupied) {
     // L'attaquant suit le joueur pousse
     newState.players = newState.players.map((p) =>
       p.id === attacker.id

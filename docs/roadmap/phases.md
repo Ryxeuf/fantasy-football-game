@@ -124,3 +124,30 @@ Mettre à jour la ligne du lot en distinguant **prévu**, **en cours**, **fusion
 - [Sprints et travaux historiques](sprints/) · [Journal des sessions](sessions/) · [Backlog exploratoire](backlog/future-ideas.md) · [Suites OpenSpec](backlog/openspec-suites.md).
 - [Roadmap v1](archive/v1.73/README.md) · [Roadmap v2 complète](https://github.com/Ryxeuf/fantasy-football-game/blob/b3b920bd19b460862296269968443cd8c8672ccc/docs/roadmap/phases.md). Les travaux Pro League, NFL Fantasy, économie et exploitation restent consultables dans ces archives.
 - Repères concurrentiels à réévaluer avant chaque chantier concerné — [MetaBowl](https://metabowl.app/releases) pour l’apprentissage et la reprise, [TourPlay](https://tourplay.net) pour les organisateurs et [NAF](https://www.thenaf.net/tournaments/running-a-tournament/submit-results/) pour les exports.
+
+## Lot D — RULES-01 et ENGINE-04
+
+La [matrice S3](s3-audit.md) couvre 139 entrées du catalogue hors ligne. Pour 98, on trouve du code et au moins un test candidat. Pour 41, la recherche ne localise pas l’effet. Ces nombres ne mesurent pas la conformité. Refaire la comparaison sur la base de référence avant de clore la qualification. En priorité, vérifier Dans le Mille et Appuis Sûrs, puis [Bras Musclé](../../packages/game-engine/src/skills/skill-registry.ts#L574) dont le callback cible des distances de passe au lieu du lancer de coéquipier.
+
+| Recette | Test ciblé |
+|---|---|
+| Second blocage de Frénésie | [frenzy](../../packages/game-engine/src/mechanics/frenzy.test.ts#L186) |
+| Sprint du Blitz sans double paiement | [declared-blitz](../../packages/game-engine/src/actions/declared-blitz.test.ts#L53) |
+| Soutien sans dépense de mouvement | [block-assists-no-pm](../../packages/game-engine/src/mechanics/block-assists-no-pm.test.ts#L14) |
+| Chaîne et case de poursuite occupée | [push-resolution](../../packages/game-engine/src/resolution/push-resolution.test.ts#L148) |
+| Relance avant déviation | [async-resolution](../../apps/server/src/services/async-resolution.test.ts#L117) |
+| Armure puis blessure puis rebond | [dodge-resolution](../../packages/game-engine/src/resolution/dodge-resolution.test.ts#L178) |
+
+La [campagne](s3-simulations.md) vérifie une rotation de 32 rencontres, sans prétendre mesurer l’équilibre. Au commit e1bc1ea70054930255cfb9759769690b95d33dd2, une poursuite superpose deux joueurs aux actions 175, 266 et 975 des graines [55](s3-cases/case-55.json), [56](s3-cases/case-56.json) et [61](s3-cases/case-61.json). Les fichiers conservent les entrées et incidents initiaux. Rejouer avec le même commit pour retrouver les incidents, puis sur la version corrigée pour vérifier leur disparition. Le paramètre --compare relance les entrées 0.32.0 sur le simulateur courant. Pour reproduire le défaut sur le commit initial, retirer --compare.
+
+Depuis apps/server, avec la base configurée, exécuter les commandes suivantes. Ajouter --offline aux deux premières pour utiliser le catalogue du dépôt. Le mode strict renvoie un code non nul en cas d’incident. Utiliser un dossier neuf par campagne.
+
+```sh
+node --import tsx src/scripts/s3-audit.ts > /tmp/compendium-s3.md
+node --import tsx src/scripts/s3-campaign.ts --seed 42 --out /tmp/ia-s3 --strict
+for seed in 55 56 61; do
+  node --import tsx src/scripts/s3-campaign.ts --strict --compare --replay "../../docs/roadmap/s3-cases/case-$seed.json" || exit 1
+done
+```
+
+Aucun changement de schéma ni de flag. Pour revenir en arrière, annuler le commit de correction du moteur ou la PR entière selon le périmètre concerné.

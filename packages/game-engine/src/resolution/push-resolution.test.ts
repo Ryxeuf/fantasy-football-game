@@ -423,3 +423,16 @@ describe('Frénésie, Stabilité et Glissade Contrôlée', () => {
     expect(old.replay.engineVersion).toBe('block-v1');
   });
 });
+
+it('ENGINE-04 — ne superpose pas les joueurs si la cible est restée en place', () => {
+  const state = origin();
+  state.pendingFollowUpChoice = {
+    attackerId: 'A1',
+    targetId: 'B1',
+    targetOldPosition: { x: 11, y: 7 },
+    targetNewPosition: { x: 12, y: 7 },
+  };
+  const result = applyMove(state, follow(true), rng());
+  expect(result.pendingFollowUpChoice).toBeUndefined();
+  expect(result.players.map(p => p.pos)).toEqual([{ x: 10, y: 7 }, { x: 11, y: 7 }]);
+});

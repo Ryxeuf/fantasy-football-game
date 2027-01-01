@@ -10,7 +10,8 @@ describe('Système de follow-up', () => {
     const testState = { ...state };
     testState.players = testState.players.map(p => {
       if (p.id === 'A1') return { ...p, pos: { x: 10, y: 7 } };
-      if (p.id === 'B1') return { ...p, pos: { x: 10, y: 8 } };
+      // Garder le défenseur sur le terrain après le jet d’armure.
+      if (p.id === 'B1') return { ...p, av: 13, pos: { x: 10, y: 8 } };
       // Déplacer tous les autres joueurs loin
       if (p.team === 'B' && p.id !== 'B1') return { ...p, pos: { x: 20, y: 20 } };
       if (p.team === 'A' && p.id !== 'A1') return { ...p, pos: { x: 0, y: 0 } };
@@ -63,7 +64,8 @@ describe('Système de follow-up', () => {
     const testState = { ...state };
     testState.players = testState.players.map(p => {
       if (p.id === 'A1') return { ...p, pos: { x: 10, y: 7 } };
-      if (p.id === 'B1') return { ...p, pos: { x: 10, y: 8 } };
+      // La poussée a déjà libéré la case de poursuite.
+      if (p.id === 'B1') return { ...p, pos: { x: 10, y: 9 } };
       return p;
     });
 

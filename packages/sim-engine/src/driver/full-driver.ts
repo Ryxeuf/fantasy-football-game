@@ -225,6 +225,8 @@ function buildCasualties(state: GameState): Casualty[] {
  * une même entrée.
  */
 export interface FullDriverOptions {
+  /** Diagnostic only. The applied journal cannot identify discarded AI attempts. */
+  readonly onFallback?: (index: number, attempted: Move, reason: 'refused' | 'exception') => void;
   /** Diagnostic (scripts, tests) : trace de chaque activation choisie par le coach. */
   readonly trace?: (t: CoachTrace) => void;
 }
@@ -367,6 +369,7 @@ export function runFullDriver(input: SimInput, options: FullDriverOptions = {}):
       // référence rendue, sans exception) ne doit pas être rejoué à
       // l'infini : on clôt l'activation du joueur, sinon le tour.
       if (next === state && move.type !== 'END_TURN') {
+        options.onFallback?.(stepIndex, move, 'refused');
         const pid = 'playerId' in move ? move.playerId : undefined;
         const endActivation: Move | null =
           pid && state.playerActions?.[pid] ? { type: 'END_PLAYER_TURN', playerId: pid } : null;
@@ -381,6 +384,7 @@ export function runFullDriver(input: SimInput, options: FullDriverOptions = {}):
         }
       }
     } catch {
+      options.onFallback?.(stepIndex, move, 'exception');
       // Le coup retourné par l'IA s'avère illégal. On force END_TURN
       // pour avancer.
       try {
