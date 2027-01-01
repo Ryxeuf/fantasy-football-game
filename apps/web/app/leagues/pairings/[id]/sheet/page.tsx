@@ -1,5 +1,6 @@
 "use client";
 
+import { useOfflineSheet } from "../../../../components/useOfflineSheet";
 import LiveClock from "./LiveClock";
 import LiveLineup from "./LiveLineup";
 import { useFeatureFlagOrOff } from "../../../../hooks/useFeatureFlag";
@@ -894,6 +895,19 @@ export default function MatchSheetPage() {
   const formattedEventPayload = JSON.stringify(eventPayload);
   const duplicateInJournal = events.find((event) => event.id === possibleDuplicate?.id);
 
+  const offline = useOfflineSheet(pairingId, data?.sheet, home, away,
+    !!data && data.sheet.status !== "validated" && ["home", "away", "commissioner"].includes(data.viewerRole), load, {
+      kinds: profile.eventKinds.map(({value,label}) => ({
+        value,label,receiver: RECEIVER_BEARING_KINDS.has(value),
+        target: hasTargetField(value) && (profile.passReceiver || !RECEIVER_BEARING_KINDS.has(value)),
+        injury: profile.injuryDetails && INJURY_BEARING_KINDS.has(value)
+      })),
+      halfAndTurn: profile.halfAndTurn,
+      injuries: INJURY_SEVERITY_OPTIONS,
+      kicks: profile.kickoffDetails ? KICKOFF_EVENT_OPTIONS : [],
+      eliminated: profile.markAggressionEliminated,
+    });
+
   const addEvent = async (confirmDuplicateOf?: string) => {
     if (writing.current) return;
     if (eventAttempt.current?.payload !== formattedEventPayload) {
@@ -902,10 +916,9 @@ export default function MatchSheetPage() {
     const mutationId = eventAttempt.current.id;
     setPossibleDuplicate(null);
     const error = await performWrite(() =>
-      apiRequest(`/leagues/pairings/${pairingId}/sheet/events`, {
-        method: "POST",
-        body: JSON.stringify({ ...eventPayload, mutationId, confirmDuplicateOf }),
-      }),
+      offline.send({ ...eventPayload, mutationId, confirmDuplicateOf },
+        [eventCauseLabel(kind), eventTeam?.name, eventTeam?.players.find(p => p.id === actorPlayerId)?.name,
+          eventPayload.turn && "T" + eventPayload.turn].filter(Boolean).join(" · ")),
     );
     if (error instanceof ApiClientError && error.code === "sheet_event_duplicate") {
       const details = error.details as { event?: { id?: string } } | undefined;
@@ -1101,6 +1114,7 @@ export default function MatchSheetPage() {
           </button>)}
         </div>}
       </div>}
+      {offline.panel}
       {live && canEdit && <LiveClock key={pairingId} pairingId={pairingId} names={{home:home?.name??"Domicile",away:away?.name??"Extérieur"}} onTurn={syncTurn}/>}
       <div className="flex flex-wrap items-start justify-between gap-2">
         {/* Retour vers la page de la ligue */}
@@ -2187,7 +2201,7 @@ export default function MatchSheetPage() {
               type="button"
               className="rounded bg-green-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
               onClick={submit}
-              disabled={busy || preDirty || postDirty}
+              disabled={offline.blocked || busy || preDirty || postDirty}
               data-testid="submit-sheet"
             >
               {bothSidesOwned && mySide
@@ -2214,7 +2228,7 @@ export default function MatchSheetPage() {
               type="button"
               className="rounded bg-amber-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
               onClick={validate}
-              disabled={busy || preDirty || postDirty || pendingSides.length > 0}
+              disabled={offline.blocked || busy || preDirty || postDirty || pendingSides.length > 0}
               title={pendingLabel || undefined}
               data-testid="validate-sheet"
             >

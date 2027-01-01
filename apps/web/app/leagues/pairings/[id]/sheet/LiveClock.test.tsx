@@ -38,7 +38,7 @@ it("restaure le tour serveur et protège le passage de main contre un double cli
   render(<LiveClock {...props} />);
   const button = await screen.findByText("Passer la main");
   expect(screen.getByText("0:00")).toBeTruthy();
-  expect(props.onTurn).toHaveBeenCalledWith(2, 4, 6);
+  await waitFor(() => expect(props.onTurn).toHaveBeenCalledWith(2, 4, 6));
   expect(
     (
       screen.getByLabelText(

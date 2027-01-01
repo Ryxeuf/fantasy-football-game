@@ -163,6 +163,12 @@ export default function AuthBar({ isMobileMenu = false }: AuthBarProps) {
   }, [menuOpen]);
 
   async function logout() {
+    const pending = Object.keys(window.localStorage).some(
+      (key) => key.startsWith("na:private:") && key.includes(":event:"),
+    );
+    if (pending && !window.confirm(
+      "Des événements ne sont pas synchronisés. Se déconnecter supprimera ces saisies sur cet appareil. Continuer ?",
+    )) return;
     // Best-effort : revoque le refresh jti cote serveur (S24.3). On ne bloque
     // pas le logout si le serveur est down ou repond une erreur.
     const refreshToken = getRefreshToken();

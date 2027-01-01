@@ -38,15 +38,31 @@ export function setAuthTokens(params: {
   refreshToken?: string | null;
 }): void {
   if (!hasWindow()) return;
+  if (offlineOwner() !== offlineOwner(params.token)) purgeOffline();
   window.localStorage.setItem(ACCESS_KEY, params.token);
   if (params.refreshToken) {
     window.localStorage.setItem(REFRESH_KEY, params.refreshToken);
   }
 }
 
+// Même préfixe que le lecteur public. Ne jamais conserver les données d’un autre coach.
+export function offlineOwner(token = getAuthToken()): string {
+  const sub = token && decodeJwtPayload(token)?.sub;
+  return typeof sub === "string" ? sub : "";
+}
+function purgeOffline() {
+  const storage = window.localStorage;
+  for (let i = storage.length - 1; i >= 0; i--) {
+    const key = storage.key(i);
+    if (key?.startsWith("na:private:")) storage.removeItem(key);
+  }
+  window.dispatchEvent(new Event("na-session-change"));
+}
+
 export function clearAuthTokens(): void {
   if (!hasWindow()) return;
   window.localStorage.removeItem(ACCESS_KEY);
+  purgeOffline();
   window.localStorage.removeItem(REFRESH_KEY);
 }
 
@@ -59,6 +75,7 @@ export function clearAuthTokens(): void {
  */
 export function startImpersonation(token: string, targetLabel: string): void {
   if (!hasWindow()) return;
+  purgeOffline();
   const currentAccess = window.localStorage.getItem(ACCESS_KEY);
   const currentRefresh = window.localStorage.getItem(REFRESH_KEY);
   if (currentAccess) {
@@ -102,6 +119,7 @@ export function stopImpersonation(): boolean {
   if (!backupAccess) {
     return false;
   }
+  purgeOffline();
   window.localStorage.setItem(ACCESS_KEY, backupAccess);
   if (backupRefresh) {
     window.localStorage.setItem(REFRESH_KEY, backupRefresh);

@@ -174,6 +174,29 @@ describe.runIf(process.env.MATCH_SHEET_DB_TEST === "1")(
       } finally { vi.unstubAllEnvs(); }
     });
 
+    it("FDM-06 — déduplique avant le contrôle de version et préserve les signatures", async () => {
+      const match = await fixture("league");
+      const sheet = await createMatchSheet(match.homeInput);
+      const event = {
+        kind: "touchdown", team: "home", actorPlayerId: match.homePlayer.id,
+        mutationId: "offline-td-1",
+        offlineBase: { revision: 0, sheetId: sheet.id, userId: match.homeInput.userId },
+      } as const;
+      const send = () => addEvent({ ...match.homeInput, event });
+      const first = await send();
+      await expect(send()).resolves.toEqual(first);
+      const other = (revision: number) => addEvent({ ...match.awayInput, event: {
+        ...event, mutationId: "offline-td-2",
+        offlineBase: { ...event.offlineBase, revision, userId: match.awayInput.userId },
+      } });
+      await expect(other(0)).rejects.toMatchObject({ code: "sheet_content_changed" });
+      await submitByCoach({ ...match.homeInput, contentRevision: 1 });
+      await expect(other(1)).rejects.toMatchObject({ code: "sheet_content_changed" });
+      expect(await match.sheet()).toMatchObject({ status: "submitted_home", contentRevision: 1 });
+      await expect(send()).resolves.toEqual(first);
+      expect((await match.sheet()).events).toHaveLength(1);
+    });
+
     it("closes private exhibitions on the second signature without changing the roster", async () => {
       vi.stubEnv("FEATURE_FLAGS_FORCE_ENABLED", "true");
       try {
@@ -192,6 +215,10 @@ describe.runIf(process.env.MATCH_SHEET_DB_TEST === "1")(
         await expect(submitByCoach({ ...match.awayInput, contentRevision: 0 })).rejects.toThrow();
         await submitByCoach({ ...match.awayInput, contentRevision: 1 });
         expect(await match.sheet()).toMatchObject({ status: "validated", scoreHome: 1, scoreAway: 0 });
+        await expect(addEvent({ ...match.homeInput, event: {
+          kind: "touchdown", team: "home", mutationId: "late-event",
+          offlineBase: { revision: 1, sheetId: opened.id, userId: match.homeInput.userId },
+        } })).rejects.toMatchObject({ code: "already_validated" });
         await expect(submitByCoach(match.homeInput)).rejects.toThrow();
         expect(await roster()).toEqual(before);
       } finally { vi.unstubAllEnvs(); }
