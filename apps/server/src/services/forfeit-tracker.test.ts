@@ -1,3 +1,5 @@
+import { onEngineMatchEnded } from "./engine-sheet-hook";
+vi.mock("./engine-sheet-hook", () => ({ onEngineMatchEnded: vi.fn() }));
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 vi.mock("../prisma", () => ({
@@ -95,7 +97,7 @@ describe("forfeit-tracker", () => {
 
       expect(prisma.match.findUnique).toHaveBeenCalledWith({
         where: { id: "match-1" },
-        select: { id: true, status: true, mode: true },
+        select: { id: true, status: true, mode: true, leaguePairingId: true },
       });
       expect(prisma.match.update).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -196,6 +198,21 @@ describe("forfeit-tracker", () => {
   });
 
   describe("ligue", () => {
+    it("laisse le classement au commissaire quand une rencontre est liée", async () => {
+      vi.mocked(prisma.match.findUnique).mockResolvedValue({
+        id: "pair", status: "active", leaguePairingId: "league-pair",
+      });
+      vi.mocked(prisma.teamSelection.findMany).mockResolvedValue([
+        { userId: "user-a", teamId: "team-a" },
+        { userId: "user-b", teamId: "team-b" },
+      ]);
+      vi.mocked(prisma.turn.findMany).mockResolvedValue([]);
+      startForfeitTimer("pair", "user-a");
+      await vi.advanceTimersByTimeAsync(FORFEIT_TIMEOUT_MS);
+      expect(onEngineMatchEnded).toHaveBeenCalledWith("pair");
+      expect(recordLeagueMatchResult).not.toHaveBeenCalled();
+    });
+
     it("signale le forfait à l'entonnoir : le score synthétique ne règle aucun pronostic", async () => {
       vi.mocked(prisma.match.findUnique).mockResolvedValue({
         id: "match-1",

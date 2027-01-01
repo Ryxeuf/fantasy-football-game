@@ -1,3 +1,4 @@
+import { onEngineMatchEnded } from "../services/engine-sheet-hook";
 import { matchHistory, matchAmbiance, ambianceSchema } from "../services/match-ambiance";
 import { Router } from "express";
 import bcrypt from "bcryptjs";
@@ -1234,6 +1235,7 @@ router.post(
         },
       });
 
+      await onEngineMatchEnded(id);
       await safeAudit(req, {
         action: "match.forfeit",
         entity: "Match",

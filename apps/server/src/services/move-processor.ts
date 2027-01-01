@@ -1,3 +1,4 @@
+import { onEngineMatchEnded } from "../services/engine-sheet-hook";
 import { engineVersion, type Frame } from "./engine-journal";
 import { matchAmbiance } from "./match-ambiance";
 import { recordDice } from "./roll-sequence";
@@ -379,6 +380,7 @@ async function afterCommit({
   userTeamSide: "A" | "B";
   moveCount: number;
 }): Promise<MoveResult> {
+  if (matchEnded && !match.aiOpponent) await onEngineMatchEnded(matchId);
   // Finishing a game and settling a competition roster are distinct.
   // Never apply rewards, injuries or ratings to an AI practice or friendly.
   // Pairings settle via commissioner validation, never both here and there.
