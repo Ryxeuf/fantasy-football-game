@@ -24,7 +24,7 @@ interface CataloguePosition {
   readonly ma: number;
   readonly st: number;
   readonly ag: number;
-  readonly pa: number;
+  readonly pa: number | null;
   readonly av: number;
   readonly skills?: string;
 }
@@ -64,13 +64,12 @@ export function buildEngineRoster(
   prefix: string,
   slug: string,
   size = 13,
+  catalogue: Readonly<Record<string, { positions: readonly CataloguePosition[] }>> = TEAM_ROSTERS,
 ): SimRosterPlayer[] {
-  const def = (TEAM_ROSTERS as Record<string, { positions: ReadonlyArray<CataloguePosition> }>)[
-    slug
-  ];
+  const def = catalogue[slug];
   if (!def) {
     throw new Error(
-      `Roster inconnu du catalogue moteur : ${slug} (connus : ${Object.keys(TEAM_ROSTERS).join(', ')})`,
+      `Roster inconnu du catalogue moteur : ${slug} (connus : ${Object.keys(catalogue).join(', ')})`,
     );
   }
   const counts = def.positions.map((p) => Math.min(p.min, p.max));
@@ -107,7 +106,7 @@ export function buildEngineRoster(
         ma: p.ma,
         st: p.st,
         ag: p.ag,
-        pa: p.pa,
+        pa: p.pa ?? 0,
         av: p.av,
         skills: p.skills
           ? p.skills
