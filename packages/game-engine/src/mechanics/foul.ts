@@ -8,7 +8,7 @@ import { cloneGameState } from '../core/clone-state';
 import { rollDie, rollD6, calculateArmorTarget } from '../utils/dice';
 import { isAdjacent, getAdjacentOpponents } from './movement';
 import { createLogEntry } from '../utils/logging';
-import { performInjuryRoll, handleSentOff } from './injury';
+import { armoredSkullModifier, performInjuryRoll, handleSentOff } from './injury';
 import { getFoulArmorSkillModifiers, getArmorSkillContext, isSneakyGitActive } from '../skills/skill-bridge';
 
 /**
@@ -45,7 +45,7 @@ export function canFoul(state: GameState, attacker: Player, target: Player): boo
  * adjacent to the player being fouled adds +1 ; each team-mate of the
  * victim adjacent to the fouler subtracts -1."
  */
-export function calculateFoulAssists(state: GameState, attacker: Player, target: Player): number {
+export function calculateFoulAssists(state: GameState, attacker: Player, target: Player, report?: (player: Player, delta: number) => void): number {
   let assists = 0;
 
   // Offensifs : amis adjacents à la VICTIME (hors fouleur)
@@ -55,6 +55,7 @@ export function calculateFoulAssists(state: GameState, attacker: Player, target:
     if (player.stunned || player.state === 'knocked_out' || player.state === 'casualty') continue;
     if (isAdjacent(player.pos, target.pos)) {
       assists += 1;
+      report?.(player, 1);
     }
   }
 
@@ -65,10 +66,59 @@ export function calculateFoulAssists(state: GameState, attacker: Player, target:
     if (player.stunned || player.state === 'knocked_out' || player.state === 'casualty') continue;
     if (isAdjacent(player.pos, attacker.pos)) {
       assists -= 1;
+      report?.(player, -1);
     }
   }
 
   return assists;
+}
+
+function foulSkills(state: GameState, attacker: Player, target: Player) {
+  const dirtyPlayerBonusRaw = getFoulArmorSkillModifiers(state, attacker);
+  const { ironHardSkinActive } = getArmorSkillContext(state, attacker, target);
+  const dirtyPlayerBonus = ironHardSkinActive ? 0 : dirtyPlayerBonusRaw;
+  return { dirtyPlayerBonus, ironHardSkinActive };
+}
+
+// Probabilités par agression, avant les soins. Aucun tirage dans la prévisualisation.
+export function foulPreview(state: GameState, attackerId: string, targetId: string) {
+  const attacker = state.players.find(p => p.id === attackerId);
+  const target = state.players.find(p => p.id === targetId);
+  if (!attacker || !target || !canFoul(state, attacker, target)) return;
+
+  const offense: Player[] = [];
+  const defense: Player[] = [];
+  const assists = calculateFoulAssists(state, attacker, target, (p, delta) => {
+    (delta > 0 ? offense : defense).push(p);
+  });
+  const skills = foulSkills(state, attacker, target);
+  const required = calculateArmorTarget(target, 0) - assists - skills.dirtyPlayerBonus;
+  const injuryModifier = armoredSkullModifier(target);
+  let broken = 0, brokenWithoutDouble = 0, ko = 0, casualty = 0;
+  for (let a = 1; a <= 6; a++) {
+    for (let b = 1; b <= 6; b++) {
+      if (a + b >= required) {
+        broken++;
+        if (a !== b) brokenWithoutDouble++;
+      }
+      const injury = a + b + injuryModifier;
+      if (injury >= 10) casualty++;
+      else if (injury >= 8) ko++;
+    }
+  }
+  const armor = broken / 36;
+  const sneaky = isSneakyGitActive(state, attacker);
+  const strictRef = !!state.officiousRefForDrive;
+  const bribe = (state.bribesRemaining?.[attacker.team === 'A' ? 'teamA' : 'teamB'] ?? 0) > 0;
+  // Le double de blessure ajoute un risque seulement après une percée sans double.
+  const doubles = sneaky ? 0 : (1 + brokenWithoutDouble / 36) / 6;
+  const detected = doubles + (strictRef ? (1 - doubles) / 6 : 0);
+  return {
+    attacker, target, offense, defense, assists, required, ...skills, armor,
+    stunned: armor * (36 - ko - casualty) / 36,
+    ko: armor * ko / 36, casualty: armor * casualty / 36,
+    sneaky, strictRef, bribe, detected, expelled: bribe ? detected / 6 : detected,
+  };
 }
 
 /**
@@ -98,9 +148,7 @@ export function executeFoul(
   // de skill de l'attaquant et restent appliqués.
   const die1 = rollDie(rng, 6, 'armour', target.id);
   const die2 = rollDie(rng, 6, 'armour', target.id);
-  const dirtyPlayerBonusRaw = getFoulArmorSkillModifiers(newState, attacker);
-  const { ironHardSkinActive } = getArmorSkillContext(newState, attacker, target);
-  const dirtyPlayerBonus = ironHardSkinActive ? 0 : dirtyPlayerBonusRaw;
+  const { dirtyPlayerBonus, ironHardSkinActive } = foulSkills(newState, attacker, target);
   const armorRoll = die1 + die2 + assists + dirtyPlayerBonus;
   // BUG fix audit round 6 (HIGH) : avant, `armorRoll >= target.av` utilisait
   // la valeur d'armure brute → le malus Stunty (-1 AV) etait silencieusement

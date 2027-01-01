@@ -241,7 +241,7 @@ export {
 } from './mechanics/on-the-ball';
 
 // Export des fonctions de faute
-export { canFoul, executeFoul, calculateFoulAssists } from './mechanics/foul';
+export { foulPreview, canFoul, executeFoul, calculateFoulAssists } from './mechanics/foul';
 
 // Export du système d'armes secrètes
 export { expelSecretWeapons, getSecretWeaponPlayers } from './mechanics/secret-weapons';
