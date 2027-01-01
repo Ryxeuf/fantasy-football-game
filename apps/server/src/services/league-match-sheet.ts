@@ -1544,6 +1544,7 @@ export async function addEvent(input: {
   pairingId: string;
   userId: string;
   event: MatchEventInput & {
+    offlineBase?: { sheetId: string; userId: string; revision: number };
     mutationId?: string;
     confirmDuplicateOf?: string;
     meta?: Record<string, unknown> | null;
@@ -1586,6 +1587,10 @@ export async function addEvent(input: {
 
   return withSheetWrite(ctx, async () => {
     const sheet = await loadSheetOrThrow(ctx);
+    const base = event.offlineBase;
+    if (base && (!event.mutationId || base.userId !== input.userId || base.sheetId !== sheet.id)) {
+      throw new MatchSheetError("sheet_content_changed", "La feuille ou le compte a changé.");
+    }
     const request = event.mutationId ? {
       matchSheetId: sheet.id,
       userId: input.userId,
@@ -1603,6 +1608,14 @@ export async function addEvent(input: {
     }
     ensureEditable(sheet.status);
 
+    // Vérifier après la déduplication, sous le verrou. Une signature seule
+    // ne change pas la révision et ne doit jamais être effacée par la file.
+    if (base) {
+      checkContentRevision(base.revision, sheet.contentRevision);
+      if (sheet.submittedByHomeAt || sheet.submittedByAwayAt) {
+        throw new MatchSheetError("sheet_content_changed", "Feuille signée. Retirez la validation avant toute modification.");
+      }
+    }
     const candidates = (await prisma.leagueMatchEvent.findMany({
       where: {
         matchSheetId: sheet.id,

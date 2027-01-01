@@ -6,6 +6,11 @@ import { z } from "zod";
 
 export const addEventSchema = z
   .object({
+    offlineBase: z.object({
+      sheetId: z.string().min(1).max(128),
+      userId: z.string().min(1).max(128),
+      revision: z.number().int().nonnegative(),
+    }).optional(),
     mutationId: z.string().min(8).max(64).optional(),
     confirmDuplicateOf: z.string().min(1).max(96).optional(),
     kind: z.enum([
