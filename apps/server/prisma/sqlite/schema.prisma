@@ -1604,6 +1604,9 @@ model FriendlyFixture {
 }
 
 model LeagueMatchSheet {
+  /// FDM-07. Conserver la provenance même après invalidation.
+  engineMatchId String? @unique
+  engineImportedAt DateTime?
   liveClock Json?
   friendlyId String? @unique
   friendly FriendlyFixture? @relation(fields: [friendlyId], references: [id], onDelete: Cascade)

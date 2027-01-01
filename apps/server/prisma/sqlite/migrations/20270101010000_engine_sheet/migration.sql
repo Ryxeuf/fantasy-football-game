@@ -1,0 +1,3 @@
+ALTER TABLE "LeagueMatchSheet" ADD COLUMN "engineMatchId" TEXT;
+ALTER TABLE "LeagueMatchSheet" ADD COLUMN "engineImportedAt" DATETIME;
+CREATE UNIQUE INDEX "LeagueMatchSheet_engineMatchId_key" ON "LeagueMatchSheet"("engineMatchId");
