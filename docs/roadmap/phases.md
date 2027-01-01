@@ -138,7 +138,7 @@ La [matrice S3](s3-audit.md) couvre 139 entrées du catalogue hors ligne. Pour 9
 | Relance avant déviation | [async-resolution](../../apps/server/src/services/async-resolution.test.ts#L117) |
 | Armure puis blessure puis rebond | [dodge-resolution](../../packages/game-engine/src/resolution/dodge-resolution.test.ts#L178) |
 
-La [campagne](s3-simulations.md) vérifie une rotation de 32 rencontres, sans prétendre mesurer l’équilibre. Au commit e1bc1ea70054930255cfb9759769690b95d33dd2, une poursuite superpose deux joueurs aux actions 175, 266 et 975 des graines [55](s3-cases/case-55.json), [56](s3-cases/case-56.json) et [61](s3-cases/case-61.json). Les fichiers conservent les entrées et incidents initiaux. Rejouer avec le même commit pour retrouver les incidents, puis sur la version corrigée pour vérifier leur disparition. Les versions de protocole seules ne distinguent pas ces deux révisions.
+La [campagne](s3-simulations.md) vérifie une rotation de 32 rencontres, sans prétendre mesurer l’équilibre. Au commit e1bc1ea70054930255cfb9759769690b95d33dd2, une poursuite superpose deux joueurs aux actions 175, 266 et 975 des graines [55](s3-cases/case-55.json), [56](s3-cases/case-56.json) et [61](s3-cases/case-61.json). Les fichiers conservent les entrées et incidents initiaux. Rejouer avec le même commit pour retrouver les incidents, puis sur la version corrigée pour vérifier leur disparition. Le paramètre --compare relance les entrées 0.32.0 sur le simulateur courant. Pour reproduire le défaut sur le commit initial, retirer --compare.
 
 Depuis apps/server, avec la base configurée, exécuter les commandes suivantes. Ajouter --offline aux deux premières pour utiliser le catalogue du dépôt. Le mode strict renvoie un code non nul en cas d’incident. Utiliser un dossier neuf par campagne.
 
@@ -146,7 +146,7 @@ Depuis apps/server, avec la base configurée, exécuter les commandes suivantes.
 node --import tsx src/scripts/s3-audit.ts > /tmp/compendium-s3.md
 node --import tsx src/scripts/s3-campaign.ts --seed 42 --out /tmp/ia-s3 --strict
 for seed in 55 56 61; do
-  node --import tsx src/scripts/s3-campaign.ts --strict --replay "../../docs/roadmap/s3-cases/case-$seed.json" || exit 1
+  node --import tsx src/scripts/s3-campaign.ts --strict --compare --replay "../../docs/roadmap/s3-cases/case-$seed.json" || exit 1
 done
 ```
 

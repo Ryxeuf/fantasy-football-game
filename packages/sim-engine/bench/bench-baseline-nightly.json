@@ -1,6 +1,6 @@
 {
-  "engineVer": "0.32.0",
-  "snapshotAt": "2026-11-09",
+  "engineVer": "0.33.0",
+  "snapshotAt": "2027-01-01",
   "tolerance": 0.05,
   "pairings": [
     {
@@ -11,13 +11,13 @@
       "tolerance": 0.3,
       "driverKind": "full",
       "expected": {
-        "tdMean": 1.89,
-        "tdStd": 0.7986864215698168,
-        "casualtyMean": 1.47,
-        "turnoverMean": 11.07,
-        "homeWinRate": 0.31,
-        "awayWinRate": 0.54,
-        "drawRate": 0.15
+        "tdMean": 1.88,
+        "tdStd": 0.8863407922464134,
+        "casualtyMean": 1.57,
+        "turnoverMean": 11.79,
+        "homeWinRate": 0.3,
+        "awayWinRate": 0.45,
+        "drawRate": 0.25
       }
     },
     {
@@ -28,13 +28,13 @@
       "tolerance": 0.3,
       "driverKind": "full",
       "expected": {
-        "tdMean": 1.64,
-        "tdStd": 0.7282856582413253,
-        "casualtyMean": 1.61,
-        "turnoverMean": 6.92,
-        "homeWinRate": 0.22,
-        "awayWinRate": 0.55,
-        "drawRate": 0.23
+        "tdMean": 1.51,
+        "tdStd": 0.7415524256584966,
+        "casualtyMean": 2.08,
+        "turnoverMean": 8.44,
+        "homeWinRate": 0.24,
+        "awayWinRate": 0.48,
+        "drawRate": 0.28
       }
     },
     {
@@ -45,13 +45,13 @@
       "tolerance": 0.3,
       "driverKind": "full",
       "expected": {
-        "tdMean": 1.61,
-        "tdStd": 0.7469270379361027,
-        "casualtyMean": 1.26,
-        "turnoverMean": 11.47,
-        "homeWinRate": 0.24,
-        "awayWinRate": 0.58,
-        "drawRate": 0.18
+        "tdMean": 1.43,
+        "tdStd": 0.8746999485537881,
+        "casualtyMean": 1.41,
+        "turnoverMean": 11.63,
+        "homeWinRate": 0.28,
+        "awayWinRate": 0.41,
+        "drawRate": 0.31
       }
     }
   ]

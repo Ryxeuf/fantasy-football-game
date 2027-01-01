@@ -13,13 +13,19 @@ const { values } = parseArgs({
     seed: { type: "string", default: "42" },
     out: { type: "string", default: "s3-results" },
     replay: { type: "string" },
+    compare: { type: "boolean" },
   },
 });
 async function run() {
   if (values.replay) {
     const data = JSON.parse(readFileSync(values.replay, "utf8"));
-    if (data.version !== ENGINE_VER || data.engineVersion !== engineVersion)
+    if (
+      data.engineVersion !== engineVersion ||
+      (!values.compare && data.version !== ENGINE_VER)
+    )
       throw new Error("Version incompatible");
+    if (data.version !== ENGINE_VER)
+      console.warn("Nouvelle simulation", data.version, "→", ENGINE_VER);
     const result = simulate(data.input);
     console.log(result);
     if (values.strict && result.incidents.length) process.exitCode = 1;
