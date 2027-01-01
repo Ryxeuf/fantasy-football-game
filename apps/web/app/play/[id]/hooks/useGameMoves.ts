@@ -41,10 +41,12 @@ export function useGameMoves(matchId: string, options: UseGameMovesOptions = {})
             }
             return wsResult as MoveResult;
           }
-          // wsResult is null → socket not connected, fall through to REST
         } catch {
-          // WebSocket failed, fall through to REST
+          // The versioned transport already owns HTTP recovery.
         }
+        setSubmitting(false);
+        setError("Envoi incertain. Vérifiez le plateau avant de rejouer.");
+        return null;
       }
 
       // REST fallback

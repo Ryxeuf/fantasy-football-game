@@ -30,42 +30,59 @@ export async function submitMoveHttp(
     };
   }
 
-  try {
-    const batch = route && route.length > 1 && move.type === "MOVE";
-    const payload = batch && move.type === "MOVE"
+  const batch = route && route.length > 1 && move.type === "MOVE";
+  const payload =
+    batch && move.type === "MOVE"
       ? { playerId: move.playerId, steps: route, ...command }
       : { move, ...command };
-    const res = await fetch(`${apiBase}/match/${matchId}/${batch ? "route" : "move"}`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${authToken}`,
-      },
-      body: JSON.stringify(payload),
-    });
+  // Freeze the wire payload before the first attempt. Only a command with
+  // a durable receipt can be retried after a lost response.
+  const bodyText = JSON.stringify(payload);
+  const url = apiBase + "/match/" + matchId + (batch ? "/route" : "/move");
+  for (let attempt = 0; ; attempt++) {
+    const controller = new AbortController();
+    const timeout = command ? setTimeout(() => controller.abort(), 12000) : undefined;
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + authToken,
+        },
+        body: bodyText,
+        ...(command ? { signal: controller.signal } : {}),
+      });
+      if (command && attempt === 0 && (res.status >= 500 || res.status === 408))
+        continue;
+      const body = res.ok
+        ? await res.json()
+        : await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const errorMsg =
+          (body as { error?: string })?.error ?? `HTTP ${res.status}`;
+        return {
+          success: false,
+          error: errorMsg,
+          code:
+            (body as { code?: string })?.code ??
+            (res.status >= 500 || res.status === 408
+              ? "SERVER_ERROR"
+              : undefined),
+        };
+      }
 
-    const body = await res
-      .json()
-      .catch(() => ({ error: "Invalid server response" }));
-
-    if (!res.ok) {
-      const errorMsg =
-        (body as { error?: string })?.error ?? `HTTP ${res.status}`;
+      return mapMoveResponse(body);
+    } catch (err: unknown) {
+      if (command && attempt === 0) continue;
+      const message = err instanceof Error ? err.message : "Network error";
       return {
         success: false,
-        error: errorMsg,
-        code: (body as { code?: string })?.code,
+        error: message,
+        code: "NETWORK_ERROR",
       };
+    } finally {
+      clearTimeout(timeout);
     }
-
-    return mapMoveResponse(body);
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Network error";
-    return {
-      success: false,
-      error: message,
-      code: "NETWORK_ERROR",
-    };
   }
 }
 
