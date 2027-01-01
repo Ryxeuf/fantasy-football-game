@@ -151,3 +151,15 @@ done
 ```
 
 Aucun changement de schéma ni de flag. Pour revenir en arrière, annuler le commit de correction du moteur ou la PR entière selon le périmètre concerné.
+
+## Lot E — MOBILE-02 et FDM-06
+
+En recette · 1er janvier 2027 · mêmes accès que les feuilles de ligue, de coupe et amicales. Aucun nouveau flag ni changement de schéma.
+
+- Depuis le compendium, télécharger le kit. Sur une équipe, choisir « Garder ce roster hors ligne ». Le kit contient les règles Saison 3 du compendium, leur version et la date du téléchargement. Un avertissement apparaît après sept jours. Relancer le téléchargement pour actualiser les copies.
+- Sur une feuille ouverte avant le match, choisir « Préparer le kit hors ligne ». En mode avion, poursuivre la saisie des événements ou rouvrir l’adresse de la feuille pour accéder au formulaire autonome. Le kit ne remplace ni les horloges Live ni les étapes de gestion avant et après match.
+- Revenir en ligne avec la feuille ouverte ou la rouvrir. Chaque événement conserve son identifiant et sa révision attendue. Une réponse perdue doit être rejouée une seule fois côté métier. Si un autre appareil a modifié la feuille, vérifier le journal puis écarter ou réessayer la saisie. Un doublon potentiel demande une confirmation distincte.
+- Vérifier qu’une signature survenue entre-temps reste intacte, puis qu’une feuille clôturée refuse toute nouvelle saisie. Les signatures exigent une connexion et une file locale vide.
+- La copie privée et la file résident dans le navigateur. Synchroniser avant de se déconnecter, de changer de compte ou d’effacer les données du site. La déconnexion retire les données privées et conserve le compendium public.
+
+Recette automatisée sur DOM simulé et SQLite. À compléter sur Android, iOS et PostgreSQL, notamment pour le passage en mode avion après fermeture complète et les écritures concurrentes entre deux téléphones. Pour annuler le déploiement, laisser les files se vider puis retirer le client avant le contrôle serveur. Ne pas supprimer les données locales en attente.
