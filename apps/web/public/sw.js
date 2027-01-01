@@ -85,6 +85,27 @@ self.addEventListener("notificationclick", (event) => {
  * Activate event — claim clients immediately so the SW takes effect
  * without requiring a page reload.
  */
+self.addEventListener("install", (event) => event.waitUntil(self.skipWaiting()));
 self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
+});
+
+// Seuls les deux fichiers publics du kit sont enregistrés explicitement.
+// Aucune réponse API, page personnalisée ou requête de mutation en cache.
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  const kit = url.pathname === "/offline-kit" || url.pathname === "/offline-kit.js";
+  const page = request.mode === "navigate" &&
+    (/^\/(compendium|me\/teams)(\/|$)/.test(url.pathname) ||
+     /^\/(friendly|leagues|cups)\/pairings\/[^/]+\/sheet\/?$/.test(url.pathname));
+  if (!kit && !page) return;
+  event.respondWith(fetch(request).catch(async (err) => {
+    const cache = await caches.open("na-public-kit-v1");
+    const fallback = await cache.match(kit ? url.pathname : "/offline-kit");
+    if (!fallback) throw err;
+    return fallback;
+  }));
 });

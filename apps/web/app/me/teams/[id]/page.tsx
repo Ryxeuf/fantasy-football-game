@@ -1,4 +1,5 @@
 "use client";
+import OfflineKit from "../../../components/OfflineKit";
 import { useEffect, useMemo, useState } from "react";
 import { API_BASE } from "../../../auth-client";
 import { apiRequest } from "../../../lib/api-client";
@@ -660,6 +661,7 @@ export default function TeamDetailPage() {
               <span>{team?.name || t.teams.team}</span>
             )}
           </h1>
+          {id && team?.name && !isDeleted ? <OfflineKit team={{id,name:team.name,players:rosterPlayers}} /> : null}
           <div className="text-xs sm:text-sm text-gray-600 mt-1">
             {t.teams.roster}:{" "}
             {team?.roster ? (

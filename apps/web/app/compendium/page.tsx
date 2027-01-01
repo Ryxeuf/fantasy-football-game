@@ -1,3 +1,4 @@
+import OfflineKit from "../components/OfflineKit";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { chapters, compendium } from "./data";
@@ -53,6 +54,7 @@ export default function CompendiumIndexPage(): JSX.Element {
         <h1 className="mt-3 font-heading text-4xl font-bold text-nuffle-ivory sm:text-5xl">
           Compendium des règles
         </h1>
+        <OfflineKit />
         <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-nuffle-ivory/75 sm:text-base">
           Toutes les règles du jeu, organisées en chapitres consultables — du
           coup d&apos;envoi aux star players. Cliquez sur un chapitre pour le
