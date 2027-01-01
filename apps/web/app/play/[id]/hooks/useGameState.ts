@@ -39,6 +39,7 @@ export interface GameStateInfo {
   wsReconnecting: boolean;
   wsReconnectAttempt: number;
   /** WebSocket submitMove function */
+  recover: () => void;
   wsSubmitMove: ReturnType<typeof useGameSocket>["submitMove"];
   /** Raw socket reference for chat */
   gameSocket: ReturnType<typeof useGameSocket>["socket"];
@@ -85,91 +86,42 @@ export function useGameState(matchId: string): GameStateInfo {
   const [turnTimerDeadline, setTurnTimerDeadline] = useState<number | null>(null);
   const [turnTimerSeconds, setTurnTimerSeconds] = useState(0);
 
-  const isActiveMatch = matchStatus === "active";
+  const [refresh, setRefresh] = useState(0);
+  const recover = useCallback(() => setRefresh(n => n + 1), []);
+  const latest = useRef(0);
+  latest.current = Math.max(latest.current, revisionOf(state));
+  const acceptSnapshot = useCallback((snapshot: ExtendedGameState) => {
+    const revision = revisionOf(snapshot);
+    if (revision < latest.current) return false;
+    latest.current = revision;
+    setState(snapshot);
+    setStateSource("server");
+    return true;
+  }, [setState]);
 
-  // Ref for myTeamSide — used inside useCallback to avoid stale closures
-  const myTeamSideRef = useRef(myTeamSide);
-  myTeamSideRef.current = myTeamSide;
-
-  // Auth check + join
+  // A dropped request or a restarting server says nothing about membership.
   useEffect(() => {
-    (async () => {
-      const matchToken = localStorage.getItem("match_token");
-      if (matchToken) return;
-      try {
-        const authToken = localStorage.getItem("auth_token");
-        if (!authToken) { window.location.href = "/lobby"; return; }
-        try {
-          const data = await apiRequest<{ match: { id: string }; matchToken: string }>(
-            "/match/join",
-            { method: "POST", body: JSON.stringify({ matchId }) },
-          );
-          localStorage.setItem("match_token", data.matchToken);
-        } catch (err) {
-          // Match introuvable — nettoyer session + queue matchmaking
-          if (!(err instanceof ApiClientError)) throw err;
-          localStorage.removeItem("match_token");
-          await fetch(`${API_BASE}/matchmaking/leave`, {
-            method: "DELETE",
-            headers: { Authorization: `Bearer ${authToken}` },
-          }).catch(() => {});
-          window.location.href = "/play";
-        }
-      } catch {
-        localStorage.removeItem("match_token");
-        const authToken = localStorage.getItem("auth_token");
-        if (authToken) {
-          await fetch(`${API_BASE}/matchmaking/leave`, {
-            method: "DELETE",
-            headers: { Authorization: `Bearer ${authToken}` },
-          }).catch(() => {});
-        }
-        window.location.href = "/play";
-      }
-    })();
-  }, []);
-
-  // Match status check
-  useEffect(() => {
-    (async () => {
-      try {
-        const token = localStorage.getItem("auth_token");
-        if (!token) { window.location.href = "/lobby"; return; }
-        try {
-          const data = await apiRequest<{ status?: string }>(
-            `/match/${matchId}/summary`,
-          );
-          const status = data?.status;
-          if (status) setMatchStatus(status);
-          if (
-            status !== "active" &&
-            status !== "prematch" &&
-            status !== "prematch-setup" &&
-            status !== "ended"
-          ) {
-            window.location.href = `/waiting/${matchId}`;
-          }
-        } catch {
-          // Match introuvable — nettoyer session + queue matchmaking
-          localStorage.removeItem("match_token");
-          await fetch(`${API_BASE}/matchmaking/leave`, {
-            method: "DELETE",
-            headers: { Authorization: `Bearer ${token}` },
-          }).catch(() => {});
-          window.location.href = "/play";
-        }
-      } catch {
-        localStorage.removeItem("match_token");
-        const authToken = localStorage.getItem("auth_token");
-        if (authToken) {
-          await fetch(`${API_BASE}/matchmaking/leave`, {
-            method: "DELETE",
-            headers: { Authorization: `Bearer ${authToken}` },
-          }).catch(() => {});
-        }
-        window.location.href = "/play";
-      }
-    })();
+    let cancelled = false;
+    const token = localStorage.getItem("auth_token");
+    if (!token) { window.location.href = "/lobby"; return; }
+    if (!localStorage.getItem("match_token")) {
+      void apiRequest<{matchToken:string}>("/match/join", {
+        method:"POST", body:JSON.stringify({matchId})
+      }).then(data=>{
+        if (!cancelled && data.matchToken) localStorage.setItem("match_token",data.matchToken);
+      }).catch(()=>{ /* The authenticated summary decides whether to leave. */ });
+    }
+    void apiRequest<{status?:string}>(`/match/${matchId}/summary`).then(({status})=>{
+      if(cancelled || !status || latest.current > 0) return;
+      setMatchStatus(previous=>previous ?? status);
+      if(!["active","prematch","prematch-setup","ended"].includes(status))
+        window.location.href = `/waiting/${matchId}`;
+    }).catch(error=>{
+      if(cancelled || !(error instanceof ApiClientError) || error.status !== 404) return;
+      localStorage.removeItem("match_token");
+      window.location.href="/play";
+    });
+    return ()=>{cancelled=true};
   }, [matchId]);
 
   // Load team names
@@ -207,40 +159,6 @@ export function useGameState(matchId: string): GameStateInfo {
     })();
   }, [matchId]);
 
-  // Load initial game state (une seule fois)
-  const initialLoadDone = useRef(false);
-  useEffect(() => {
-    if (initialLoadDone.current) return;
-    (async () => {
-      try {
-        const token = localStorage.getItem("auth_token");
-        if (!token) return;
-        const data = await apiRequest<{
-          gameState?: unknown;
-          matchStatus?: string;
-          matchMode?: string;
-          aiTeamSide?: "A" | "B" | null;
-          myTeamSide?: "A" | "B";
-          isMyTurn?: boolean;
-        }>(`/match/${matchId}/state`);
-        if (data?.gameState) {
-          setState(normalizeState(data.gameState));
-          setStateSource("server");
-          if (data.matchStatus) setMatchStatus(data.matchStatus);
-          if (data.matchMode) setMatchMode(data.matchMode);
-          if (data.aiTeamSide !== undefined) setAiTeamSide(data.aiTeamSide);
-          if (data.myTeamSide) setMyTeamSide(data.myTeamSide);
-          if (typeof data.isMyTurn === "boolean") setIsMyTurn(data.isMyTurn);
-          initialLoadDone.current = true;
-          return;
-        }
-      } catch {}
-
-      // This is an online match. A failed state request must not create
-      // a playable synthetic match; polling reconnects to the saved state.
-    })();
-  }, [matchId, teamNameA, teamNameB]);
-
   // WebSocket — single connection for real-time game state updates + move submission + chat
   const {
     connected: wsConnected,
@@ -249,21 +167,19 @@ export function useGameState(matchId: string): GameStateInfo {
     submitMove: sendMove,
     socket: gameSocket,
   } = useGameSocket(matchId, {
-    onStateUpdate: useCallback((data: StateUpdatedPayload) => {
-      if (data.gameState) {
-        const gs = normalizeState(data.gameState);
-        setState(gs);
-        setStateSource("server");
-        // Derive isMyTurn from game state so opponent instantly knows when it's their turn
-        const coach = (gs as ExtendedGameState & {asyncDecision?: {coach:string}}).asyncDecision?.coach;
-        const derived = coach ? coach === myTeamSideRef.current : deriveIsMyTurn(gs, myTeamSideRef.current);
-        setIsMyTurn(derived);
-        // Detect phase transitions (e.g. prematch-setup → active)
-        if (gs.gamePhase === "playing" && gs.half >= 1) {
-          setMatchStatus("active");
-        }
-      }
-    }, []),
+    onStateUpdate: (data: StateUpdatedPayload) => {
+      if (!data.gameState) return;
+      const gs = normalizeState(data.gameState);
+      if (data.matchId !== matchId || !acceptSnapshot(gs)) return;
+      if (gs.preMatch) setIsMyTurn(deriveIsMyTurn(gs, myTeamSide));
+      if (gs.gamePhase === "playing" && gs.half >= 1)
+        setMatchStatus(previous => previous === "ended" ? previous : "active");
+    },
+    onResyncState: data => {
+      if (data.success && data.gameState && (!data.matchId || data.matchId === matchId))
+        acceptSnapshot(normalizeState(data.gameState));
+      recover();
+    },
     onMatchEnded: useCallback((data: MatchEndedPayload) => {
       if (data.gameState) {
         setState(normalizeState(data.gameState));
@@ -298,16 +214,22 @@ export function useGameState(matchId: string): GameStateInfo {
   //   - 30 s heartbeat when WebSocket is healthy.
   //   - 10 s base when WS is degraded, with exponential backoff up to 60 s
   //     on consecutive failures to avoid stampeding the API at scale.
-  //   - Disabled during our setup placement turn to avoid conflicts.
+  //   - During setup only explicit recovery may replace local placement.
   const isMySetupTurn = state?.preMatch?.phase === "setup" && state?.preMatch?.currentCoach === myTeamSide;
+  const handledRefresh = useRef(0);
   useEffect(() => {
-    if (isMySetupTurn) return;
+    if (isMySetupTurn && handledRefresh.current === refresh) return;
+    handledRefresh.current = refresh;
 
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let failureCount = 0;
+    let active: AbortController | undefined;
 
     const tick = async () => {
+      const controller = new AbortController();
+      active = controller;
+      const timeout = setTimeout(() => controller.abort(), 12000);
       try {
         const token = localStorage.getItem("auth_token");
         if (!token) {
@@ -322,19 +244,20 @@ export function useGameState(matchId: string): GameStateInfo {
           aiTeamSide?: "A" | "B" | null;
           myTeamSide?: "A" | "B";
           isMyTurn?: boolean;
-        }>(`/match/${matchId}/state`);
+        }>(`/match/${matchId}/state`, {signal: controller.signal});
         if (!cancelled && data?.gameState) {
-          setState(normalizeState(data.gameState));
-          setStateSource("server");
-          if (data.matchStatus) setMatchStatus(data.matchStatus);
+          const accepted = acceptSnapshot(normalizeState(data.gameState));
+          if (accepted && data.matchStatus) setMatchStatus(previous => previous === "ended" ? previous : data.matchStatus!);
           if (data.matchMode) setMatchMode(data.matchMode);
           if (data.aiTeamSide !== undefined) setAiTeamSide(data.aiTeamSide);
           if (data.myTeamSide) setMyTeamSide(data.myTeamSide);
-          if (typeof data.isMyTurn === "boolean") setIsMyTurn(data.isMyTurn);
+          if (accepted && typeof data.isMyTurn === "boolean") setIsMyTurn(data.isMyTurn);
         }
         failureCount = 0;
       } catch {
         failureCount = Math.min(failureCount + 1, 30);
+      } finally {
+        clearTimeout(timeout);
       }
     };
 
@@ -347,13 +270,23 @@ export function useGameState(matchId: string): GameStateInfo {
       }, delay);
     };
 
-    schedule();
-
+    void tick().then(() => { if (!isMySetupTurn) schedule(); });
     return () => {
       cancelled = true;
+      active?.abort();
       if (timer) clearTimeout(timer);
     };
-  }, [matchId, isMySetupTurn, wsConnected]);
+  }, [matchId, isMySetupTurn, wsConnected, refresh, acceptSnapshot]);
+
+  useEffect(() => {
+    const wake = () => { if (!document.hidden) recover(); };
+    window.addEventListener("online", recover);
+    document.addEventListener("visibilitychange", wake);
+    return () => {
+      window.removeEventListener("online", recover);
+      document.removeEventListener("visibilitychange", wake);
+    };
+  }, [recover]);
 
   // The versioned snapshot already contains score, half and turn. A late
   // unversioned summary must never overwrite a resumed decision.
@@ -378,18 +311,22 @@ export function useGameState(matchId: string): GameStateInfo {
     try {
       const command = {requestId: crypto.randomUUID(), expectedRevision: revision};
       // A returning async coach can act before the socket has rejoined.
-      if (matchMode === "async") return await submitMoveHttp(API_BASE,matchId,move,command);
-      return await sendMove(move, command);
+      const result = matchMode === "async"
+        ? await submitMoveHttp(API_BASE,matchId,move,command)
+        : await sendMove(move, command);
+      if (!result || (!result.success && ["NETWORK_ERROR","SERVER_ERROR","STALE_REVISION","REQUEST_CONFLICT"].includes(result.code ?? ""))) recover();
+      return result;
     } catch {
+      recover();
       // Both transports failed. Never retry as an unversioned legacy move.
       return { success: false, error: "Envoi incertain. Actualisez le plateau." };
     }
-  }, [sendMove, revision, matchMode, matchId]);
+  }, [sendMove, revision, matchMode, matchId, recover]);
 
   // A stale summary or socket update must not give control to the wrong side.
   const decisionCoach = (state as (ExtendedGameState & {asyncDecision?:{coach:string}}) | null)?.asyncDecision?.coach;
-  const snapshotTurn = state && matchMode === "async" && myTeamSide
-    ? state.gamePhase !== "ended" && (decisionCoach ? decisionCoach === myTeamSide : deriveIsMyTurn(state,myTeamSide))
+  const snapshotTurn = state && myTeamSide && (matchMode === "async" || (state.gamePhase === "playing" && !state.preMatch))
+    ? matchStatus !== "ended" && state.gamePhase !== "ended" && (decisionCoach ? decisionCoach === myTeamSide : deriveIsMyTurn(state,myTeamSide))
     : isMyTurn;
 
   return {
@@ -398,7 +335,7 @@ export function useGameState(matchId: string): GameStateInfo {
     opponentDisconnected, opponentDisconnectedAt,
     turnTimerDeadline, turnTimerSeconds,
     wsConnected, wsReconnecting, wsReconnectAttempt,
-    wsSubmitMove, gameSocket,
+    recover, wsSubmitMove, gameSocket,
     setState, setMatchStatus, setMyTeamSide, setIsMyTurn,
   };
 }

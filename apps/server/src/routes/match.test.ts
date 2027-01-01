@@ -1517,6 +1517,7 @@ describe("Route: POST /match/:id/move (S25.5m)", () => {
     await handleSubmitMove(req, res);
 
     expect(mockProcessMove).toHaveBeenCalledWith("match-42", "user-1", move, command);
+    expect(res.payload).toMatchObject({success:false,code:"STALE_REVISION"});
     expect(res.statusCode).toBe(409);
   });
 

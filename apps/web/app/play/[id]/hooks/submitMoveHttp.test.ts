@@ -85,8 +85,7 @@ describe("submitMoveHttp — HTTP fallback for move submission (S25.5m ApiRespon
       vi.fn().mockResolvedValue({
         ok: false,
         status: 403,
-        json: () =>
-          Promise.resolve({ success: false, error: "Not your turn" }),
+        json: () => Promise.resolve({ success: false, error: "Not your turn" }),
       }),
     );
 
@@ -97,7 +96,10 @@ describe("submitMoveHttp — HTTP fallback for move submission (S25.5m ApiRespon
   });
 
   it("returns error payload when network request fails", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Network error")));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockRejectedValue(new Error("Network error")),
+    );
 
     const result = await submitMoveHttp(apiBase, matchId, move);
 
@@ -157,5 +159,72 @@ describe("submitMoveHttp — HTTP fallback for move submission (S25.5m ApiRespon
     expect(result.success).toBe(true);
     expect(result.gameState).toEqual({ currentPlayer: "A" });
     expect(result.moveCount).toBe(5);
+  });
+});
+
+describe("ENGINE-02 — récupération HTTP", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
+  const command = { requestId: "durable", expectedRevision: 7 };
+  const move = { type: "MOVE", playerId: "p", to: { x: 1, y: 2 } } as const;
+  it.each([false, true])(
+    "récupère un reçu sans modifier la commande (trajet %s)",
+    async (batch) => {
+      localStorage.setItem("auth_token", "test");
+      const post = vi
+        .fn()
+        .mockRejectedValueOnce(new Error("ACK perdu"))
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            success: true,
+            data: { moveCount: 9, isMyTurn: true },
+          }),
+        });
+      vi.stubGlobal("fetch", post);
+      const route = batch ? [move.to, { x: 2, y: 2 }] : undefined;
+      expect(await submitMoveHttp("", "m", move, command, route)).toMatchObject(
+        { success: true, moveCount: 9 },
+      );
+      expect(post).toHaveBeenCalledTimes(2);
+      expect(post.mock.calls[0][0]).toBe(
+        batch ? "/match/m/route" : "/match/m/move",
+      );
+      expect(post.mock.calls[0][1].body).toBe(post.mock.calls[1][1].body);
+      expect(JSON.parse(post.mock.calls[1][1].body)).toMatchObject(command);
+    },
+  );
+  it("ne rejoue jamais une décision refusée", async () => {
+    localStorage.setItem("auth_token", "test");
+    const post = vi
+      .fn()
+      .mockResolvedValue({
+        ok: false,
+        status: 409,
+        json: async () => ({
+          code: "VERSION_MISMATCH",
+          error: "Version incompatible",
+        }),
+      });
+    vi.stubGlobal("fetch", post);
+    expect(await submitMoveHttp("", "m", move, command)).toMatchObject({
+      success: false,
+      code: "VERSION_MISMATCH",
+    });
+    expect(post).toHaveBeenCalledOnce();
+  });
+  it("limite à deux tentatives même si le serveur reste indisponible", async () => {
+    localStorage.setItem("auth_token", "test");
+    const post = vi
+      .fn()
+      .mockResolvedValue({ ok: false, status: 503, json: async () => ({}) });
+    vi.stubGlobal("fetch", post);
+    expect(await submitMoveHttp("", "m", move, command)).toMatchObject({
+      success: false,
+      code: "SERVER_ERROR",
+    });
+    expect(post).toHaveBeenCalledTimes(2);
   });
 });

@@ -241,6 +241,35 @@ describe("GAME-01 — commandes asynchrones", () => {
     expect(mocks.apply).not.toHaveBeenCalled();
   });
 
+  it("conserve le budget du coach après réaction, redémarrage et perte de reçu", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2027-01-01T10:00:00Z"));
+      Object.assign(saved, {currentTurnUserId:"alice", currentTurnDeadline:new Date(Date.now()+90000)});
+      mocks.update.mockImplementation(async ({data}) => Object.assign(saved,data));
+      const decision = { id:"d", coach:"B", options:[{id:"push"}] };
+      const replay = {revision:1, command:{type:"BLOCK"}, journal:[]};
+      mocks.start.mockReturnValue({status:"waiting",state,decision,replay});
+      await processMove("m","alice",{type:"BLOCK",playerId:"p",targetId:"q"},command);
+      saved = JSON.parse(JSON.stringify(saved));
+      expect((saved as any).currentTurnDeadline).toBeNull();
+      vi.setSystemTime(new Date("2027-01-01T11:00:00Z"));
+      const answer = {type:"ANSWER_DECISION",decisionId:"d",optionId:"push"} as unknown as typeof move;
+      const metadata = {requestId:"reaction",expectedRevision:1};
+      const mismatch = Object.assign(new Error("version"),{name:"ResolutionIntegrityError",code:"version-mismatch"});
+      mocks.resume.mockImplementationOnce(()=>{throw mismatch});
+      expect(await processMove("m","bob",answer,metadata)).toMatchObject({code:"VERSION_MISMATCH"});
+      expect(saved.turns).toHaveLength(2);
+      mocks.resume.mockReturnValue({status:"completed",state,journal:[]});
+      const result = await processMove("m","bob",answer,metadata);
+      expect(result.success).toBe(true);
+      expect(saved).toMatchObject({currentTurnUserId:"alice",currentTurnDeadline:new Date(Date.now()+90000)});
+      expect(await processMove("m","bob",answer,metadata)).toEqual(result);
+      expect(mocks.update).toHaveBeenCalledTimes(2);
+      expect(mocks.insert).toHaveBeenCalledTimes(2);
+    } finally { vi.useRealTimers(); }
+  });
+
   it("reprend une esquive sans relancer le mouvement initial", async () => {
     const decision = {
       id: "dodge",

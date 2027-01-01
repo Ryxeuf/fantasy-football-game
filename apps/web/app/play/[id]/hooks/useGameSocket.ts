@@ -284,15 +284,18 @@ export function useGameSocket(
     const helpers = createGameSocketHelpers(socket);
     helpersRef.current = helpers;
 
+    let generation = 0;
     /** Join the match room and optionally request a state resync. */
     const joinAndResync = (isReconnect: boolean) => {
+      const current = ++generation;
       helpers.joinMatch(matchId).then((res) => {
+        if (generation !== current || socketRef.current !== socket) return;
         if (res.ok) {
           setJoined(true);
           // After a reconnect, request the latest gameState to catch up
           if (isReconnect) {
             helpers.requestResync(matchId).then((resyncRes) => {
-              optionsRef.current.onResyncState?.(resyncRes);
+              if (generation === current && socketRef.current === socket) optionsRef.current.onResyncState?.(resyncRes);
             });
           }
         } else {
@@ -308,11 +311,12 @@ export function useGameSocket(
       setReconnectAttempt(0);
       setError(null);
 
-      // Join the match room on first connect
-      joinAndResync(false);
+      // Manager reconnect precedes namespace connect. Join exactly once.
+      joinAndResync(generation > 0);
     });
 
     socket.on("disconnect", () => {
+      generation++;
       setConnected(false);
       setJoined(false);
     });
@@ -332,8 +336,7 @@ export function useGameSocket(
       setReconnecting(false);
       setReconnectAttempt(0);
       setError(null);
-      // Re-join the room and resync state after successful reconnect
-      joinAndResync(true);
+
     });
 
     socket.io.on("reconnect_failed", () => {

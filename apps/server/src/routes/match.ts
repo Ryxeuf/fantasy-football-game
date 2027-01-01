@@ -145,6 +145,7 @@ const MOVE_ERROR_STATUS: Record<string, number> = {
   INVALID_COMMAND: 400,
   STALE_REVISION: 409,
   REQUEST_CONFLICT: 409,
+  VERSION_MISMATCH: 409,
   ENGINE_ERROR: 400,
 };
 
@@ -166,7 +167,7 @@ export async function handleSubmitMove(
           });
 
     if (!result.success) {
-      sendError(res, result.error, MOVE_ERROR_STATUS[result.code] ?? 500);
+      res.status(MOVE_ERROR_STATUS[result.code] ?? 500).json({ success: false, error: result.error, code: result.code });
       return;
     }
 
@@ -191,7 +192,7 @@ router.post("/:id/route", authUser, requireFeatureFlag(MOVEMENT_PLANNER_FLAG),
         { type: "MOVE", playerId, to: steps[0] },
         { requestId, expectedRevision }, steps);
       if (!result.success) {
-        sendError(res, result.error, MOVE_ERROR_STATUS[result.code] ?? 500);
+        res.status(MOVE_ERROR_STATUS[result.code] ?? 500).json({ success: false, error: result.error, code: result.code });
         return;
       }
       sendSuccess(res, {

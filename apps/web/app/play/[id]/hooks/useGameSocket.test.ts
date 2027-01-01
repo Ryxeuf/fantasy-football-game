@@ -1,3 +1,5 @@
+import { act, renderHook } from "@testing-library/react";
+import { useGameSocket } from "./useGameSocket";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 // --- Mock socket.io-client ---
@@ -7,9 +9,11 @@ const mockSocket = {
   emit: vi.fn(),
   connect: vi.fn(),
   disconnect: vi.fn(),
+  removeAllListeners: vi.fn(),
   connected: false,
   id: "test-socket-id",
   io: {
+    removeAllListeners: vi.fn(),
     on: vi.fn(),
     off: vi.fn(),
   },
@@ -324,4 +328,35 @@ describe("useGameSocket — reconnection helpers", () => {
     expect(result.success).toBe(false);
     expect(result.error).toBe("Match not found");
   });
+});
+
+it("rejoint une fois par connexion et ignore le reçu de la connexion perdue", async () => {
+  localStorage.setItem("auth_token", "fixture");
+  mockSocket.on.mockReset();
+  mockSocket.io.on.mockReset();
+  const joins: Array<(r:{ok:boolean})=>void> = [];
+  const resync = vi.fn();
+  mockSocket.emit.mockReset().mockImplementation((event, _payload, ack) => {
+    if (event === "game:join-match") joins.push(ack);
+    if (event === "game:request-resync") ack({success:true,matchId:"m"});
+  });
+  const view = renderHook(()=>useGameSocket("m",{onResyncState:resync}));
+  const signal = (event:string) => mockSocket.on.mock.calls.find(([key])=>key===event)![1]();
+  try {
+    await act(async()=>{
+      signal("connect");
+      signal("disconnect");
+      mockSocket.io.on.mock.calls.find(([key])=>key==="reconnect")![1]();
+      signal("connect");
+      expect(joins).toHaveLength(2);
+      joins[0]({ok:true});
+    });
+    expect(view.result.current.joined).toBe(false);
+    await act(async()=>{joins[1]({ok:true})});
+    expect(view.result.current.joined).toBe(true);
+    expect(resync).toHaveBeenCalledOnce();
+  } finally {
+    view.unmount();
+    localStorage.removeItem("auth_token");
+  }
 });

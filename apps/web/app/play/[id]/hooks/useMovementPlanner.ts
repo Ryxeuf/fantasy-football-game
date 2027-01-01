@@ -38,6 +38,7 @@ export function useMovementPlanner(
   rerolled?: number,
   seenRevision?: number,
   restored?: RestoredRoute,
+  recover?: () => void,
 ) {
   const flag = useFeatureFlagOrOff(MOVEMENT_PLANNER_FLAG);
   const player = state?.players.find((p) => p.id === state.selectedPlayerId);
@@ -196,10 +197,15 @@ export function useMovementPlanner(
         },
         () => generation.current === session,
       );
-      if (session === generation.current && message) setError(message);
+      if (session === generation.current && message) {
+        setError(message);
+        recover?.();
+      }
     } catch {
-      if (session === generation.current)
+      if (session === generation.current) {
         setError("Trajet interrompu. Vérifie le plateau.");
+        recover?.();
+      }
     } finally {
       finish?.(confirmed);
       lock.current = false;
