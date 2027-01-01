@@ -84,6 +84,10 @@ import { useGameChat } from "./hooks/useGameChat";
 // `normalizeState` extracted to ./utils/normalize-state.ts (S26.0a refactor).
 
 export default function PlayByIdPage({ params }: { params: { id: string } }) {
+  return <MatchSession key={params.id} params={params} />;
+}
+
+function MatchSession({ params }: { params: { id: string } }) {
   const matchId = params.id;
 
   // État du jeu centralisé via hook
@@ -93,7 +97,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
     opponentDisconnected, opponentDisconnectedAt,
     turnTimerDeadline, turnTimerSeconds,
     wsConnected, wsReconnecting, wsReconnectAttempt,
-    wsSubmitMove, gameSocket,
+    recover, wsSubmitMove, gameSocket,
     setState, setMatchStatus, setMyTeamSide, setIsMyTurn,
   } = useGameState(matchId);
 
@@ -283,7 +287,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
       setState(normalizeState(next));
       setIsMyTurn(mine);
       if (next.gamePhase === "ended") setMatchStatus("ended");
-    }, start, rerolled, seenRevision, restored);
+    }, start, rerolled, seenRevision, restored, recover);
   const moveSubmitting = singleSubmitting || plan.busy || !!motion;
 
 
