@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { setup, applyMove, canPlayerContinueMoving } from '../index';
 import { GameState, RNG, Move } from '../core/types';
-import { canFoul, calculateFoulAssists } from './foul';
+import { foulPreview, canFoul, calculateFoulAssists } from './foul';
 
 function makeTestRNG(values: number[]): RNG {
   let i = 0;
@@ -201,5 +201,42 @@ describe('Regle: Sneaky Git', () => {
     const result = applyMove(state, move, rng);
 
     expect(canPlayerContinueMoving(result, 'A1')).toBe(false);
+  });
+});
+
+describe('foulPreview', () => {
+  it('ignore les doubles avec Sournois mais conserve le risque arbitral', () => {
+    const state = createFoulTestState();
+    state.players[0].skills = ['sneaky-git'];
+    expect(foulPreview(state, 'A1', 'B1')!.expelled).toBe(0);
+    state.officiousRefForDrive = true;
+    expect(foulPreview(state, 'A1', 'B1')!.expelled).toBeCloseTo(1 / 6);
+  });
+
+  it('énumère les issues sans modifier le match ni compter deux fois les doubles', () => {
+    const state = createFoulTestState();
+    const before = structuredClone(state);
+    const info = foulPreview(state, 'A1', 'B1')!;
+    expect(info.offense.map(p => p.id)).toEqual(['A2']);
+    expect(info.required).toBe(7);
+    expect(info.armor).toBeCloseTo(21 / 36);
+    expect(info.ko).toBeCloseTo(21 * 9 / 1296);
+    expect(info.casualty).toBeCloseTo(21 * 6 / 1296);
+    expect(info.stunned + info.ko + info.casualty).toBeCloseTo(info.armor);
+    expect(info.expelled).toBeCloseTo(1 / 6 + 18 / 216);
+    expect(state).toEqual(before);
+  });
+
+  it('cumule défense, arbitre et pot-de-vin et refuse une cible debout', () => {
+    const state = createFoulTestState();
+    state.players.push({ ...state.players[0], team: 'B', id: 'B2', pos: { x: 9, y: 7 } });
+    state.officiousRefForDrive = true;
+    state.bribesRemaining = { teamA: 1, teamB: 0 };
+    const info = foulPreview(state, 'A1', 'B1')!;
+    expect(info.defense[0].id).toBe('B2');
+    expect(info.required).toBe(8);
+    const doubles = 1 / 6 + 12 / 216;
+    expect(info.expelled).toBeCloseTo((doubles + (1 - doubles) / 6) / 6);
+    expect(foulPreview(state, 'A1', 'B2')).toBeUndefined();
   });
 });

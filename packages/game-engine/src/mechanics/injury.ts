@@ -18,7 +18,7 @@ import { resolveBlockInjury, type BlockInjuryChoices } from './block-injury';
  * made against a player with this skill. Used by Dwarf Deathroller and
  * similarly armored star players.
  */
-function armoredSkullModifier(player: Player): number {
+export function armoredSkullModifier(player: Player): number {
   return hasSkill(player, 'armored-skull') ? -1 : 0;
 }
 

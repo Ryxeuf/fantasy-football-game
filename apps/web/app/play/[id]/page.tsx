@@ -1,8 +1,9 @@
 "use client";
 import { PushInset } from "./components/PushMarks";
+import { FoulPreview } from "./components/FoulPreview";
 import { PassPreview } from "./components/PassPreview";
 import { ThrowPreview } from "./components/ThrowPreview";
-import { passPreview, throwPreview } from "@bb/game-engine";
+import { foulPreview, passPreview, throwPreview } from "@bb/game-engine";
 import { projectPush } from "./utils/push-preview";
 import { blockForecast } from "./utils/block-preview";
 import { blockConsequence } from "./utils/block-consequence";
@@ -374,18 +375,22 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
   useEffect(() => {
     if (throwIntent && !throwInfo) setThrowIntent(undefined);
   }, [throwIntent,throwInfo]);
-  type PassMove = Extract<Move, { type: "PASS" | "HANDOFF" }>;
-  const [passIntent, setPassIntent] = useState<{move:PassMove; rev:number}>();
-  function previewPass(move:PassMove) {
-    if (state && !moveSubmitting && isMyTurn) setPassIntent({move, rev:revision(state)});
+  type TargetMove = Extract<Move, { type: "PASS" | "HANDOFF" | "FOUL" }>;
+  const [targetIntent, setTargetIntent] = useState<{move:TargetMove; rev:number}>();
+  function previewTarget(move:TargetMove) {
+    if (state && !moveSubmitting && isMyTurn) setTargetIntent({move, rev:revision(state)});
   }
-  const passInfo = state && passIntent && isMyTurn && !moveSubmitting &&
-    revision(state) === passIntent.rev && state.selectedPlayerId === passIntent.move.playerId &&
-    legal.some(m => m.type === passIntent.move.type && m.playerId === passIntent.move.playerId && m.targetId === passIntent.move.targetId)
-    ? passPreview(state,passIntent.move.playerId,passIntent.move.targetId,passIntent.move.type === "HANDOFF") : undefined;
+  const validTarget = state && targetIntent && isMyTurn && !moveSubmitting &&
+    revision(state) === targetIntent.rev && state.selectedPlayerId === targetIntent.move.playerId &&
+    legal.some(m => m.type === targetIntent.move.type && m.playerId === targetIntent.move.playerId && m.targetId === targetIntent.move.targetId)
+    ? targetIntent.move : undefined;
+  const passInfo = state && validTarget && validTarget.type !== "FOUL"
+    ? passPreview(state, validTarget.playerId, validTarget.targetId, validTarget.type === "HANDOFF") : undefined;
+  const foulInfo = state && validTarget?.type === "FOUL"
+    ? foulPreview(state, validTarget.playerId, validTarget.targetId) : undefined;
   useEffect(() => {
-    if (passIntent && !passInfo) setPassIntent(undefined);
-  }, [passIntent,passInfo]);
+    if (targetIntent && !passInfo && !foulInfo) setTargetIntent(undefined);
+  }, [targetIntent,passInfo,foulInfo]);
   const [pushPick,setPushPick] = useState<{decision:string;option:string}>();
   const [blockIntent, setBlockIntent] = useState<{ move: Extract<Move, { type: "BLOCK" }>; rev: number }>();
   const candidate = blockIntent?.move;
@@ -452,12 +457,12 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
     if (player && plan.blitz && player.team !== state.currentPlayer &&
         (plan.route || !legal.some(m => m.type === "BLOCK" && m.playerId === state.selectedPlayerId &&
           m.targetId === player.id)) && plan.approach(player.id)) return;
-    if (!started && state.selectedPlayerId && player &&
+    if ((!started || currentAction === "FOUL") && state.selectedPlayerId && player &&
         (currentAction === "PASS" ||
          currentAction === "HANDOFF" || currentAction === "FOUL")) {
       const command = legal.find(m => "playerId" in m && "targetId" in m &&
         m.type === currentAction && m.playerId === state.selectedPlayerId && m.targetId === player.id);
-      if ((command?.type === "PASS" || command?.type === "HANDOFF") && plan.showBlockPreview) return previewPass(command);
+      if ((command?.type === "PASS" || command?.type === "HANDOFF" || command?.type === "FOUL") && plan.showBlockPreview) return previewTarget(command);
       if (command && command.type !== "PLACE") {
         applyOrSubmitMove({ move: command, isActiveMatch, submitMove, setState, setIsMyTurn, createRNG });
       }
@@ -698,11 +703,17 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
         setThrowTeamMateThrownId(null);
         setCurrentAction(null);
       }}/>}
-    {passInfo && passIntent && !decision && <PassPreview state={state} info={passInfo}
-      cancel={() => setPassIntent(undefined)}
+    {foulInfo && targetIntent && !decision && <FoulPreview info={foulInfo}
+      cancel={() => setTargetIntent(undefined)}
       confirm={() => {
-        setPassIntent(undefined);
-        applyOrSubmitMove({ move:passIntent.move, isActiveMatch, submitMove, setState, setIsMyTurn, createRNG });
+        setTargetIntent(undefined);
+        applyOrSubmitMove({ move:targetIntent.move, isActiveMatch, submitMove, setState, setIsMyTurn, createRNG });
+      }}/>}
+    {passInfo && targetIntent && !decision && <PassPreview state={state} info={passInfo}
+      cancel={() => setTargetIntent(undefined)}
+      confirm={() => {
+        setTargetIntent(undefined);
+        applyOrSubmitMove({ move:targetIntent.move, isActiveMatch, submitMove, setState, setIsMyTurn, createRNG });
       }}/>}
     {forecast && !decision && <BlockDialog info={forecast} ruleset={state.ruleset}
       cancel={() => setBlockIntent(undefined)}
@@ -815,7 +826,7 @@ export default function PlayByIdPage({ params }: { params: { id: string } }) {
           <button disabled={kickoffBusy} className="mx-auto block rounded-lg bg-slate-900 p-3 text-white"
             onClick={()=>handlePlaceKickoffBall({x:myTeamSide==="A"?20:5,y:7})}>Viser le centre adverse</button>}
         {isActiveMatch && isMyTurn && state.half>0 && !kickoff && state.preMatch?.phase !== "setup" && state.gamePhase !== "ended" &&
-          <CoachControls previewPass={plan.showBlockPreview ? previewPass : undefined} showBlockPreview={plan.showBlockPreview} planMove={plan.enabled ? plan.pick : undefined} key={JSON.stringify([state.selectedPlayerId, currentAction, started])}
+          <CoachControls previewTarget={plan.showBlockPreview ? previewTarget : undefined} showBlockPreview={plan.showBlockPreview} planMove={plan.enabled ? plan.pick : undefined} key={JSON.stringify([state.selectedPlayerId, currentAction, started])}
             state={state} busy={moveSubmitting} moves={legal.filter((m): m is Move =>
               m.type !== "PLACE" && (started || !("playerId" in m) || m.playerId !== selected?.id ||
                 (m.type === currentAction && m.type !== "BLITZ") || (m.type === "STAND_UP" && currentAction === "MOVE") ||
