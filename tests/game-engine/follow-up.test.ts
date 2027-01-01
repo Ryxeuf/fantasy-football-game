@@ -16,7 +16,8 @@ describe("Système de follow-up", () => {
     const testState = { ...state };
     testState.players = testState.players.map((p) => {
       if (p.id === "A1") return { ...p, pos: { x: 10, y: 7 } };
-      if (p.id === "B1") return { ...p, pos: { x: 10, y: 8 } };
+      // Éviter la sortie sur blessure avant le choix de poussée.
+      if (p.id === "B1") return { ...p, av: 13, pos: { x: 10, y: 8 } };
       // Déplacer tous les autres joueurs loin
       if (p.team === "B" && p.id !== "B1")
         return { ...p, pos: { x: 20, y: 20 } };
@@ -71,7 +72,7 @@ describe("Système de follow-up", () => {
     const testState = { ...state };
     testState.players = testState.players.map((p) => {
       if (p.id === "A1") return { ...p, pos: { x: 10, y: 7 } };
-      if (p.id === "B1") return { ...p, pos: { x: 10, y: 8 } };
+      if (p.id === "B1") return { ...p, pos: { x: 10, y: 9 } };
       return p;
     });
 
@@ -109,7 +110,7 @@ describe("Système de follow-up", () => {
     const testState = { ...state };
     testState.players = testState.players.map((p) => {
       if (p.id === "A1") return { ...p, pos: { x: 10, y: 7 } };
-      if (p.id === "B1") return { ...p, pos: { x: 10, y: 8 } };
+      if (p.id === "B1") return { ...p, pos: { x: 10, y: 9 } };
       return p;
     });
 
