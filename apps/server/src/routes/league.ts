@@ -1,3 +1,4 @@
+import { requireFeatureFlag } from "../middleware/requireFeatureFlag";
 import { clockCommand } from "../services/sheet-clock";
 import { sheetClock } from "../services/league-match-sheet";
 /**
@@ -161,6 +162,7 @@ import {
   type AssignPoolsBody,
 } from "../schemas/league-pool.schemas";
 import {
+  connectEngineSheet,
   createMatchSheet,
   refreshMatchSheetSnapshots,
   addEvent as addMatchSheetEvent,
@@ -3463,6 +3465,27 @@ router.patch(
 );
 router.get("/pairings/:pairingId/sheet/clock", authUser, handleSheetClock);
 router.post("/pairings/:pairingId/sheet/clock", authUser, validate(clockCommand), handleSheetClock);
+router.post(
+  "/pairings/:pairingId/sheet/engine",
+  authUser,
+  requireFeatureFlag("online_play"),
+  async (req: AuthenticatedRequest, res: Response) => {
+    const userId = requireUserId(req, res);
+    if (!userId) return;
+    const { matchId, contentRevision } = req.body ?? {};
+    if ((matchId !== null && (typeof matchId !== "string" || !/^[a-zA-Z0-9_-]{1,128}$/.test(matchId))) ||
+        !Number.isSafeInteger(contentRevision) || contentRevision < 0) {
+      sendError(res, "Identifiant de partie ou révision invalide", 400);
+      return;
+    }
+    try {
+      const result = await connectEngineSheet({ pairingId: req.params.pairingId, userId, matchId, contentRevision });
+      sendSuccess(res, result);
+    } catch (error) {
+      domainError(res, error);
+    }
+  },
+);
 router.post(
   "/pairings/:pairingId/sheet/events",
   authUser,

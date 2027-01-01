@@ -3,6 +3,8 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { prisma } from "../prisma";
 import {
   addEvent,
+  connectEngineSheet,
+  finishEngineSheet,
   sheetClock,
   getMatchSheet,
   createMatchSheet,
@@ -144,6 +146,7 @@ async function fixture(kind: "league" | "cup" | "friendly") {
     awayInput,
     commishInput,
     homeTeam,
+    awayTeam,
     homePlayer,
     sheet,
   };
@@ -155,6 +158,88 @@ describe.runIf(process.env.MATCH_SHEET_DB_TEST === "1")(
   "match sheet with a real database",
   () => {
     afterAll(() => prisma.$disconnect());
+
+    it("FDM-07 lie B au domicile, importe une fois et ne rejoue pas après invalidation", async () => {
+      const match = await fixture("league");
+      const game = await prisma.match.create({
+        data: {
+          seed: "engine-sheet", mode: "async", status: "active",
+          teamSelections: { create: [
+            { userId: match.awayInput.userId, teamId: match.awayTeam.id, team: "A", createdAt: new Date(1000) },
+            { userId: match.homeInput.userId, teamId: match.homeTeam.id, team: "B", createdAt: new Date(2000) },
+          ] },
+        },
+      });
+      const link = { ...match.homeInput, matchId: game.id, contentRevision: 0 };
+      await createMatchSheet(match.homeInput);
+      await expect(connectEngineSheet({ ...link, userId: "outsider" })).rejects.toMatchObject({ code: "forbidden" });
+      await expect(connectEngineSheet(link)).resolves.toEqual({ imported: false });
+      await expect(submitByCoach(match.homeInput)).rejects.toMatchObject({code:"sheet_conflict"});
+      await prisma.match.update({ where: {id:game.id}, data: {
+        status: "ended", turns: { create: {number: 1, payload: { type:"gameplay-move",gameState:{
+          score:{teamA:0,teamB:1}, players:[{team:"B",number:1,id:"B1",name:"Marqueur"}],
+          matchStats:{ B1:{touchdowns:1} },
+        }}} },
+      }});
+      await finishEngineSheet(game.id);
+      await finishEngineSheet(game.id);
+      await expect(connectEngineSheet(link)).resolves.toEqual({ imported: true });
+      const draft = await match.sheet();
+      expect(draft.events).toMatchObject([{ kind:"touchdown",team:"home",actorPlayerId:match.homePlayer.id }]);
+      const player = () => prisma.teamPlayer.findUniqueOrThrow({where:{id:match.homePlayer.id}});
+      expect((await player()).spp).toBe(0);
+      await validateByCommissioner({...match.commishInput,contentRevision:draft.contentRevision});
+      await finishEngineSheet(game.id);
+      expect((await player()).spp).toBe(3);
+      expect(await match.sheet()).toMatchObject({status:"validated",scoreHome:1,scoreAway:0});
+      await invalidateMatchSheet(match.commishInput);
+      await finishEngineSheet(game.id);
+      expect(await match.sheet()).toMatchObject({status:"invalidated",engineMatchId:game.id});
+      expect((await match.sheet()).events).toHaveLength(1);
+      expect((await player()).spp).toBe(0);
+      expect(await prisma.match.findUnique({where:{id:game.id}})).not.toBeNull();
+    });
+
+    it("FDM-07 crée automatiquement une seule feuille depuis une partie du calendrier",async()=>{
+      vi.stubEnv("FEATURE_FLAGS_FORCE_ENABLED","true");
+      try {
+        const match=await fixture("league");
+        const game=await prisma.match.create({data:{
+          seed:"league-engine",mode:"async",status:"ended",leaguePairingId:match.pairing.id,
+          teamSelections:{create:[
+            {userId:match.homeInput.userId,teamId:match.homeTeam.id,team:"A",createdAt:new Date(1000)},
+            {userId:match.awayInput.userId,teamId:match.awayTeam.id,team:"B",createdAt:new Date(2000)},
+          ]},
+          turns:{create:{number:1,payload:{gameState:{score:{teamA:0,teamB:0},players:[],matchStats:{}}}}},
+        }});
+        await finishEngineSheet(game.id);
+        await finishEngineSheet(game.id);
+        expect(await match.sheet()).toMatchObject({status:"draft",engineMatchId:game.id,events:[]});
+        expect(await prisma.leagueMatchSheet.count({where:{pairingId:match.pairing.id}})).toBe(1);
+        await validateByCommissioner(match.commishInput);
+        expect(await prisma.match.count({where:{leaguePairingId:match.pairing.id}})).toBe(1);
+        expect(await prisma.match.findUnique({where:{id:game.id}})).toMatchObject({leaguePairingId:null,status:"ended"});
+      } finally {vi.unstubAllEnvs()}
+    });
+
+    it("FDM-07 refuse un journal manuel et traduit le forfait en coupe",async()=>{
+      const match=await fixture("cup");
+      const game=await prisma.match.create({data:{
+        seed:"cup-engine",mode:"async",status:"ended",forfeitedAt:new Date(),forfeitWinnerSide:"A",
+        teamSelections:{create:[
+          {userId:match.awayInput.userId,teamId:match.awayTeam.id,team:"A",createdAt:new Date(1000)},
+          {userId:match.homeInput.userId,teamId:match.homeTeam.id,team:"B",createdAt:new Date(2000)},
+        ]},
+      }});
+      await createMatchSheet(match.homeInput);
+      const event=await addEvent({...match.homeInput,event:{kind:"touchdown",team:"home",actorPlayerId:match.homePlayer.id}});
+      const link={...match.homeInput,matchId:game.id};
+      await expect(connectEngineSheet({...link,contentRevision:1})).rejects.toMatchObject({code:"sheet_conflict"});
+      expect((await match.sheet()).events).toHaveLength(1);
+      await removeEvent({...match.homeInput,eventId:event.id});
+      await connectEngineSheet({...link,contentRevision:2});
+      expect(await match.sheet()).toMatchObject({forfeitSide:"home",events:[],status:"draft"});
+    });
 
     it("sérialise deux changements simultanés sans modifier les signatures", async () => {
       vi.stubEnv("FEATURE_FLAGS_FORCE_ENABLED", "true");
