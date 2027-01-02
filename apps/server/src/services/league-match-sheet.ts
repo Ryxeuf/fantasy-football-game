@@ -1,3 +1,5 @@
+import { lockActiveMatch } from "./match-command";
+import { engineSides, ProjectionError, projectEngineResult } from "./engine-sheet";
 import {advanceClock, ClockConflict, type ClockCommand} from "./sheet-clock";
 import type {SheetClock,SheetClockView} from "@bb/shared-types";
 /**
@@ -1587,6 +1589,7 @@ export async function addEvent(input: {
 
   return withSheetWrite(ctx, async () => {
     const sheet = await loadSheetOrThrow(ctx);
+    requireFinishedImport(sheet);
     const base = event.offlineBase;
     if (base && (!event.mutationId || base.userId !== input.userId || base.sheetId !== sheet.id)) {
       throw new MatchSheetError("sheet_content_changed", "La feuille ou le compte a changé.");
@@ -1966,7 +1969,10 @@ export async function updatePreMatch(input: {
 
     if (p.weatherTable !== undefined) data.weatherTable = p.weatherTable;
     if (p.weather !== undefined) data.weather = p.weather;
-    if (p.forfeitSide !== undefined) data.forfeitSide = p.forfeitSide;
+    if (p.forfeitSide !== undefined) {
+      if (p.forfeitSide) requireFinishedImport(sheet);
+      data.forfeitSide = p.forfeitSide;
+    }
     if (p.tossWinner !== undefined) data.tossWinner = p.tossWinner;
     if (p.tossChoice !== undefined) data.tossChoice = p.tossChoice;
     if (p.popularityHome !== undefined) data.popularityHome = p.popularityHome;
@@ -2702,6 +2708,7 @@ export async function submitByCoach(input: {
   });
   const { updated, notify } = await withSheetWrite(ctx, async () => {
     const sheet = await loadSheetOrThrow(ctx);
+    requireFinishedImport(sheet);
     ensureEditable(sheet.status);
     requireSheetVersion(input, input.requireVersion);
     checkContentRevision(input.contentRevision, sheet.contentRevision);
@@ -3495,6 +3502,7 @@ async function validateLockedSheet(ctx: PairingContext, input: ValidateMatchShee
   hateRolls: readonly HateRoll[];
 }> {
   const sheet = await loadSheetOrThrow(ctx);
+  requireFinishedImport(sheet);
   if (sheet.status === "validated") {
     throw new MatchSheetError("already_validated", "Feuille deja validee");
   }
@@ -5922,6 +5930,7 @@ export async function getMatchSheet(input: {
   return {
     sheet: {
       ...(sheet as Record<string, unknown>),
+      ...(!viewerOwned.length && !commissioner && { engineMatchId: undefined }),
       ...((sheet.status === "submitted_home" || sheet.status === "submitted_away") &&
         sheet.submittedByHomeAt && sheet.submittedByAwayAt && { status: "both_submitted" }),
       winningsHome: autoWinnings.home,
@@ -6044,4 +6053,245 @@ export async function sheetClock(pairingId: string, userId: string, command?: Cl
       throw error;
     }
   });
+}
+
+function requireFinishedImport(sheet: {
+  engineMatchId?: string | null;
+  engineImportedAt?: Date | null;
+}) {
+  if (sheet.engineMatchId && !sheet.engineImportedAt)
+    throw new MatchSheetError(
+      "sheet_conflict",
+      "Partie en ligne liée. Importez le résultat ou détachez la partie avant de poursuivre.",
+    );
+}
+
+export async function connectEngineSheet(input: {
+  pairingId: string;
+  userId: string;
+  matchId: string | null;
+  contentRevision: number;
+}) {
+  const ctx = await loadPairingContext(input.pairingId);
+  if (
+    !coachSide(ctx, input.userId) &&
+    !(await isCommissioner(ctx, input.userId))
+  )
+    throw new MatchSheetError("forbidden", "Accès réservé aux participants.");
+  return applyEngineSheet(ctx, input.matchId, input.contentRevision);
+}
+
+async function applyEngineSheet(
+  ctx: PairingContext,
+  matchId: string | null,
+  revision?: number,
+) {
+  try {
+    return await withSheetWrite(ctx, async () => {
+      const sheet = await loadSheetOrThrow(ctx);
+      if (matchId && sheet.engineMatchId === matchId && sheet.engineImportedAt)
+        return { imported: true };
+      if (
+        sheet.status !== "draft" ||
+        sheet.submittedByHomeAt ||
+        sheet.submittedByAwayAt ||
+        sheet.engineImportedAt
+      )
+        throw new MatchSheetError(
+          "sheet_conflict",
+          "Une feuille signée, invalidée ou déjà importée ne peut pas être remplacée.",
+        );
+      checkContentRevision(revision, sheet.contentRevision);
+      if (matchId && revision === undefined && !sheet.engineMatchId) {
+        const source = await prisma.match.findUnique({
+          where: { id: matchId },
+          select: { leaguePairingId: true },
+        });
+        if (source?.leaguePairingId !== ctx.pairingId)
+          return { imported: false };
+      }
+      if (!matchId) {
+        if (!sheet.engineMatchId) return { imported: false };
+        await prisma.leagueMatchSheet.update({
+          where: { id: sheet.id },
+          data: { engineMatchId: null, contentRevision: { increment: 1 } },
+        });
+        return { imported: false };
+      }
+      if (
+        (sheet.engineMatchId && sheet.engineMatchId !== matchId) ||
+        sheet.forfeitSide ||
+        parseStringArray(sheet.motmPlayerIds).length ||
+        (await prisma.leagueMatchEvent.count({
+          where: { matchSheetId: sheet.id },
+        }))
+      )
+        throw new MatchSheetError(
+          "sheet_conflict",
+          "Le journal doit être vide et sans forfait ni JDM.",
+        );
+      // Avoid missing the terminal move when it commits during linking.
+      await lockActiveMatch(prisma, matchId);
+      const match = await prisma.match.findUnique({
+        where: { id: matchId },
+        select: {
+          mode: true,
+          status: true,
+          aiOpponent: true,
+          cancelledAt: true,
+          forfeitedAt: true,
+          forfeitWinnerSide: true,
+          leagueSeasonId: true,
+          leagueScoredAt: true,
+          leaguePairingId: true,
+          teamSelections: {
+            orderBy: { createdAt: "asc" },
+            select: { teamId: true, userId: true, createdAt: true },
+          },
+          turns: {
+            orderBy: { number: "desc" },
+            take: 1,
+            select: { payload: true },
+          },
+        },
+      });
+      if (
+        !match ||
+        match.aiOpponent ||
+        match.cancelledAt ||
+        match.leagueScoredAt ||
+        !["async", "realtime"].includes(match.mode) ||
+        !["active", "prematch-setup", "ended"].includes(match.status) ||
+        (match.leagueSeasonId && !match.leaguePairingId) ||
+        (match.leaguePairingId &&
+          (ctx.kind !== "league" || match.leaguePairingId !== ctx.pairingId))
+      )
+        throw new MatchSheetError(
+          "sheet_conflict",
+          "Partie indisponible ou résultat déjà comptabilisé.",
+        );
+      const sides = engineSides(ctx, match.teamSelections);
+      if (match.status === "active" || match.status === "prematch-setup") {
+        if (!sheet.engineMatchId) {
+          await prisma.leagueMatchSheet.update({
+            where: { id: sheet.id },
+            data: { engineMatchId: matchId, contentRevision: { increment: 1 } },
+          });
+          if (ctx.kind === "league")
+            await markPairingPredictionsClosed(ctx.pairingId);
+          else if (ctx.kind === "cup")
+            await markCupPairingPredictionsClosed(ctx.pairingId);
+        }
+        return { imported: false };
+      }
+      const payload = match.turns[0]?.payload;
+      const winner = match.forfeitedAt
+        ? match.forfeitWinnerSide
+        : payload?.type === "forfeit"
+          ? payload.gameState?.matchResult?.winner
+          : null;
+      if ((match.forfeitedAt || payload?.type === "forfeit") && !winner)
+        throw new ProjectionError("Forfait sans vainqueur.");
+      const { events, motmPlayerIds, forfeitSide } = projectEngineResult(
+        payload?.gameState,
+        sides,
+        {
+          home: parseRosterSnapshot(sheet.rosterSnapshotHome)?.players ?? [],
+          away: parseRosterSnapshot(sheet.rosterSnapshotAway)?.players ?? [],
+        },
+        winner,
+      );
+      const now = new Date();
+      await prisma.leagueMatchSheet.update({
+        where: { id: sheet.id },
+        data: {
+          engineMatchId: matchId,
+          engineImportedAt: now,
+          contentRevision: { increment: 1 },
+          forfeitSide,
+          motmPlayerIds,
+        },
+      });
+      if (events.length)
+        await prisma.leagueMatchEvent.createMany({
+          data: events.map((event, index) => ({
+            ...event,
+            matchSheetId: sheet.id,
+            occurredAt: new Date(now.getTime() + index - events.length),
+            meta: { ...event.meta, source: "engine" },
+          })),
+        });
+      // La validation du commissaire crée son Match comptable. Libérer la FK
+      // unique seulement après avoir conservé l'identité de la partie source.
+      if (match.leaguePairingId) {
+        const result = await prisma.match.updateMany({
+          where: {
+            id: matchId,
+            leaguePairingId: ctx.pairingId,
+            leagueScoredAt: null,
+            status: "ended",
+            cancelledAt: null,
+          },
+          // La feuille garde le lien de provenance. Seul le match comptable
+          // doit rester éligible à recordLeagueMatchResult et aux classements.
+          data: { leaguePairingId: null, leagueRoundId: null, leagueSeasonId: null },
+        });
+        if (!result.count)
+          throw new MatchSheetError("sheet_conflict", "Le résultat a changé.");
+      }
+      if (ctx.kind === "league")
+        await markPairingPredictionsClosed(ctx.pairingId);
+      else if (ctx.kind === "cup")
+        await markCupPairingPredictionsClosed(ctx.pairingId);
+      return { imported: true };
+    });
+  } catch (e) {
+    if (e instanceof ProjectionError)
+      throw new MatchSheetError("sheet_conflict", e.message);
+    if (e instanceof Error && "code" in e && e.code === "P2002")
+      throw new MatchSheetError(
+        "sheet_conflict",
+        "Cette partie est déjà liée à une autre feuille.",
+      );
+    throw e;
+  }
+}
+
+// Toujours après le commit moteur. Une erreur laisse la partie terminée et
+// le bouton d'import disponible pour une nouvelle tentative.
+export async function finishEngineSheet(matchId: string) {
+  const sheet = await prisma.leagueMatchSheet.findUnique({
+    where: { engineMatchId: matchId },
+    select: {
+      engineImportedAt: true,
+      pairingId: true,
+      cupPairingId: true,
+      friendlyId: true,
+    },
+  });
+  if (sheet?.engineImportedAt) return;
+  let id = sheet?.pairingId ?? sheet?.cupPairingId ?? sheet?.friendlyId;
+  if (!id) {
+    const match = await prisma.match.findUnique({
+      where: { id: matchId },
+      select: {
+        leaguePairingId: true,
+        leagueScoredAt: true,
+        aiOpponent: true,
+        mode: true,
+      },
+    });
+    if (
+      !match?.leaguePairingId ||
+      match.leagueScoredAt ||
+      match.aiOpponent ||
+      match.mode === "offline"
+    )
+      return;
+    id = match.leaguePairingId;
+    const ctx = await loadPairingContext(id);
+    if (!(await liveFlagEnabled("online_play", ctx.homeOwnerId))) return "disabled" as const;
+    await createMatchSheet({ pairingId: id, userId: ctx.homeOwnerId });
+  }
+  await applyEngineSheet(await loadPairingContext(id), matchId);
 }

@@ -1,3 +1,4 @@
+import { onEngineMatchEnded } from "../services/engine-sheet-hook";
 import { lockActiveMatch, revisionOf } from "./match-command";
 /**
  * Sprint R — Lot R.E.1 : game mode async backend.
@@ -352,6 +353,7 @@ export async function forceEndTurnOnDeadline(
     );
   }
 
+  if (matchEnded) await onEngineMatchEnded(matchId);
   return {
     matchId,
     previousPlayer,

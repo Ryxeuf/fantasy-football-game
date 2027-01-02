@@ -5,13 +5,18 @@
  * SON côté (le bouton lui était masqué).
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 
 vi.mock("next/navigation", () => ({
   useParams: () => ({ id: "cp-1" }),
   useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
 }));
 
+const flags = vi.hoisted(() => new Set<string>());
+vi.mock("../../../../hooks/useFeatureFlag", () => ({
+  useFeatureFlagOrOff: (key:string) => flags.has(key),
+  useFeatureFlag: () => false,
+}));
 const apiRequest = vi.fn();
 vi.mock("../../../../lib/api-client", () => ({
   apiRequest: (...args: unknown[]) => apiRequest(...args),
@@ -87,6 +92,7 @@ const DOUBLE = { competitionKind: "cup", leagueId: "cup-9", competitionRules: {
 
 describe("feuille de match — double validation", () => {
   beforeEach(() => {
+    flags.clear();
     apiRequest.mockReset();
   });
 
@@ -180,4 +186,20 @@ describe("feuille de match — double validation", () => {
     await screen.findByTestId("validate-sheet");
     expect(screen.queryByTestId("submit-sheet")).toBeNull();
   });
+});
+
+it("FDM-07 transmet seulement la référence de partie et la révision affichée", async () => {
+  flags.add("online_play");
+  apiRequest.mockResolvedValue(sheetResponse({
+    ...DOUBLE, sheet: {id:"ms1",status:"draft",events:[],contentRevision:5},
+  }));
+  render(<MatchSheetPage/>);
+  fireEvent.click(await screen.findByText("Remplir depuis une partie en ligne"));
+  fireEvent.change(screen.getByLabelText("Identifiant de partie"), {target:{value:"https://nufflearena.fr/play/game-7?ref=share"}});
+  fireEvent.click(screen.getByText("Lier et importer"));
+  await waitFor(()=>expect(apiRequest).toHaveBeenCalledWith(
+    "/leagues/pairings/cp-1/sheet/engine",
+    { method:"POST",body:JSON.stringify({matchId:"game-7",contentRevision:5}) },
+  ));
+  flags.clear();
 });

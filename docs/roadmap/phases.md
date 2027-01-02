@@ -163,3 +163,15 @@ En recette · 1er janvier 2027 · mêmes accès que les feuilles de ligue, de co
 - La copie privée et la file résident dans le navigateur. Synchroniser avant de se déconnecter, de changer de compte ou d’effacer les données du site. La déconnexion retire les données privées et conserve le compendium public.
 
 Recette automatisée sur DOM simulé et SQLite. À compléter sur Android, iOS et PostgreSQL, notamment pour le passage en mode avion après fermeture complète et les écritures concurrentes entre deux téléphones. Pour annuler le déploiement, laisser les files se vider puis retirer le client avant le contrôle serveur. Ne pas supprimer les données locales en attente.
+
+## Lot F — FDM-07 et GAME-07
+
+En recette · 1er janvier 2027 · accès via le flag existant `online_play`. Déployer les deux colonnes facultatives et l’index unique avant le serveur, puis le client.
+
+- Dans une feuille vide de ligue, coupe ou amical, choisir « Remplir depuis une partie en ligne » puis coller le lien de jeu ou son identifiant. Les deux sélections et leurs propriétaires doivent correspondre à la rencontre. Les entraînements IA et les parties annulées sont exclus.
+- Une partie active peut être détachée avant import. Une partie terminée est importée immédiatement. En ligue, un match déjà rattaché au calendrier peut ouvrir automatiquement la feuille à la fin de la partie. Le bouton d’actualisation permet de reprendre après une panne.
+- Les statistiques du dernier état serveur alimentent le brouillon. Vérifier les touchdowns, passes réussies, interceptions, sorties, blessures et JDM. Ce relevé ne restitue pas la chronologie des tours. Le moteur ne relie pas systématiquement chaque sortie à sa victime dans les compteurs finaux. La blessure est alors conservée séparément de la sortie créditée. Une identité incertaine ou un score incohérent bloque l’import.
+- Les signatures et la validation suivent le circuit habituel. Le lien unique conserve la provenance après correction ou invalidation. Pour une partie liée au calendrier, la feuille reprend le lien vers la rencontre et libère la place du match comptable, sans supprimer les tours de la partie jouée.
+- Recette automatisée sur SQLite avec A à l’extérieur, double import, validation, réversion des PSP, feuille manuelle protégée, forfait en coupe et création automatique depuis le calendrier. Compléter la recette sur PostgreSQL avec deux requêtes simultanées et sur deux appareils.
+
+Pour revenir en arrière, détacher les parties en attente puis retirer le client et les hooks serveur. Conserver les colonnes de provenance et les journaux importés.

@@ -1,3 +1,4 @@
+import { onEngineMatchEnded } from "./engine-sheet-hook";
 import { prisma } from "../prisma";
 import { broadcastMatchForfeited } from "./game-broadcast";
 import { updateEloAfterMatch } from "./elo-update";
@@ -70,7 +71,7 @@ async function executeForfeit(matchId: string, forfeitingUserId: string): Promis
   // Verify match is still active
   const match = await prisma.match.findUnique({
     where: { id: matchId },
-    select: { id: true, status: true, mode: true },
+    select: { id: true, status: true, mode: true, leaguePairingId: true },
   });
 
   if (!match || match.mode === "async" || match.status !== "active") {
@@ -150,6 +151,13 @@ async function executeForfeit(matchId: string, forfeitingUserId: string): Promis
     await updateEloAfterMatch(prisma as any, userAId, userBId, scoreA, scoreB);
   } catch {
     // ELO update error — non-blocking
+  }
+
+  const imported = await onEngineMatchEnded(matchId);
+  // A scheduled pairing is settled only by sheet validation.
+  if (match.leaguePairingId && imported !== "disabled") {
+    broadcastMatchForfeited(matchId, forfeitingUserId, forfeitState);
+    return;
   }
 
   // L.7 — report forfeit to league standings (non-blocking).

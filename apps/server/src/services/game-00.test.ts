@@ -4,6 +4,8 @@ import { markTurnDeadline } from "./async-match";
 
 const mocks = vi.hoisted(() => ({
   settled: vi.fn(),
+  finishSheet: vi.fn(),
+  logError: vi.fn(),
   queued: vi.fn(),
   elo: vi.fn(),
   ended: vi.fn(),
@@ -84,7 +86,8 @@ vi.mock("./connected-users", () => ({ isUserConnectedToMatch: () => true }));
 vi.mock("./ai-loop", () => ({}));
 vi.mock("./ai-setup", () => ({}));
 vi.mock("./ai-kickoff", () => ({}));
-vi.mock("../utils/server-log", () => ({ serverLog: { warn: vi.fn() } }));
+vi.mock("./league-match-sheet", () => ({ finishEngineSheet: mocks.finishSheet }));
+vi.mock("../utils/server-log", () => ({ serverLog: { warn: vi.fn(), error: mocks.logError } }));
 
 const move = { type: "MOVE", playerId: "p", to: { x: 2, y: 1 } } as const;
 const state = { currentPlayer: "A", gamePhase: "playing" };
@@ -146,8 +149,21 @@ describe("GAME-01 — commandes asynchrones", () => {
     }));
     expect(mocks.insert).toHaveBeenCalledTimes(1);
     expect(mocks.ended).toHaveBeenCalledTimes(1);
+    expect(mocks.finishSheet).toHaveBeenCalledTimes(options.aiOpponent ? 0 : 1);
+    if (!options.aiOpponent) expect(mocks.finishSheet).toHaveBeenCalledWith("m");
     expect(mocks.settled).not.toHaveBeenCalled();
     expect(mocks.elo).not.toHaveBeenCalled();
+  });
+
+  it("FDM-07 — conserve la fin de partie si l’import de la feuille échoue", async () => {
+    const error = new Error("Feuille en conflit");
+    mocks.finishSheet.mockRejectedValueOnce(error);
+    mocks.apply.mockReturnValue({ ...state, gamePhase: "ended", players: [] });
+
+    expect((await processMove("m", "alice", move, command)).success).toBe(true);
+    expect(mocks.logError).toHaveBeenCalledWith(expect.stringContaining("FDM-07"), error);
+    expect(mocks.ended).toHaveBeenCalledTimes(1);
+    expect(mocks.settled).not.toHaveBeenCalled();
   });
 
   it("préserve seulement l’Elo du matchmaking identifié en base", async () => {
