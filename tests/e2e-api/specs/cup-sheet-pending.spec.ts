@@ -19,7 +19,7 @@ interface CupDTO {
         id: string;
         homeTeam: { id: string; name: string; ownerId: string };
         awayTeam: { id: string; name: string; ownerId: string } | null;
-        matchSheet?: { status: string } | null;
+        matchSheet: { status: string; forfeit: boolean } | null;
       }>;
     }>;
   };
@@ -71,12 +71,14 @@ describe("E2E API — feuille de coupe à valider", () => {
     const half = (await get<CupDTO>(`/cup/${cup.id}`, commish.token)).cup;
     expect(half.rounds[0].pairings.find((p) => p.id === pairing.id)!.matchSheet).toEqual({
       status: "submitted_home",
+      forfeit: false,
     });
 
     await postSheet(`${base}/submit`, awayToken, {});
     const both = (await get<CupDTO>(`/cup/${cup.id}`, commish.token)).cup;
     expect(both.rounds[0].pairings.find((p) => p.id === pairing.id)!.matchSheet).toEqual({
       status: "both_submitted",
+      forfeit: false,
     });
 
     // La boîte du commissaire : une entrée de COUPE.
