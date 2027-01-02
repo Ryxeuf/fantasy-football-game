@@ -189,3 +189,21 @@ Recette complémentaire sur téléphone — partager un JSON, annuler puis confi
 Le créateur de la coupe et les administrateurs peuvent contrôler les résultats d’une coupe terminée ou archivée avant téléchargement. Le rapport sépare les erreurs bloquantes des exemptions, annulations et forfaits exclus. Déployer le serveur avant le web pour disposer des deux équipes et de l’indicateur de forfait validé.
 
 L’export reste en bêta. Le [dossier NAF](naf-export.md) décrit le jeu témoin local, les limites et la validation externe à obtenir avant publication.
+
+## Lot I — MOBILE-01 et I18N-01
+
+Le menu reste ouvert en rotation sous 1 024 px. Il donne accès au kit hors ligne et à l’installation proposée par le navigateur, avec une aide manuelle en l’absence d’invite. Le partage JSON annulé ne télécharge rien. Si le partage échoue ou manque, le navigateur télécharge le fichier.
+
+Les commandes et erreurs du menu et du kit suivent le choix FR/EN. Le compendium reste en français. Les libellés issus de la feuille gardent la langue de la copie. Actualiser le kit en ligne pour récupérer cette version avant de perdre la connexion.
+
+### Recette restant à effectuer sur Android et iOS
+
+Sur Chrome Android puis Safari iOS, noter appareil, version, langue, orientation et résultat de chaque étape. Répéter en français et en anglais.
+
+1. Depuis le menu, installer ou suivre l’aide, puis lancer depuis l’écran d’accueil. Vérifier la disparition du bouton en mode autonome.
+2. Ouvrir les outils, passer du portrait au paysage, faire défiler le menu et ouvrir le kit. Vérifier la lisibilité des tableaux et l’accès au dernier bouton.
+3. Enregistrer une équipe et une feuille depuis l’application installée. En mode avion, rouvrir le kit, ajouter un événement, revenir en ligne et vérifier une seule synchronisation.
+4. Partager une composition, annuler puis réessayer. Vérifier le fichier reçu et le téléchargement de secours sur un navigateur sans partage de fichiers.
+5. Contrôler le message après refus du stockage et la reprise après rétablissement des permissions.
+
+Le scénario Playwright `tests/e2e-ui/specs/mobile-kit.spec.ts` couvre la rotation et les deux langues sur navigateur. Il ne valide pas les dialogues système.
