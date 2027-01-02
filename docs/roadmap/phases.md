@@ -175,3 +175,11 @@ En recette · 1er janvier 2027 · accès via le flag existant `online_play`. Dé
 - Recette automatisée sur SQLite avec A à l’extérieur, double import, validation, réversion des PSP, feuille manuelle protégée, forfait en coupe et création automatique depuis le calendrier. Compléter la recette sur PostgreSQL avec deux requêtes simultanées et sur deux appareils.
 
 Pour revenir en arrière, détacher les parties en attente puis retirer le client et les hooks serveur. Conserver les colonnes de provenance et les journaux importés.
+
+## Lot G — ROSTER-01 et IMPORT-01
+
+Le JSON v1 transporte les quantités par poste et le staff entre les modes simple et avancé, hors coupe et règlement de tournoi. Sélectionner le même roster, la même saison et le même format. Vérifier les écarts et les champs ignorés avant confirmation, puis contrôler le budget avant création.
+
+Les stars, les PSP, les améliorations et les coups de pouce restent locaux. Une réduction d’effectif qui supprimerait un joueur amélioré bloque l’import. Les plafonds combinés de Gros Bras et de spécialistes et les places des stars sont vérifiés. Aucune inscription en ligue ou en coupe ne suit le fichier.
+
+Recette complémentaire sur téléphone — partager un JSON, annuler puis confirmer son import, vérifier les limites en Sevens. Le format FUMBBL reste à étudier.
