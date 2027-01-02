@@ -56,6 +56,11 @@ describe("MOBILE-02 — kit public", () => {
       expect(document.querySelector("#private")?.textContent).toContain(
         "En attente",
       );
+      localStorage.setItem("language", "en");
+      window.dispatchEvent(new Event("storage"));
+      expect(document.querySelector("#private")?.textContent).toContain("Pending");
+      expect(document.querySelector("#private button")?.textContent).toBe("Add to local log");
+      localStorage.removeItem("language");
       clearAuthTokens();
       window.dispatchEvent(new Event("storage"));
       expect(document.querySelector("#private")?.textContent).toBe("");

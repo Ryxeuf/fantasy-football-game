@@ -1,6 +1,7 @@
 // Lecteur autonome, sans dépendance au bundle Next ou aux réponses authentifiées.
 (() => {
   const section = document.getElementById("private");
+  let en = false;
   function owner() {
     try {
       const raw = localStorage.getItem("auth_token").split(".")[1];
@@ -17,18 +18,43 @@
   }
   function stamp(date) {
     return (
-      new Date(date).toLocaleString("fr-FR") +
+      new Date(date).toLocaleString(en ? "en-GB" : "fr-FR") +
       (Date.now() - date > 7 * 86400000
-        ? " · Copie ancienne, actualisez en ligne."
+        ? en
+          ? " · Outdated copy, refresh online."
+          : " · Copie ancienne, actualisez en ligne."
         : "")
     );
   }
   function show() {
     section.replaceChildren();
-    const date = Number(localStorage.getItem("na:kit-date"));
+    en = /(?:^|; *)NEXT_LOCALE=en(?:;|$)/.test(document.cookie);
+    let date;
+    try {
+      const language = localStorage.getItem("language");
+      if (language === "en" || language === "fr") en = language === "en";
+      date = Number(localStorage.getItem("na:kit-date"));
+    } catch {
+      date = null;
+    }
+    document.documentElement.lang = en ? "en" : "fr";
+    document.title = "NuffleArena · " + (en ? "Offline kit" : "Kit hors ligne");
+    document.querySelector("h1").textContent = document.title;
+    document.querySelector("h2").textContent = en
+      ? "Compendium · Season 3 (French)"
+      : "Compendium · Saison 3";
+    if (date === null) {
+      document.getElementById("date").textContent = en
+        ? "Device storage unavailable."
+        : "Stockage local indisponible.";
+      return;
+    }
     document.getElementById("date").textContent = date
-      ? "Dernier téléchargement le " + stamp(date)
-      : "Préparez ce kit depuis le compendium avant de partir.";
+      ? (en ? "Last downloaded on " : "Dernier téléchargement le ") +
+        stamp(date)
+      : en
+        ? "Download this kit from the compendium before leaving."
+        : "Préparez ce kit depuis le compendium avant de partir.";
     const userId = owner();
     if (!userId) return;
     const prefix = "na:private:v1:" + encodeURIComponent(userId) + ":";
@@ -44,7 +70,11 @@
       add(
         panel,
         "p",
-        "Copie du " + stamp(sheet.date) + " · Validation en ligne uniquement.",
+        (en ? "Saved on " : "Copie du ") +
+          stamp(sheet.date) +
+          (en
+            ? " · Validation requires a connection."
+            : " · Validation en ligne uniquement."),
       );
       const start = prefix + "event:" + encodeURIComponent(sheet.id) + ":";
       const events = keys
@@ -55,7 +85,13 @@
         add(
           panel,
           "p",
-          (item.conflict ? "Conflit · " : "En attente · ") + item.label,
+          (item.conflict
+            ? en
+              ? "Conflict · "
+              : "Conflit · "
+            : en
+              ? "Pending · "
+              : "En attente · ") + item.label,
         );
       const form = sheet.form;
       function picker(parent, title, options) {
@@ -69,8 +105,8 @@
         value,
         label: sheet[value].name,
       }));
-      const team = picker(panel, "Équipe", sides);
-      const kind = picker(panel, "Événement", form.kinds);
+      const team = picker(panel, en ? "Team" : "Équipe", sides);
+      const kind = picker(panel, en ? "Event" : "Événement", form.kinds);
       kind.value = "touchdown";
       const fields = add(panel, "div", "");
       const blank = { value: "", label: "—" };
@@ -86,19 +122,35 @@
           value: String(i + 1),
           label: String(i + 1),
         }));
-      const half = form.halfAndTurn && picker(panel, "Mi-temps", numbers(2));
+      const half =
+        form.halfAndTurn && picker(panel, en ? "Half" : "Mi-temps", numbers(2));
       const turn =
-        form.halfAndTurn && picker(panel, "Tour", [blank, ...numbers(16)]);
-      const button = add(panel, "button", "Ajouter au journal local");
+        form.halfAndTurn &&
+        picker(panel, en ? "Turn" : "Tour", [blank, ...numbers(16)]);
+      const button = add(
+        panel,
+        "button",
+        en ? "Add to local log" : "Ajouter au journal local",
+      );
       function renderFields() {
         fields.replaceChildren();
         const rule = form.kinds.find((k) => k.value === kind.value);
-        const actor = picker(fields, "Joueur", players(team.value));
+        const actor = picker(
+          fields,
+          en ? "Player" : "Joueur",
+          players(team.value),
+        );
         const target =
           rule.target &&
           picker(
             fields,
-            rule.receiver ? "Réceptionneur" : "Cible",
+            rule.receiver
+              ? en
+                ? "Receiver"
+                : "Réceptionneur"
+              : en
+                ? "Target"
+                : "Cible",
             players(
               rule.receiver
                 ? team.value
@@ -107,16 +159,21 @@
                   : "home",
             ),
           );
-        const injury = rule.injury && picker(fields, "Gravité", form.injuries);
+        const injury =
+          rule.injury &&
+          picker(fields, en ? "Severity" : "Gravité", form.injuries);
         const kick =
           rule.value === "kickoff" &&
           form.kicks.length &&
-          picker(fields, "Coup d’envoi", [blank, ...form.kicks]);
+          picker(fields, en ? "Kick-off" : "Coup d’envoi", [
+            blank,
+            ...form.kicks,
+          ]);
         const stat =
           injury &&
           picker(
             fields,
-            "Séquelle",
+            en ? "Stat loss" : "Séquelle",
             ["ma", "st", "ag", "pa", "av"].map((value) => ({
               value,
               label: value.toUpperCase(),
@@ -145,7 +202,11 @@
             target.value &&
             target.value === actor.value
           )
-            return alert("Choisissez un autre réceptionneur.");
+            return alert(
+              en
+                ? "Choose a different receiver."
+                : "Choisissez un autre réceptionneur.",
+            );
           if (!confirm(label + " ?")) return;
           try {
             const prev = events.at(-1);
@@ -182,20 +243,33 @@
             );
             show();
           } catch {
-            add(panel, "p", "Échec du stockage. Saisie non enregistrée.");
+            add(
+              panel,
+              "p",
+              en
+                ? "Storage failed. Entry not saved."
+                : "Échec du stockage. Saisie non enregistrée.",
+            );
           }
         };
       }
       kind.onchange = team.onchange = renderFields;
       renderFields();
-      add(panel, "p", "À la reconnexion, ouvrez la feuille pour synchroniser.");
-      add(panel, "a", "Ouvrir la feuille").href = path;
+      add(
+        panel,
+        "p",
+        en
+          ? "Open the match sheet when back online to sync."
+          : "À la reconnexion, ouvrez la feuille pour synchroniser.",
+      );
+      add(panel, "a", en ? "Open match sheet" : "Ouvrir la feuille").href =
+        path;
     }
     for (const key of keys.filter((k) => k.startsWith(prefix + "team:"))) {
       const team = JSON.parse(localStorage.getItem(key));
       const panel = add(section, "details", "");
       add(panel, "summary", team.name + " · " + stamp(team.date));
-      add(panel, "p", "M · F · AG · CP · AR");
+      add(panel, "p", en ? "MA · ST · AG · PA · AV" : "M · F · AG · CP · AR");
       for (const p of team.players)
         add(
           panel,
