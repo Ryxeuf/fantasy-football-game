@@ -38,6 +38,7 @@ import { prisma } from "../prisma";
 import { createInAppNotification } from "./in-app-notifications";
 import {
   attachLocalMatchToCupPairing,
+  listCupRounds,
   cancelCupPairing,
   cupByesByTeamId,
   deleteLastCupRound,
@@ -404,4 +405,23 @@ describe("cycle d'une rencontre (match local)", () => {
     m.matchFind.mockResolvedValue({ cupPairingId: null });
     expect(await settleCupPairingForLocalMatch("orphan")).toEqual({ settled: false, roundCompleted: false });
   });
+});
+
+it("expose les deux équipes et seulement les forfaits validés", async () => {
+  (prisma.cupRound.findMany as unknown as MockFn).mockResolvedValueOnce([{
+    createdAt: new Date(),
+    pairings: ["submitted", "validated"].map((status, tableNumber) => ({
+      tableNumber,
+      homeTeam: { id: "h" },
+      awayTeam: { id: "a" },
+      localMatch: { teamAId: "a", teamBId: "h" },
+      matchSheet: { status, forfeitSide: "home" },
+    })),
+  }]);
+  const [round] = await listCupRounds("cup");
+  expect(round.pairings[0].localMatch).toMatchObject({ teamAId: "a", teamBId: "h" });
+  expect(round.pairings.map(p => p.matchSheet)).toEqual([
+    { status: "submitted", forfeit: false },
+    { status: "validated", forfeit: true },
+  ]);
 });

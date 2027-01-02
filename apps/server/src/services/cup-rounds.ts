@@ -113,14 +113,15 @@ export interface CupPairingView {
     readonly id: string;
     readonly status: string;
     readonly teamAId: string;
+    readonly teamBId: string | null;
     readonly scoreTeamA: number | null;
     readonly scoreTeamB: number | null;
   } | null;
   /**
-   * Feuille de match de la rencontre (statut seul) : la carte annonce une
+   * Feuille de match de la rencontre (statut et forfait validé) : la carte annonce une
    * feuille soumise, comme le calendrier d'une ligue. `null` = pas ouverte.
    */
-  readonly matchSheet: { readonly status: string } | null;
+  readonly matchSheet: { readonly status: string; readonly forfeit: boolean } | null;
 }
 
 export interface CupRoundView {
@@ -159,11 +160,12 @@ const PAIRING_INCLUDE = {
       id: true,
       status: true,
       teamAId: true,
+      teamBId: true,
       scoreTeamA: true,
       scoreTeamB: true,
     },
   },
-  matchSheet: { select: { status: true } },
+  matchSheet: { select: { status: true, forfeitSide: true } },
 } as const;
 
 interface TeamRow {
@@ -186,11 +188,12 @@ interface PairingRow {
     id: string;
     status: string;
     teamAId: string;
+    teamBId: string | null;
     scoreTeamA: number | null;
     scoreTeamB: number | null;
   } | null;
   /** Absente d'un double de test antérieur : lue avec repli. */
-  matchSheet?: { status: string } | null;
+  matchSheet?: { status: string; forfeitSide?: string | null } | null;
 }
 
 interface RoundRow {
@@ -244,11 +247,17 @@ function toRoundView(round: RoundRow): CupRoundView {
               id: p.localMatch.id,
               status: p.localMatch.status,
               teamAId: p.localMatch.teamAId,
+              teamBId: p.localMatch.teamBId,
               scoreTeamA: p.localMatch.scoreTeamA ?? null,
               scoreTeamB: p.localMatch.scoreTeamB ?? null,
             }
           : null,
-        matchSheet: p.matchSheet ? { status: p.matchSheet.status } : null,
+        matchSheet: p.matchSheet
+          ? {
+              status: p.matchSheet.status,
+              forfeit: p.matchSheet.status === "validated" && !!p.matchSheet.forfeitSide,
+            }
+          : null,
       })),
   };
 }
