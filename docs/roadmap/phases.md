@@ -183,3 +183,9 @@ Le JSON v1 transporte les quantités par poste et le staff entre les modes simpl
 Les stars, les PSP, les améliorations et les coups de pouce restent locaux. Une réduction d’effectif qui supprimerait un joueur amélioré bloque l’import. Les plafonds combinés de Gros Bras et de spécialistes et les places des stars sont vérifiés. Aucune inscription en ligue ou en coupe ne suit le fichier.
 
 Recette complémentaire sur téléphone — partager un JSON, annuler puis confirmer son import, vérifier les limites en Sevens. Le format FUMBBL reste à étudier.
+
+## Lot H — COMP-01 et GROWTH-01
+
+Le créateur de la coupe et les administrateurs peuvent contrôler les résultats d’une coupe terminée ou archivée avant téléchargement. Le rapport sépare les erreurs bloquantes des exemptions, annulations et forfaits exclus. Déployer le serveur avant le web pour disposer des deux équipes et de l’indicateur de forfait validé.
+
+L’export reste en bêta. Le [dossier NAF](naf-export.md) décrit le jeu témoin local, les limites et la validation externe à obtenir avant publication.
