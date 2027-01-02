@@ -42,11 +42,13 @@ it.each([
   expect(() => read(change)).toThrow(),
 );
 const pairing = {
+  status: "played",
   homeTeam: { id: "a" },
   awayTeam: { id: "b" },
-  matchSheet: { status: "validated" },
+  matchSheet: { status: "validated", forfeit: false },
   localMatch: {
     teamAId: "b",
+    teamBId: "a",
     status: "completed",
     scoreTeamA: 3,
     scoreTeamB: 1,
@@ -54,7 +56,11 @@ const pairing = {
 };
 const games = (p: object) =>
   nafGames([
-    { roundNumber: 1, status: "completed", pairings: [p, { awayTeam: null }] },
+    {
+      roundNumber: 1,
+      status: "completed",
+      pairings: [p, { status: "bye", homeTeam: { id: "c" }, awayTeam: null }],
+    },
   ] as CupRoundView[]);
 const fields: Record<string, string> = {
   "round-1": "2026-12-30T12:00",

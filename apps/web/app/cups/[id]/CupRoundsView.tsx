@@ -60,11 +60,12 @@ export interface CupPairingView {
     id: string;
     status: string;
     teamAId: string;
+    teamBId?: string | null;
     scoreTeamA: number | null;
     scoreTeamB: number | null;
   } | null;
   /** Statut de la feuille de match (absent : API antérieure). */
-  matchSheet?: { status: string } | null;
+  matchSheet?: { status: string; forfeit?: boolean } | null;
 }
 
 export interface CupRoundView {
