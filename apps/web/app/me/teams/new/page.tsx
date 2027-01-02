@@ -1037,8 +1037,15 @@ export default function NewTeamBuilder() {
         <h1 className="text-xl md:text-2xl font-bold text-gray-900">
           {t.teams.createTeamTitle}
         </h1>
-        {!advancedMode && !cupId && !tournamentRuleset && positions.length > 0 && (
+        {!cupId && !tournamentRuleset && positions.length > 0 && (
           <TemplateTools key={[rosterId, ruleset, format].join("/")} en={language === "en"}
+            advanced={advancedMode}
+            conflict={({ counts: next }) => {
+              if (Object.values(next).reduce((a,b) => a+b, 0) + selectedStarPlayers.length > constraints.maxPlayers) return "stars";
+              if (constraints.maxNonLinemen !== null && countNonLinemen(enginePositions, next) > constraints.maxNonLinemen) return "specialists";
+              if (bigGuyLimit != null && positions.reduce((sum,p) => sum + (isBigGuy(p) ? next[p.slug] : 0), 0) > bigGuyLimit) return "bigGuys";
+              if (buildAdvancements.some(a => (next[a.positionSlug] ?? 0) <= a.ordinal)) return "advancements";
+            }}
             positions={positions} limits={{ ...staff, maxPlayers: constraints.maxPlayers }}
             data={{ roster: rosterId, ruleset, format, counts, rerolls, assistants, cheerleaders, dedicatedFans, apothecary }}
             apply={draft => {

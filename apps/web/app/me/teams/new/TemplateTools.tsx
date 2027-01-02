@@ -1,6 +1,10 @@
 "use client";
-import { useState } from "react";
-import { downloadCoachFile, readTemplate } from "../../../lib/coach-files";
+import { useRef, useState } from "react";
+import {
+  downloadCoachFile,
+  previewTemplate,
+  readTemplate,
+} from "../../../lib/coach-files";
 
 type Template = ReturnType<typeof readTemplate>;
 export default function TemplateTools({
@@ -9,15 +13,57 @@ export default function TemplateTools({
   positions,
   limits,
   apply,
+  advanced,
+  conflict,
 }: {
   en: boolean;
   data: Template;
-  positions: Parameters<typeof readTemplate>[2];
+  advanced: boolean;
+  conflict: (
+    draft: Template,
+  ) => "stars" | "specialists" | "bigGuys" | "advancements" | undefined;
+  positions: (Parameters<typeof readTemplate>[2][number] & {
+    displayName: string;
+  })[];
   limits: Parameters<typeof readTemplate>[3];
   apply: (template: Template) => void;
 }) {
   const [message, setMessage] = useState("");
-  const [pending, setPending] = useState<Template | null>(null);
+  const [pending, setPending] = useState<ReturnType<
+    typeof previewTemplate
+  > | null>(null);
+  const request = useRef(0);
+  const issue = pending && conflict(pending.draft);
+  const errors = {
+    stars: en
+      ? "Too many players including your stars."
+      : "Trop de joueurs en comptant tes stars.",
+    specialists: en
+      ? "Too many non-linemen."
+      : "Trop de joueurs hors Trois-quarts pour ce format.",
+    bigGuys: en ? "Too many Big Guys." : "Plafond de Gros Bras dépassé.",
+    advancements: en
+      ? "Remove advancements on departing players first."
+      : "Retire d’abord les améliorations des joueurs qui vont disparaître.",
+  };
+  const labels = {
+    rerolls: en ? "Rerolls" : "Relances",
+    assistants: "Assistants",
+    cheerleaders: "Cheerleaders",
+    dedicatedFans: en ? "Dedicated fans" : "Fans dévoués",
+    apothecary: en ? "Apothecary" : "Apothicaire",
+  };
+  function value(v: number | boolean) {
+    return typeof v === "number"
+      ? v
+      : v
+        ? en
+          ? "Yes"
+          : "Oui"
+        : en
+          ? "No"
+          : "Non";
+  }
   const style =
     "min-h-11 rounded-lg border px-3 font-semibold hover:bg-gray-100";
   function file() {
@@ -55,6 +101,13 @@ export default function TemplateTools({
           ? "Positions and staff only. Select the same roster, season and format before importing. Other settings stay unchanged."
           : "Postes et staff uniquement. Choisis le même roster, la même saison et le même format avant import. Les autres réglages restent inchangés."}
       </p>
+      {advanced && (
+        <p>
+          {en
+            ? "Stars, advancements, SPP and inducements stay local. Competition membership is never imported."
+            : "Stars, améliorations, PSP et coups de pouce restent locaux. Aucune inscription à une compétition n’est importée."}
+        </p>
+      )}
       <div className="my-3 flex flex-wrap gap-2">
         <button type="button" className={style} onClick={() => send(false)}>
           {en ? "Download JSON" : "Télécharger le JSON"}
@@ -70,6 +123,7 @@ export default function TemplateTools({
           accept=".json,application/json"
           className="block w-full py-3"
           onChange={async (event) => {
+            const id = ++request.current;
             const f = event.target.files?.[0];
             event.target.value = "";
             setPending(null);
@@ -77,8 +131,15 @@ export default function TemplateTools({
             if (!f) return;
             try {
               if (f.size > 32768) throw Error("Size");
-              setPending(readTemplate(await f.text(), data, positions, limits));
+              const preview = previewTemplate(
+                await f.text(),
+                data,
+                positions,
+                limits,
+              );
+              if (id === request.current) setPending(preview);
             } catch {
+              if (id !== request.current) return;
               setMessage(
                 en
                   ? "Invalid or incompatible file."
@@ -89,24 +150,57 @@ export default function TemplateTools({
         />
       </label>
       {pending && (
-        <button
-          className={style}
-          type="button"
-          onClick={() => {
-            apply(pending);
-            setPending(null);
-            setMessage(
-              en
-                ? "Applied. Check the budget before saving."
-                : "Composition appliquée. Vérifie le budget avant de créer l’équipe.",
-            );
-          }}
-        >
-          {en
-            ? "Replace positions and staff"
-            : "Remplacer les postes et le staff"}{" "}
-          ({Object.values(pending.counts).reduce((a, b) => a + b, 0)})
-        </button>
+        <div className="space-y-2">
+          <h3 className="font-semibold">
+            {en ? "Current → imported" : "Actuel → importé"}
+          </h3>
+          <ul>
+            {positions.map((p) => (
+              <li key={p.slug}>
+                {p.displayName} · {data.counts[p.slug] ?? 0} →{" "}
+                {pending.draft.counts[p.slug]}
+              </li>
+            ))}
+            {(Object.keys(labels) as (keyof typeof labels)[]).map((k) => (
+              <li key={k}>
+                {labels[k]} · {value(data[k])} → {value(pending.draft[k])}
+              </li>
+            ))}
+          </ul>
+          {!!pending.ignored.length && (
+            <p className="break-all">
+              {en ? "Ignored fields" : "Champs ignorés"} ·{" "}
+              {pending.ignored.join(", ")}
+            </p>
+          )}
+          {issue && <p role="alert">{errors[issue]}</p>}
+          <button
+            disabled={!!issue}
+            className={style}
+            type="button"
+            onClick={() => {
+              apply(pending.draft);
+              setPending(null);
+              setMessage(
+                en
+                  ? "Applied. Check the budget before saving."
+                  : "Composition appliquée. Vérifie le budget avant de créer l’équipe.",
+              );
+            }}
+          >
+            {en
+              ? "Replace positions and staff"
+              : "Remplacer les postes et le staff"}{" "}
+            ({Object.values(pending.draft.counts).reduce((a, b) => a + b, 0)})
+          </button>
+          <button
+            type="button"
+            className={style}
+            onClick={() => setPending(null)}
+          >
+            {en ? "Cancel" : "Annuler"}
+          </button>
+        </div>
       )}
       <p role="status">{message}</p>
     </details>
