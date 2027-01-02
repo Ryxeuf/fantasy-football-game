@@ -20,7 +20,8 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     // priorite (choix explicite user), sinon depuis le cookie
     // `NEXT_LOCALE` (auto-detecte au middleware via Accept-Language —
     // Sprint R lot R.A.1).
-    const stored = localStorage.getItem("language") as Language | null;
+    let stored: string | null = null;
+    try { stored = localStorage.getItem("language"); } catch { /* Cookie fallback */ }
     if (stored === "fr" || stored === "en") {
       setLanguageState(stored);
       return;
@@ -43,7 +44,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
   const setLanguage = (lang: Language) => {
     setLanguageState(lang);
-    localStorage.setItem("language", lang);
+    try { localStorage.setItem("language", lang); } catch { /* Cookie fallback */ }
     // Sprint R.A.1 — sync le cookie NEXT_LOCALE pour que le serveur
     // SSR/middleware voie la meme langue au prochain reload.
     if (typeof document !== "undefined") {

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import TemplateTools from "./TemplateTools";
 
@@ -103,3 +103,39 @@ it("round-trips an advanced lineup into simple mode", async () => {
     download.mockRestore();
   }
 });
+
+it.each(["AbortError", "NotAllowedError", "success"])(
+  "handles native share %s",
+  async (outcome) => {
+    const files = await import("../../../lib/coach-files");
+    const download = vi
+      .spyOn(files, "downloadCoachFile")
+      .mockImplementation(() => {});
+    const share = vi.fn(async () => {
+      if (outcome !== "success") throw new DOMException("share", outcome);
+    });
+    vi.stubGlobal("navigator", { canShare: () => true, share });
+    try {
+      render(
+        <TemplateTools
+          {...props}
+          en
+          apply={vi.fn()}
+          conflict={() => undefined}
+        />,
+      );
+      await act(async () => {
+        fireEvent.click(screen.getByText("Share or download"));
+      });
+      expect(share).toHaveBeenCalledOnce();
+      expect(download).toHaveBeenCalledTimes(
+        outcome === "NotAllowedError" ? 1 : 0,
+      );
+      if (outcome === "NotAllowedError")
+        expect(screen.getByText(/Sharing unavailable/)).toBeTruthy();
+    } finally {
+      download.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  },
+);

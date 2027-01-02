@@ -37,7 +37,7 @@ export default function LanguageSwitcher() {
       <button
         onClick={() => setIsOpen(!isOpen)}
         className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-gray-100 transition-colors text-sm"
-        aria-label="Sélecteur de langue"
+        aria-label={language === "en" ? "Select language" : "Sélecteur de langue"}
       >
         <FlagIcon code={currentLanguage.code} />
         <span className="hidden md:block">{currentLanguage.code.toUpperCase()}</span>

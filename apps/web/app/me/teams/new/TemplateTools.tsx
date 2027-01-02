@@ -76,12 +76,41 @@ export default function TemplateTools({
   async function send(share: boolean) {
     try {
       const f = file();
-      if (share && navigator.canShare?.({ files: [f] }))
-        await navigator.share({ files: [f] });
-      else downloadCoachFile(f);
+      if (share && typeof navigator.share === "function") {
+        try {
+          if (navigator.canShare?.({ files: [f] })) {
+            await navigator.share({ files: [f] });
+            setMessage("");
+            return;
+          }
+        } catch (e) {
+          if (
+            typeof e === "object" &&
+            e !== null &&
+            "name" in e &&
+            e.name === "AbortError"
+          )
+            return;
+        }
+      }
+      downloadCoachFile(f);
+      if (share) {
+        setMessage(
+          en
+            ? "Sharing unavailable. JSON download started."
+            : "Partage indisponible. Téléchargement du JSON lancé.",
+        );
+        return;
+      }
       setMessage("");
     } catch (e) {
-      if (e instanceof Error && e.name === "AbortError") return;
+      if (
+        typeof e === "object" &&
+        e !== null &&
+        "name" in e &&
+        e.name === "AbortError"
+      )
+        return;
       setMessage(
         en
           ? "Check quantities or try downloading again."

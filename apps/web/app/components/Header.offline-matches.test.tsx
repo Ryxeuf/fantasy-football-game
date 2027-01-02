@@ -86,3 +86,36 @@ describe("Header — entrée « Parties Offline »", () => {
     expect(offlineLinks()).toHaveLength(0);
   });
 });
+
+it("keeps the tools accessible through landscape rotation until desktop navigation takes over", async () => {
+  vi.stubGlobal("innerWidth",390);
+  renderHeader();
+  fireEvent.click(screen.getByLabelText("Menu"));
+  const link=screen.getByText("Kit hors ligne");
+  expect(link.getAttribute("href")).toBe("/offline-kit");
+  vi.stubGlobal("innerWidth",844);
+  fireEvent(window,new Event("resize"));
+  expect(document.body.contains(link)).toBe(true);
+  vi.stubGlobal("innerWidth",1024);
+  fireEvent(window,new Event("resize"));
+  expect(document.body.contains(link)).toBe(false);
+  expect(document.body.style.overflow).toBe("");
+});
+
+it("captures installation before the menu opens and consumes the offer once", async () => {
+  vi.stubGlobal("innerWidth",390);
+  renderHeader();
+  const prompt=vi.fn().mockResolvedValue(undefined);
+  const event=Object.assign(new Event("beforeinstallprompt",{cancelable:true}),{prompt,userChoice:Promise.resolve({outcome:"dismissed"})});
+  fireEvent(window,event);
+  expect(event.defaultPrevented).toBe(true);
+  fireEvent.click(screen.getByLabelText("Menu"));
+  const button=screen.getByText("Installer NuffleArena") as HTMLButtonElement;
+  fireEvent.click(button);
+  await waitFor(()=>expect(button.disabled).toBe(false));
+  fireEvent.click(button);
+  expect(prompt).toHaveBeenCalledTimes(1);
+  expect(screen.getByText(/Sur iPhone/)).toBeTruthy();
+  fireEvent(window,new Event("appinstalled"));
+  expect(document.body.contains(button)).toBe(false);
+});

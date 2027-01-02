@@ -1,5 +1,6 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
+import { useMobileInstall } from "./MobileInstall";
 import Logo from "./Logo";
 import AuthBar from "../AuthBar";
 import LanguageSwitcher from "./LanguageSwitcher";
@@ -37,7 +38,21 @@ const TOOL_LINKS: ReadonlyArray<{
 ];
 
 export default function Header() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const en = language === "en";
+  const labels = {
+    myLeagues: en ? "My leagues" : "Mes championnats",
+    newLeague: en ? "Create a league" : "Créer un championnat",
+    publicLeagues: en ? "Public leagues" : "Championnats publics",
+    joinCode: en ? "Join with a code" : "Rejoindre via code",
+    players: en ? "Player catalogue" : "Catalogue joueurs",
+    about: en ? "About" : "À propos",
+    search: en ? "Search" : "Rechercher",
+    gameHelp: en ? "Game reference" : "Aide de jeu",
+    leagues: en ? "Leagues" : "Ligues",
+    siteHelp: en ? "Site help" : "Aide du site",
+  };
+  const install = useMobileInstall(en);
   const onlinePlayEnabled = useFeatureFlag(ONLINE_PLAY_FLAG);
   const nuffleCoachEnabled = useFeatureFlag(NUFFLE_COACH_FLAG);
   // Partie offline : OFF par défaut, la saisie passe par la feuille de match.
@@ -62,7 +77,7 @@ export default function Header() {
     }
 
     function handleResize() {
-      if (window.innerWidth >= 768) {
+      if (window.innerWidth >= 1024) {
         setMobileMenuOpen(false);
       }
     }
@@ -208,12 +223,12 @@ export default function Header() {
               </button>
               {openDropdown === "nuffle-coach" && (
                 <div className="absolute left-0 top-full mt-2 w-56 bg-white border border-gray-200 rounded-xl shadow-lg z-50 py-1 overflow-hidden">
-                  {dropdownItem("/nfl-fantasy", "🏟️", "Mes championnats")}
-                  {dropdownItem("/nfl-fantasy/new", "➕", "Créer un championnat")}
-                  {dropdownItem("/nfl-fantasy/public", "🌐", "Championnats publics")}
-                  {dropdownItem("/nfl-fantasy/join", "🤝", "Rejoindre via code")}
-                  {dropdownItem("/nfl-fantasy/players", "📋", "Catalogue joueurs")}
-                  {dropdownItem("/nfl-fantasy/about", "ℹ️", "À propos")}
+                  {dropdownItem("/nfl-fantasy", "🏟️", labels.myLeagues)}
+                  {dropdownItem("/nfl-fantasy/new", "➕", labels.newLeague)}
+                  {dropdownItem("/nfl-fantasy/public", "🌐", labels.publicLeagues)}
+                  {dropdownItem("/nfl-fantasy/join", "🤝", labels.joinCode)}
+                  {dropdownItem("/nfl-fantasy/players", "📋", labels.players)}
+                  {dropdownItem("/nfl-fantasy/about", "ℹ️", labels.about)}
                 </div>
               )}
             </div>
@@ -233,15 +248,15 @@ export default function Header() {
             </button>
             {openDropdown === "compendium" && (
               <div className="absolute left-0 top-full mt-2 w-48 bg-white border border-gray-200 rounded-xl shadow-lg z-50 py-1 overflow-hidden">
-                {dropdownItem("/recherche", "🔍", "Rechercher")}
-                {dropdownItem("/aide-de-jeu", "🎲", "Aide de jeu")}
+                {dropdownItem("/recherche", "🔍", labels.search)}
+                {dropdownItem("/aide-de-jeu", "🎲", labels.gameHelp)}
                 {dropdownItem("/compendium", "📜", t.nav.rules)}
                 {dropdownItem("/teams", "⚽", t.nav.teams)}
-                {dropdownItem("/ligues", "🏆", "Ligues")}
+                {dropdownItem("/ligues", "🏆", labels.leagues)}
                 {dropdownItem("/skills", "📚", t.nav.skills)}
                 {dropdownItem("/star-players", "⭐", t.nav.starPlayers)}
                 <div className="my-1 border-t border-gray-100" />
-                {dropdownItem("/aide", "❓", "Aide du site")}
+                {dropdownItem("/aide", "❓", labels.siteHelp)}
               </div>
             )}
           </div>
@@ -326,13 +341,13 @@ export default function Header() {
             className="fixed inset-0 bg-black/50 z-40 lg:hidden"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <div className="fixed top-0 right-0 h-full w-80 max-w-[85vw] sm:max-w-sm bg-white shadow-2xl z-50 lg:hidden overflow-y-auto">
+          <div className="fixed top-0 right-0 h-full supports-[height:100dvh]:h-[100dvh] overscroll-contain pb-[env(safe-area-inset-bottom)] w-80 max-w-[85vw] sm:max-w-sm bg-white shadow-2xl z-50 lg:hidden overflow-y-auto">
             <div className="p-4 sm:p-6 border-b border-gray-200 flex items-center justify-between sticky top-0 bg-white z-10">
               <Logo variant="compact" showText={true} />
               <button
                 onClick={() => setMobileMenuOpen(false)}
                 className="p-2 rounded-lg hover:bg-gray-100 active:bg-gray-200 transition-colors"
-                aria-label="Fermer le menu"
+                aria-label={en ? "Close menu" : "Fermer le menu"}
               >
                 <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -416,42 +431,42 @@ export default function Header() {
                   onClick={() => setMobileMenuOpen(false)}
                   className="flex items-center gap-2 px-2 py-2.5 text-base font-subtitle font-semibold text-nuffle-bronze hover:text-nuffle-gold transition-colors"
                 >
-                  🏟️ Mes championnats
+                  🏟️ {labels.myLeagues}
                 </a>
                 <a
                   href="/nfl-fantasy/new"
                   onClick={() => setMobileMenuOpen(false)}
                   className="flex items-center gap-2 px-2 py-2.5 text-base font-subtitle font-semibold text-nuffle-bronze hover:text-nuffle-gold transition-colors"
                 >
-                  ➕ Créer un championnat
+                  ➕ {labels.newLeague}
                 </a>
                 <a
                   href="/nfl-fantasy/public"
                   onClick={() => setMobileMenuOpen(false)}
                   className="flex items-center gap-2 px-2 py-2.5 text-base font-subtitle font-semibold text-nuffle-bronze hover:text-nuffle-gold transition-colors"
                 >
-                  🌐 Championnats publics
+                  🌐 {labels.publicLeagues}
                 </a>
                 <a
                   href="/nfl-fantasy/join"
                   onClick={() => setMobileMenuOpen(false)}
                   className="flex items-center gap-2 px-2 py-2.5 text-base font-subtitle font-semibold text-nuffle-bronze hover:text-nuffle-gold transition-colors"
                 >
-                  🤝 Rejoindre via code
+                  🤝 {labels.joinCode}
                 </a>
                 <a
                   href="/nfl-fantasy/players"
                   onClick={() => setMobileMenuOpen(false)}
                   className="flex items-center gap-2 px-2 py-2.5 text-base font-subtitle font-semibold text-nuffle-bronze hover:text-nuffle-gold transition-colors"
                 >
-                  📋 Catalogue joueurs
+                  📋 {labels.players}
                 </a>
                 <a
                   href="/nfl-fantasy/about"
                   onClick={() => setMobileMenuOpen(false)}
                   className="flex items-center gap-2 px-2 py-2.5 text-base font-subtitle font-semibold text-nuffle-bronze hover:text-nuffle-gold transition-colors"
                 >
-                  ℹ️ À propos
+                  ℹ️ {labels.about}
                 </a>
               </nav>
             )}
@@ -466,14 +481,14 @@ export default function Header() {
                 onClick={() => setMobileMenuOpen(false)}
                 className="flex items-center gap-2 px-2 py-2.5 text-base font-subtitle font-semibold text-nuffle-bronze hover:text-nuffle-gold transition-colors"
               >
-                🔍 Rechercher
+                🔍 {labels.search}
               </a>
               <a
                 href="/aide-de-jeu"
                 onClick={() => setMobileMenuOpen(false)}
                 className="flex items-center gap-2 px-2 py-2.5 text-base font-subtitle font-semibold text-nuffle-bronze hover:text-nuffle-gold transition-colors"
               >
-                🎲 Aide de jeu
+                🎲 {labels.gameHelp}
               </a>
               <a
                 href="/compendium"
@@ -494,7 +509,7 @@ export default function Header() {
                 onClick={() => setMobileMenuOpen(false)}
                 className="flex items-center gap-2 px-2 py-2.5 text-base font-subtitle font-semibold text-nuffle-bronze hover:text-nuffle-gold transition-colors"
               >
-                🏆 Ligues
+                🏆 {labels.leagues}
               </a>
               <a
                 href="/skills"
@@ -516,7 +531,7 @@ export default function Header() {
                 className="flex items-center gap-2 px-2 py-2.5 text-base font-subtitle font-semibold text-nuffle-bronze hover:text-nuffle-gold transition-colors"
                 data-testid="mobile-nav-help"
               >
-                ❓ Aide du site
+                ❓ {labels.siteHelp}
               </a>
             </nav>
 
@@ -535,6 +550,9 @@ export default function Header() {
                   {tool.icon} {t.nav[tool.labelKey]}
                 </a>
               ))}
+              <a href="/offline-kit" className="flex items-center min-h-11 px-2 font-semibold text-nuffle-bronze" onClick={() => setMobileMenuOpen(false)}>
+                {en ? "Offline kit" : "Kit hors ligne"}
+              </a>
             </nav>
 
             {/* Blog */}
@@ -548,10 +566,11 @@ export default function Header() {
               </a>
             </nav>
 
+            {install}
             {/* Langue + Soutenir */}
             <div className="p-4 sm:p-6 space-y-4 border-b border-gray-200">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-gray-700">Langue</span>
+                <span className="text-sm font-medium text-gray-700">{en ? "Language" : "Langue"}</span>
                 <LanguageSwitcher />
               </div>
               <a
