@@ -207,3 +207,7 @@ Sur Chrome Android puis Safari iOS, noter appareil, version, langue, orientation
 5. Contrôler le message après refus du stockage et la reprise après rétablissement des permissions.
 
 Le scénario Playwright `tests/e2e-ui/specs/mobile-kit.spec.ts` couvre la rotation et les deux langues sur navigateur. Il ne valide pas les dialogues système.
+
+## Lot J — OPS-01
+
+Le [guide d’exploitation](ops-01.md) couvre les résultats HTTP, la confidentialité des journaux, les changements de flags et l’exercice de restauration PostgreSQL. La modération des contenus et le contrôle de sauvegardes réelles restent des chantiers distincts.

@@ -1,3 +1,4 @@
+import type { Operation, outcomeFor } from "./operations";
 /**
  * Métriques Prometheus (tâche S25.3 — Sprint 25 ; étendu Lot 2.A.2).
  *
@@ -111,6 +112,7 @@ export interface EngineCompareLabels {
 
 export interface MetricsRegistry {
   readonly registry: Registry;
+  recordOperation(operation: Operation, outcome: ReturnType<typeof outcomeFor> | "aborted"): void;
 
   /** Incremente `pass_attempts_total{result}`. */
   recordPassAttempt(result: PassResult): void;
@@ -212,6 +214,12 @@ export function buildMetricsRegistry(): MetricsRegistry {
   const armorBreakTotal = new Counter({
     name: "armor_break_total",
     help: "Armures cassees cote attaquant",
+    registers: [registry],
+  });
+  const operations = new Counter({
+    name: "nuffle_operations_total",
+    help: "Requêtes des parcours équipe, match et feuille par opération et résultat HTTP",
+    labelNames: ["operation", "outcome"],
     registers: [registry],
   });
   const httpRequestDuration = new Histogram({
@@ -320,6 +328,9 @@ export function buildMetricsRegistry(): MetricsRegistry {
     },
     setWsConnectionsOpen(value: number) {
       wsConnectionsOpen.set(clamp(value));
+    },
+    recordOperation(operation, outcome) {
+      operations.inc({ operation, outcome });
     },
     observeHttpDuration(labels, ms) {
       httpRequestDuration.observe(

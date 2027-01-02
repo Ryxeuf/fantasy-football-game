@@ -121,7 +121,7 @@ describe("requestContext middleware", () => {
     };
 
     const mw = requestContext({ baseLogger: fakeLogger as never });
-    const req = buildReq({ headers: { [REQUEST_ID_HEADER]: "abc-12345678" } });
+    const req = buildReq({ originalUrl: "/probe?token=private", headers: { [REQUEST_ID_HEADER]: "abc-12345678" } });
     const res = buildRes();
     mw(req, res, vi.fn());
 
@@ -132,6 +132,7 @@ describe("requestContext middleware", () => {
 
     expect(recorded).toHaveLength(1);
     expect(recorded[0].msg).toBe("hello");
+    expect(recorded[0].obj).toMatchObject({ url: "/probe" });
     expect(
       (recorded[0].obj as { requestId: string }).requestId,
     ).toBe("abc-12345678");

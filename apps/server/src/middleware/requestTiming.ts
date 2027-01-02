@@ -1,3 +1,4 @@
+import { operationFor, outcomeFor } from "../utils/operations";
 import type { Request, Response, NextFunction } from "express";
 import { serverLog } from "../utils/server-log";
 import { appMetrics } from "../utils/metrics";
@@ -19,14 +20,19 @@ import { appMetrics } from "../utils/metrics";
 export function requestTiming(warnThresholdMs = 500) {
   return (req: Request, res: Response, next: NextFunction) => {
     const startedAt = process.hrtime.bigint();
-    res.on("finish", () => {
+    const operation = operationFor(req.method, req.originalUrl || req.url);
+    const aborted = () => {
+      if (operation) appMetrics.recordOperation(operation, "aborted");
+    };
+    if (operation) res.once("close", aborted);
+    res.once("finish", () => {
+      res.off("close", aborted);
+      if (operation) appMetrics.recordOperation(operation, outcomeFor(res.statusCode));
       const durationMs =
         Number(process.hrtime.bigint() - startedAt) / 1_000_000;
-      const line = `${req.method} ${req.originalUrl || req.url} ${res.statusCode} ${durationMs.toFixed(1)}ms`;
-      // Cardinality guard : on logue le path brut pour les logs, mais on
-      // n'envoie a Prometheus qu'une route normalisee (route.path Express
-      // si dispo, sinon "unknown") pour eviter d'exploser le label set.
-      const route = req.route?.path || req.baseUrl || "unknown";
+      // Express route templates only. Never log query strings or concrete IDs.
+      const route = typeof req.route?.path === "string" ? req.route.path : "unknown";
+      const line = `${req.method} ${operation ?? route} ${res.statusCode} ${durationMs.toFixed(1)}ms`;
       if (route !== "/metrics") {
         appMetrics.observeHttpDuration(
           { method: req.method, route, statusCode: res.statusCode },

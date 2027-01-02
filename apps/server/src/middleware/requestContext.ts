@@ -81,7 +81,7 @@ export function requestContext(options: RequestContextOptions = {}) {
     const child = baseLogger.child({
       requestId,
       method: req.method,
-      url: req.originalUrl || req.url,
+      url: (req.originalUrl || req.url).split("?", 1)[0],
     });
 
     // Cast unique pour eviter d'augmenter Express globalement (conflit

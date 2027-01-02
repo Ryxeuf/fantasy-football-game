@@ -261,6 +261,31 @@ describe("featureFlags service", () => {
     });
   });
 
+  it.each(["admin", "force"])("keeps disabled kill switches off for %s", async mode => {
+    if (mode === "force") process.env.FEATURE_FLAGS_FORCE_ENABLED = "true";
+    const context = { roles: [mode] };
+    const keys = ["maintenance_mode", "registration_requires_validation"];
+    mockPrisma.featureFlag.findMany.mockResolvedValue(keys.map(key => flag(key, key, false)));
+    mockPrisma.featureFlagUser.findMany.mockResolvedValue([]);
+    mockPrisma.featureFlagUser.findUnique.mockResolvedValue(null);
+    expect(await listEnabledKeysForUser("coach", context)).toEqual([]);
+    for (const key of keys) expect(await isEnabled(key, "coach", context)).toBe(false);
+  });
+
+  it("revokes cached live access immediately after disabling the flag", async () => {
+    const key = "match_sheet_live";
+    const off = flag("live", key, false);
+    mockPrisma.featureFlag.findMany.mockResolvedValueOnce([flag("live", key, true)]).mockResolvedValue([off]);
+    mockPrisma.featureFlag.update.mockResolvedValue(off);
+    mockPrisma.featureFlagUser.findMany.mockResolvedValue([]);
+    mockPrisma.featureFlagUser.findUnique.mockResolvedValue(null);
+    expect(await isEnabled(key, "coach")).toBe(true);
+    await updateFlag("live", { enabled: false });
+    expect(await listEnabledKeysForUser("coach")).toEqual([]);
+    expect(await isEnabled(key, "coach")).toBe(false);
+    expect(mockPrisma.featureFlag.findMany).toHaveBeenCalledTimes(2);
+  });
+
   describe("listAll", () => {
     it("returns flags with userOverrideCount", async () => {
       mockPrisma.featureFlag.findMany.mockResolvedValue([

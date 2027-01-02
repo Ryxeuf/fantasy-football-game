@@ -1,0 +1,23 @@
+name: PostgreSQL restore drill
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "prisma/schema.prisma"
+      - "scripts/db-backup.sh"
+      - "scripts/db-restore-drill.sh"
+      - ".github/workflows/restore-drill.yml"
+permissions:
+  contents: read
+jobs:
+  restore:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pnpm --filter nuffle-arena install --frozen-lockfile
+      - run: bash scripts/db-restore-drill.sh

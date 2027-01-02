@@ -362,6 +362,11 @@ const KILL_SWITCH_FLAGS = new Set<string>([
   MAINTENANCE_MODE_FLAG,
 ]);
 
+function bypassFlag(key: string, context?: EvaluationContext): boolean {
+  return !KILL_SWITCH_FLAGS.has(key) &&
+    (isForceEnabled() || (!PLAY_OPT_IN.has(key) && isAdmin(context)));
+}
+
 /**
  * Returns true if `key` is enabled for the given user (or globally).
  * L'env `FEATURE_FLAGS_FORCE_ENABLED` et le rôle `admin` court-circuitent
@@ -374,9 +379,7 @@ export async function isEnabled(
   userId?: string,
   context?: EvaluationContext,
 ): Promise<boolean> {
-  const isKillSwitch = KILL_SWITCH_FLAGS.has(key);
-  if (!isKillSwitch && isForceEnabled()) return true;
-  if (!isKillSwitch && !PLAY_OPT_IN.has(key) && isAdmin(context)) return true;
+  if (bypassFlag(key, context)) return true;
   const flags = await getAllFlagsCached();
   const flag = flags.find((f) => f.key === key);
   if (!flag) return false;
@@ -390,21 +393,17 @@ export async function isEnabled(
 
 /**
  * Liste toutes les clés actives pour un utilisateur donné (ou un visiteur
- * anonyme si `userId` n'est pas fourni). Les admins (et le mode "force")
- * voient TOUTES les clés de flags existantes. Les visiteurs anonymes ne
- * voient que les flags globalement activés.
+ * anonyme si `userId` est absent). Même politique de contournement que isEnabled.
  */
 export async function listEnabledKeysForUser(
   userId?: string,
   context?: EvaluationContext,
 ): Promise<string[]> {
   const flags = await getAllFlagsCached();
-  const admin = isAdmin(context);
-  if (isForceEnabled() || (admin && !flags.some(f => PLAY_OPT_IN.has(f.key)))) {
-    return flags.map((f) => f.key).sort();
-  }
-  const globallyEnabled = flags.filter((f) => f.enabled || (admin && !PLAY_OPT_IN.has(f.key))).map((f) => f.key);
-  if (!userId) {
+  const globallyEnabled = flags
+    .filter((f) => f.enabled || bypassFlag(f.key, context))
+    .map((f) => f.key);
+  if (!userId || globallyEnabled.length === flags.length) {
     return globallyEnabled.slice().sort();
   }
   const overrides = await prisma.featureFlagUser.findMany({
